@@ -82,7 +82,9 @@ final class PlaybackController {
         guard i != current, urls.indices.contains(i) else { return }
         // Precise timing: without it a long VBR MP3 seeks by bitrate estimate and lands minutes off.
         let item = AVPlayerItem(asset: AVURLAsset(url: urls[i], options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
-        item.audioTimePitchAlgorithm = .timeDomain
+        // .timeDomain is nominally good to 2.0x, but iOS silently drops playback right at that
+        // boundary on some devices; .spectral has headroom well past 2x and sounds fine for speech.
+        item.audioTimePitchAlgorithm = .spectral
         current = i
         player.replaceCurrentItem(with: item)
         itemObservation = item.observe(\.status) { [weak self] item, _ in
