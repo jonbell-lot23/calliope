@@ -140,7 +140,9 @@ final class PlaybackController {
     func setRate(_ r: Float) {
         rate = r
         player.defaultRate = r
-        if player.rate > 0 { player.rate = r }
+        // Setting `.rate` directly can get held back by automaticallyWaitsToMinimizeStalling and
+        // not audibly change anything until the next play(); playImmediately forces it through now.
+        if player.rate > 0 { player.playImmediately(atRate: r) }
         publishNowPlaying()
     }
 
