@@ -1,0 +1,307 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct LibraryView: View {
+    @Environment(AppModel.self) private var model
+    @State private var importing = false
+    @State private var flow = ImportFlow()
+    @State private var removing: Book?
+    @State private var details: Book?
+    @State private var visibility = NavigationSplitViewVisibility.automatic
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        @Bindable var model = model
+        @Bindable var store = model.store
+        Group {
+            if sizeClass == .compact {
+                // iPhone: a plain stack. Popping back clears the selection; the book and its audio stay open.
+                NavigationStack {
+                    sidebar
+                        .navigationDestination(item: $model.selectedBook) { _ in detail }
+                }
+            } else {
+                NavigationSplitView(columnVisibility: $visibility) { sidebar } detail: { detail }
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes, allowsMultipleSelection: true) { r in
+            if case .success(let urls) = r, !urls.isEmpty { flow.start(urls, model: model) }
+        }
+        .sheet(item: $flow.draft) { d in
+            ImportReviewView(draft: d) { edited in flow.commit(edited, model: model) } cancel: { flow.cancel(model: model) }
+                .interactiveDismissDisabled()
+        }
+        .sheet(item: $details) { b in BookDetailsView(book: b) }
+        .confirmationDialog(removing.map { "Remove “\($0.title)”?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { b in
+            Button("Remove Book", role: .destructive) { model.remove(b.id) }
+        } message: { b in
+            Text("This removes Calliope’s copy of the \(b.formats.lowercased()) and your reading and listening places. It’s kept in Recently Removed for 7 days. The original files in Files aren’t touched.")
+        }
+        .alert("Import didn’t finish", isPresented: Binding(get: { flow.error != nil }, set: { if !$0 { flow.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(flow.error ?? "") }
+    }
+
+    private var sidebar: some View {
+        @Bindable var store = model.store
+        return list
+            .navigationTitle("Calliope")
+            .searchable(text: $store.lastQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title or author")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { importing = true } label: { Label("Import", systemImage: "plus") }
+                        .disabled(flow.isBusy)
+                }
+            }
+            .safeAreaInset(edge: .bottom) { NowPlayingStrip() }
+    }
+
+    @ViewBuilder private var detail: some View {
+        if let s = model.session, model.selectedBook == s.book.id {
+            ReaderView(session: s).id(s.id)
+        } else {
+            ContentUnavailableView("Choose a book", systemImage: "books.vertical", description: Text("Your books stay on this device."))
+                .background(Theme.paper)
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        let store = model.store
+        let q = store.lastQuery.trimmingCharacters(in: .whitespaces)
+        let books = store.books
+            .filter { q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
+            .sorted { ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt) }
+        @Bindable var model = model
+        List {
+            if !model.downloadableBooks.isEmpty {
+                Section {
+                    ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
+                } header: { Text("Your books online") } footer: {
+                    Text("Downloads keep going if you lock the phone. Each book is stored on this device after.")
+                }
+            }
+            if let status = model.inboxStatus {
+                Section { HStack(spacing: 12) { ProgressView(); Text(status).font(.subheadline).foregroundStyle(.secondary) } }
+            }
+            if flow.isBusy {
+                Section {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(flow.progress).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        Spacer()
+                        Button("Cancel") { flow.cancel(model: model) }.buttonStyle(.borderless)
+                    }
+                }
+            }
+            if store.books.isEmpty {
+            } else if books.isEmpty {
+                ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
+            } else {
+                let last = q.isEmpty ? books.first(where: { $0.lastOpenedAt != nil }) : nil
+                if let last { Section("Continue") { row(last, continuing: true) } }
+                let rest = books.filter { $0.id != last?.id }
+                if !rest.isEmpty {
+                    Section(q.isEmpty ? (last == nil ? "Books" : "More books") : "Matching titles and authors") {
+                        ForEach(rest) { row($0, continuing: false) }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper)
+        .overlay {
+            if store.books.isEmpty && !flow.isBusy && model.inboxStatus == nil && model.downloadableBooks.isEmpty { EmptyLibrary(importing: $importing, flow: flow).padding(.horizontal, 24) }
+        }
+    }
+
+    private func row(_ b: Book, continuing: Bool) -> some View {
+        Button { model.selectedBook = b.id } label: {
+            BookRow(book: b, continuing: continuing, available: model.store.isAvailable(b), state: model.store.states[b.id])
+                .contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the book, paused")
+            .contextMenu {
+                Button { model.selectedBook = b.id } label: { Label("Open", systemImage: "book") }
+                Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+                Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
+            }
+            .swipeActions {
+                Button(role: .destructive) { removing = b } label: { Label("Remove", systemImage: "trash") }
+                Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+            }
+            .listRowBackground(model.selectedBook == b.id ? Theme.accent.opacity(0.14) : Theme.card)
+    }
+}
+
+struct BookRow: View {
+    let book: Book
+    let continuing: Bool
+    let available: Bool
+    let state: ReadingState?
+    @Environment(AppModel.self) private var model
+    @State private var cover: UIImage?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            CoverView(book: book, image: cover).frame(width: continuing ? 56 : 44, height: continuing ? 80 : 62)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(book.title).font(.system(continuing ? .title3 : .body, design: .serif).weight(.semibold)).lineLimit(2)
+                if !book.author.isEmpty { Text(book.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                HStack(spacing: 6) {
+                    if !available { Label("Files missing", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                    else { Text(book.formats) }
+                    if let s = state, book.hasAudio, s.narratorTime > 1 {
+                        Text("· \(Clock.format(s.narratorTime)) of \(Clock.format(book.totalDuration))")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                if let d = book.lastOpenedAt { Text(d, format: .relative(presentation: .named)).font(.caption2).foregroundStyle(.tertiary) }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .task(id: book.id) {
+            let b = book, paths = model.store.paths
+            cover = await Task.detached { CoverStore.cover(for: b, paths: paths) }.value
+        }
+    }
+}
+
+struct EmptyLibrary: View {
+    @Binding var importing: Bool
+    let flow: ImportFlow
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("A quiet place for a book and its narrator.")
+                .font(.system(.title2, design: .serif)).multilineTextAlignment(.center)
+            Text("Choose a PDF and its MP3 or M4A audiobook from Files. Add the `.words.json` from the Mac transcriber to keep text and voice in step.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button { importing = true } label: { Label("Import from Files", systemImage: "folder").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+            Button("Try the 90-second sample") { flow.importSample(model: model) }
+                .buttonStyle(.bordered)
+        }
+        .padding(.vertical, 24)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// When a book is playing and you're back at the library, one tap returns to it.
+struct NowPlayingStrip: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let s = model.session, model.selectedBook == nil, s.player.isLoaded {
+            HStack(spacing: 12) {
+                Button { model.selectedBook = s.book.id } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.book.title).font(.system(.subheadline, design: .serif).weight(.semibold)).lineLimit(1)
+                        Text("\(Clock.format(s.player.time)) of \(Clock.format(s.player.duration))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the book")
+                Button { s.send(.togglePlay) } label: {
+                    Image(systemName: s.state.wantsPlay ? "pause.fill" : "play.fill").font(.title2).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(s.state.wantsPlay ? "Pause" : "Play")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(.bar)
+        }
+    }
+}
+
+/// Staging → review → commit, with cancellation at every step and nothing in the library until commit.
+@MainActor @Observable
+final class ImportFlow {
+    var draft: ImportDraft?
+    var progress = ""
+    var error: String?
+    private(set) var isBusy = false
+    private var task: Task<Void, Never>?
+
+    func start(_ urls: [URL], model: AppModel) {
+        guard !isBusy else { return }
+        isBusy = true
+        progress = "Preparing…"
+        let importer = model.importer
+        task = Task {
+            do {
+                var d = try await importer.stage(urls) { msg in Task { @MainActor in self.progress = msg } }
+                try Task.checkCancellation()
+                let hashes = Set(([d.pdf].compactMap { $0 } + d.audio).map(\.sha256))
+                d.duplicateOf = model.store.duplicate(ofHashes: hashes)?.id
+                draft = d
+            } catch is CancellationError {
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isBusy = false
+        }
+    }
+
+    func importSample(model: AppModel) {
+        let names = ["sample.pdf", "sample.mp3", "sample.words.json"]
+        let urls = names.compactMap { n in Bundle.main.url(forResource: (n as NSString).deletingPathExtension, withExtension: (n as NSString).pathExtension) }
+        start(urls, model: model)
+    }
+
+    func commit(_ d: ImportDraft, model: AppModel) {
+        draft = nil
+        do {
+            let book = try model.importer.commit(d)
+            model.store.add(book)
+            model.selectedBook = book.id
+        } catch {
+            model.importer.discard(d)
+            self.error = "The book couldn’t be saved: \(error.localizedDescription)"
+        }
+    }
+
+    func cancel(model: AppModel) {
+        task?.cancel()
+        if let d = draft { model.importer.discard(d) }
+        draft = nil
+        isBusy = false
+    }
+}
+
+struct CatalogRow: View {
+    let book: CatalogBook
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let st = model.catalog.status[book.slug]
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title).font(.system(.body, design: .serif).weight(.semibold))
+                Text(book.author).font(.subheadline).foregroundStyle(.secondary)
+                if let st, st.error == nil {
+                    if st.finishing { Text("Adding to your library…").font(.caption).foregroundStyle(.secondary) }
+                    else {
+                        ProgressView(value: st.expected > 0 ? Double(st.received) / Double(st.expected) : 0)
+                        Text(st.expected > 0 ? "\(ByteCountFormatter.string(fromByteCount: st.received, countStyle: .file)) of \(ByteCountFormatter.string(fromByteCount: st.expected, countStyle: .file))" : "Starting…")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                } else if let err = st?.error {
+                    Text(err).font(.caption).foregroundStyle(.orange).lineLimit(2)
+                }
+            }
+            Spacer()
+            if let st, st.error == nil {
+                Button { model.catalog.cancel(book) } label: { Image(systemName: "xmark.circle").font(.title2) }
+                    .buttonStyle(.borderless).accessibilityLabel("Cancel download")
+            } else {
+                Button(st?.error == nil ? "Download" : "Retry") { model.catalog.download(book) }
+                    .buttonStyle(.borderedProminent).controlSize(.small)
+            }
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(Theme.card)
+    }
+}

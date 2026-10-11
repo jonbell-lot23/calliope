@@ -1,0 +1,115 @@
+import Foundation
+import PDFKit
+
+/// Words extracted page by page from the PDF, each mapped to its original character range,
+/// so highlights come from real PDF selections rather than reflowed coordinates.
+struct BookText: Sendable {
+    struct Word: Sendable, Equatable {
+        var page: Int
+        var range: NSRange
+    }
+    static let tokenizerVersion = 1
+
+    var words: [Word] = []
+    var norms: [String] = []
+    /// First word index on each page (pages with no text repeat the next start).
+    var pageStarts: [Int] = []
+    var pageStrings: [String] = []
+
+    var isEmpty: Bool { words.isEmpty }
+
+    /// Splits a page string on whitespace and records UTF-16 ranges, the same tokens the web makes with /\S+/g.
+    static func tokenize(_ s: String, page: Int, into text: inout BookText) {
+        let ns = s as NSString
+        let n = ns.length
+        var i = 0
+        while i < n {
+            while i < n, isSpace(ns.character(at: i)) { i += 1 }
+            let start = i
+            while i < n, !isSpace(ns.character(at: i)) { i += 1 }
+            if i > start {
+                let r = NSRange(location: start, length: i - start)
+                text.words.append(.init(page: page, range: r))
+                text.norms.append(TextNorm.norm(ns.substring(with: r)))
+            }
+        }
+    }
+
+    private static func isSpace(_ c: unichar) -> Bool {
+        c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0C || c == 0xA0 || c == 0x2028 || c == 0x2029 || c == 0x200B
+    }
+
+    static func extract(from doc: PDFDocument, isCancelled: () -> Bool = { false }) -> BookText? {
+        var t = BookText()
+        for p in 0..<doc.pageCount {
+            if isCancelled() { return nil }
+            t.pageStarts.append(t.words.count)
+            let s = doc.page(at: p)?.string ?? ""
+            t.pageStrings.append(s)
+            tokenize(s, page: p, into: &t)
+        }
+        return t
+    }
+
+    func text(of i: Int) -> String {
+        guard words.indices.contains(i), pageStrings.indices.contains(words[i].page) else { return "" }
+        return (pageStrings[words[i].page] as NSString).substring(with: words[i].range)
+    }
+
+    /// Word index containing (or just after) a character index on a page.
+    func word(page: Int, character c: Int) -> Int? {
+        guard pageStarts.indices.contains(page) else { return nil }
+        let a = pageStarts[page]
+        let b = page + 1 < pageStarts.count ? pageStarts[page + 1] : words.count
+        guard a < b else { return nil }
+        let k = lowerBound(b - a) { NSMaxRange(words[a + $0].range) <= c }
+        return a + min(k, b - a - 1)
+    }
+
+    func anchor(for i: Int) -> TextAnchor {
+        guard words.indices.contains(i) else { return .start }
+        let quote = (max(0, i - 2)...min(words.count - 1, i + 3)).map { text(of: $0) }.joined(separator: " ")
+        return TextAnchor(word: i, page: words[i].page, quote: quote)
+    }
+
+    /// Applies a saved anchor, falling back to its page when the text has changed under it.
+    func resolve(_ a: TextAnchor) -> Int {
+        guard !words.isEmpty else { return 0 }
+        if words.indices.contains(a.word), a.quote.isEmpty || anchor(for: a.word).quote == a.quote { return a.word }
+        if pageStarts.indices.contains(a.page) { return min(words.count - 1, pageStarts[a.page]) }
+        return 0
+    }
+
+    /// Sentence-ish passage around a word, for previews and the Listen view.
+    func passage(around i: Int, before: Int = 18, after: Int = 30) -> String {
+        guard !words.isEmpty else { return "" }
+        let a = max(0, i - before), b = min(words.count - 1, i + after)
+        return (a...b).map { text(of: $0) }.joined(separator: " ")
+    }
+
+    struct Hit: Identifiable, Sendable { var id: Int { word }; var word: Int; var page: Int; var snippet: String }
+
+    /// Plain text search across pages: case and diacritic insensitive.
+    func search(_ q: String, limit: Int = 200) -> [Hit] {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { return [] }
+        var hits: [Hit] = []
+        for (p, s) in pageStrings.enumerated() {
+            let ns = s as NSString
+            var r = NSRange(location: 0, length: ns.length)
+            while hits.count < limit {
+                let f = ns.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: r)
+                if f.location == NSNotFound { break }
+                if let w = word(page: p, character: f.location) {
+                    let lo = max(0, f.location - 50), hi = min(ns.length, NSMaxRange(f) + 70)
+                    let snip = ns.substring(with: NSRange(location: lo, length: hi - lo))
+                        .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+                    hits.append(Hit(word: w, page: p, snippet: (lo > 0 ? "…" : "") + snip + (hi < ns.length ? "…" : "")))
+                }
+                r = NSRange(location: NSMaxRange(f), length: ns.length - NSMaxRange(f))
+            }
+            if hits.count >= limit { break }
+        }
+        return hits
+    }
+}

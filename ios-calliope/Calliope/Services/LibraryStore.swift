@@ -1,0 +1,196 @@
+import Foundation
+import Observation
+
+/// App-owned folders. Source media lives in Application Support and is never treated as cache.
+struct AppPaths: Sendable {
+    let root: URL
+    var books: URL { root.appendingPathComponent("Books", isDirectory: true) }
+    var staging: URL { root.appendingPathComponent("Staging", isDirectory: true) }
+    var trash: URL { root.appendingPathComponent("Recently Removed", isDirectory: true) }
+    var libraryFile: URL { root.appendingPathComponent("library.json") }
+    func folder(for id: UUID) -> URL { books.appendingPathComponent(id.uuidString, isDirectory: true) }
+    func url(for asset: Asset, in book: UUID) -> URL { folder(for: book).appendingPathComponent(asset.relativePath) }
+
+    static var live: AppPaths {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return AppPaths(root: base.appendingPathComponent("Calliope", isDirectory: true))
+    }
+
+    func prepare() throws {
+        let fm = FileManager.default
+        for d in [root, books, staging, trash] {
+            try fm.createDirectory(at: d, withIntermediateDirectories: true,
+                                   attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        }
+    }
+}
+
+struct LibraryFile: Codable, Sendable {
+    var version = 1
+    var books: [Book] = []
+    var states: [UUID: ReadingState] = [:]
+    var lastQuery = ""
+}
+
+/// Serializes writes and drops any that are older than one already written.
+actor LibraryWriter {
+    private let url: URL
+    private var written = -1
+    init(url: URL) { self.url = url }
+
+    func write(_ file: LibraryFile, revision: Int) throws {
+        guard revision > written else { return }
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        let data = try enc.encode(file)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        written = revision
+    }
+}
+
+@MainActor @Observable
+final class LibraryStore {
+    let paths: AppPaths
+    private(set) var books: [Book] = []
+    private(set) var states: [UUID: ReadingState] = [:]
+    var lastQuery = "" { didSet { if oldValue != lastQuery { scheduleSave() } } }
+    var loadError: String?
+
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private let writer: LibraryWriter
+    @ObservationIgnored private var pending: Task<Void, Never>?
+
+    init(paths: AppPaths) {
+        self.paths = paths
+        writer = LibraryWriter(url: paths.libraryFile)
+        do { try paths.prepare() } catch { loadError = error.localizedDescription }
+        load()
+        recover()
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: paths.libraryFile) else { return }
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        do {
+            let f = try dec.decode(LibraryFile.self, from: data)
+            books = f.books; states = f.states; lastQuery = f.lastQuery
+        } catch {
+            // Keep the unreadable file for diagnosis rather than overwriting progress.
+            let keep = paths.root.appendingPathComponent("library-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: paths.libraryFile, to: keep)
+            loadError = "Your library file couldn’t be read. A copy was kept."
+        }
+    }
+
+    /// Import journal recovery: staged imports never committed are removed; a committed folder whose
+    /// metadata save didn't land is restored from the manifest written before the move.
+    private func recover() {
+        let fm = FileManager.default
+        for d in (try? fm.contentsOfDirectory(at: paths.staging, includingPropertiesForKeys: nil)) ?? [] {
+            try? fm.removeItem(at: d)
+        }
+        let known = Set(books.map(\.id))
+        var changed = false
+        for d in (try? fm.contentsOfDirectory(at: paths.books, includingPropertiesForKeys: nil)) ?? [] {
+            guard let id = UUID(uuidString: d.lastPathComponent), !known.contains(id) else { continue }
+            let manifest = d.appendingPathComponent(ImportCoordinator.manifestName)
+            if let data = try? Data(contentsOf: manifest),
+               let book = try? JSONDecoder.iso.decode(Book.self, from: data), book.id == id {
+                books.append(book); changed = true
+            } else {
+                try? fm.removeItem(at: d)
+            }
+        }
+        // Removed books are recoverable for a week.
+        for d in (try? fm.contentsOfDirectory(at: paths.trash, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            let date = (try? d.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .now
+            if date < Date().addingTimeInterval(-7 * 86400) { try? fm.removeItem(at: d) }
+        }
+        if changed { scheduleSave() }
+    }
+
+    func state(for id: UUID) -> ReadingState { states[id] ?? ReadingState(bookID: id) }
+
+    func book(_ id: UUID) -> Book? { books.first { $0.id == id } }
+
+    func add(_ book: Book) {
+        books.append(book)
+        saveNow()
+    }
+
+    func update(_ book: Book) {
+        guard let i = books.firstIndex(where: { $0.id == book.id }) else { return }
+        books[i] = book
+        scheduleSave()
+    }
+
+    func markOpened(_ id: UUID) {
+        guard let i = books.firstIndex(where: { $0.id == id }) else { return }
+        books[i].lastOpenedAt = .now
+        scheduleSave()
+    }
+
+    func setState(_ s: ReadingState, immediately: Bool) {
+        var s = s
+        s.updatedAt = .now
+        s.revision = (states[s.bookID]?.revision ?? 0) + 1
+        states[s.bookID] = s
+        immediately ? saveNow() : scheduleSave()
+    }
+
+    /// Moves the book's files to Recently Removed (kept seven days). Never touches the original in Files.
+    func remove(_ id: UUID) {
+        let fm = FileManager.default
+        let src = paths.folder(for: id)
+        if fm.fileExists(atPath: src.path) {
+            try? fm.moveItem(at: src, to: paths.trash.appendingPathComponent(id.uuidString))
+            try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: paths.trash.appendingPathComponent(id.uuidString).path)
+        }
+        books.removeAll { $0.id == id }
+        states[id] = nil
+        saveNow()
+    }
+
+    func isAvailable(_ book: Book) -> Bool {
+        book.allAssets.allSatisfy { FileManager.default.fileExists(atPath: paths.url(for: $0, in: book.id).path) }
+    }
+
+    func duplicate(ofHashes hashes: Set<String>) -> Book? {
+        books.first { b in !hashes.isDisjoint(with: b.allAssets.filter { $0.role != .alignment }.map(\.sha256)) }
+    }
+
+    // MARK: saving
+
+    private func snapshot() -> LibraryFile { LibraryFile(books: books, states: states, lastQuery: lastQuery) }
+
+    func saveNow() {
+        pending?.cancel(); pending = nil
+        revision += 1
+        let file = snapshot(), rev = revision, writer = writer
+        Task.detached(priority: .userInitiated) { try? await writer.write(file, revision: rev) }
+    }
+
+    func scheduleSave() {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self?.saveNow()
+        }
+    }
+
+    /// Synchronous flush for scene transitions.
+    func flush() async {
+        pending?.cancel(); pending = nil
+        revision += 1
+        try? await writer.write(snapshot(), revision: revision)
+    }
+}
+
+extension JSONDecoder {
+    static var iso: JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }
+}
+extension JSONEncoder {
+    static var iso: JSONEncoder { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; e.outputFormatting = .prettyPrinted; return e }
+}

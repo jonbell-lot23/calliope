@@ -1,0 +1,603 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15A861861CBA1C10355A3386 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A63222A0C0DCBF32EE81B9F8 /* catalog.json */; };
+		1D24EEFF6B14896C46188086 /* CatalogDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */; };
+		1EF2EBCF9C657CDD91B10158 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
+		2C2CD4B3B94A7F68BE133898 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1B4C1C04A0C76A16401A2E4C /* Assets.xcassets */; };
+		3992FF67FFA76CD407050DEC /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D06130D5039D35A24F9CF83 /* Theme.swift */; };
+		3A52527A5658B72F4D0F94FD /* sample.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B86D1CBDDE6931B403867 /* sample.mp3 */; };
+		486FEFE07F1E6BE665B7BAED /* Alignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D014D42D33CC98802E98B544 /* Alignment.swift */; };
+		4910A708F367F3A7192CE779 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DDA4EE62B5F73C5E449A13 /* AppModel.swift */; };
+		4A39A4FC1237C282AFDE0AA5 /* sample.words.json in Resources */ = {isa = PBXBuildFile; fileRef = 96C0C3080140CA679DA0F867 /* sample.words.json */; };
+		4B9479D8FA2DA761767C3063 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E3D3BCA06C95237CA1B2A9 /* Models.swift */; };
+		4C3B748447793F65B83264B0 /* sample.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */; };
+		5413E9B08F4AFFABFFA4FD87 /* SessionStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */; };
+		5FC3DF80EB30E3CA81080EA6 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F879265AAB9AF624BBBF4C50 /* LibraryView.swift */; };
+		6AC7B22838412B636A66DACD /* ImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25821A90E63915776BA8BA6 /* ImportTests.swift */; };
+		7AB7C445591FC4E22B7CD610 /* BookText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7299387F3FC0974083379AC8 /* BookText.swift */; };
+		7C834EFAA0CC856FA14A5DF0 /* sample.words.json in Resources */ = {isa = PBXBuildFile; fileRef = F78983CE3D7CAC03DFB032EB /* sample.words.json */; };
+		8E247293A43A027D278FF0B1 /* ImportReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE15B9BA49395ADF7F80FB2 /* ImportReviewView.swift */; };
+		8F25A42EE6678D2F2C700681 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 283BC8F80D19F912608F02FB /* sample.pdf */; };
+		8FA417DE72F5C2B1177A79B7 /* TransportBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429B70B6CFFCB913FEABEA65 /* TransportBar.swift */; };
+		9DC9BE1C17466554343E1EDF /* FlowReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CE9107623066A666A24A74D /* FlowReaderView.swift */; };
+		A2DCD7C3351E92756588020C /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05572A7400759B00EF3C3773 /* ReaderView.swift */; };
+		A880A98699C89E079AA229E0 /* PDFReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C08E554E899D25C11DB061D5 /* PDFReaderView.swift */; };
+		C6D56F79BCE4F51B9808C7B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */; };
+		C93219B8573C70415A83D688 /* CalliopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */; };
+		D7FDADA95BA404FD834F1807 /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9973647B48010F03D7F0E7 /* CoreTests.swift */; };
+		D8115223E5A37A82FF96E437 /* ReaderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E568DD9F238F6CF72849C818 /* ReaderSession.swift */; };
+		E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0969F9CDFDB1B895736B107B /* Transcript.swift */; };
+		F061F8B2819F00BF84EE6E9D /* SessionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */; };
+		F897DA5724BE5F1805613315 /* ImportCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 407B6A439AFADBF81A74DEB5 /* ImportCoordinator.swift */; };
+		FBDBDD557A9CB96B03FD3295 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
+		FC469CDE120B4B8A985E6BD3 /* PlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8855BECE418CF0FD706F1EF2 /* PlaybackController.swift */; };
+		FDB771FB48C39D73FCFD6111 /* FlowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A4F29850E380D6C00FB39D /* FlowText.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6EB98B0C3C220BA99A7B3938 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 52CBD996ECA9BF47CA313E23 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7BE2795880F3FCB02994E822;
+			remoteInfo = Calliope;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalliopeApp.swift; sourceTree = "<group>"; };
+		05572A7400759B00EF3C3773 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+		0969F9CDFDB1B895736B107B /* Transcript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcript.swift; sourceTree = "<group>"; };
+		1A2B86D1CBDDE6931B403867 /* sample.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = sample.mp3; sourceTree = "<group>"; };
+		1B4C1C04A0C76A16401A2E4C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1C53968FBF10F9FADBD644CA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogDownloader.swift; sourceTree = "<group>"; };
+		1CE9107623066A666A24A74D /* FlowReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowReaderView.swift; sourceTree = "<group>"; };
+		1D06130D5039D35A24F9CF83 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		20DDA4EE62B5F73C5E449A13 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		283BC8F80D19F912608F02FB /* sample.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = sample.pdf; sourceTree = "<group>"; };
+		2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionState.swift; sourceTree = "<group>"; };
+		3BE15B9BA49395ADF7F80FB2 /* ImportReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportReviewView.swift; sourceTree = "<group>"; };
+		407B6A439AFADBF81A74DEB5 /* ImportCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportCoordinator.swift; sourceTree = "<group>"; };
+		429B70B6CFFCB913FEABEA65 /* TransportBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportBar.swift; sourceTree = "<group>"; };
+		7299387F3FC0974083379AC8 /* BookText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookText.swift; sourceTree = "<group>"; };
+		8855BECE418CF0FD706F1EF2 /* PlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackController.swift; sourceTree = "<group>"; };
+		89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStateTests.swift; sourceTree = "<group>"; };
+		94A4F29850E380D6C00FB39D /* FlowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowText.swift; sourceTree = "<group>"; };
+		96C0C3080140CA679DA0F867 /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
+		996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = sample.mp3; sourceTree = "<group>"; };
+		9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A63222A0C0DCBF32EE81B9F8 /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
+		B3E3D3BCA06C95237CA1B2A9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		C08E554E899D25C11DB061D5 /* PDFReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFReaderView.swift; sourceTree = "<group>"; };
+		C25821A90E63915776BA8BA6 /* ImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportTests.swift; sourceTree = "<group>"; };
+		C4FA776A99FFAC82C449FB6D /* sample.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = sample.pdf; sourceTree = "<group>"; };
+		CE7C8EEE02245698046D65C8 /* CalliopeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CalliopeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D014D42D33CC98802E98B544 /* Alignment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alignment.swift; sourceTree = "<group>"; };
+		DA9973647B48010F03D7F0E7 /* CoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreTests.swift; sourceTree = "<group>"; };
+		E276E3A75141CF8358846193 /* Calliope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Calliope.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E568DD9F238F6CF72849C818 /* ReaderSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSession.swift; sourceTree = "<group>"; };
+		E94EB37217B9992A5DB325E4 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
+		F78983CE3D7CAC03DFB032EB /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
+		F879265AAB9AF624BBBF4C50 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0E9A25831933B515D4D4BB3F /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				1CE9107623066A666A24A74D /* FlowReaderView.swift */,
+				3BE15B9BA49395ADF7F80FB2 /* ImportReviewView.swift */,
+				F879265AAB9AF624BBBF4C50 /* LibraryView.swift */,
+				C08E554E899D25C11DB061D5 /* PDFReaderView.swift */,
+				05572A7400759B00EF3C3773 /* ReaderView.swift */,
+				1D06130D5039D35A24F9CF83 /* Theme.swift */,
+				429B70B6CFFCB913FEABEA65 /* TransportBar.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		301EF62B8AB206CE0F30260C /* CalliopeTests */ = {
+			isa = PBXGroup;
+			children = (
+				DA9973647B48010F03D7F0E7 /* CoreTests.swift */,
+				C25821A90E63915776BA8BA6 /* ImportTests.swift */,
+				89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */,
+				DFF8FA4C8A403BE5945AFB7F /* Fixtures */,
+			);
+			path = CalliopeTests;
+			sourceTree = "<group>";
+		};
+		3620B21BAB8FB75266B0CA33 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */,
+				407B6A439AFADBF81A74DEB5 /* ImportCoordinator.swift */,
+				E94EB37217B9992A5DB325E4 /* LibraryStore.swift */,
+				8855BECE418CF0FD706F1EF2 /* PlaybackController.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		59ADC0A019D8E0D4BA4190FA /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1B4C1C04A0C76A16401A2E4C /* Assets.xcassets */,
+				A63222A0C0DCBF32EE81B9F8 /* catalog.json */,
+				A7EB5B5B61E4014E66D98AF6 /* Sample */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		59D9DB8E9AB564B6B33AD700 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				D014D42D33CC98802E98B544 /* Alignment.swift */,
+				7299387F3FC0974083379AC8 /* BookText.swift */,
+				94A4F29850E380D6C00FB39D /* FlowText.swift */,
+				B3E3D3BCA06C95237CA1B2A9 /* Models.swift */,
+				2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */,
+				0969F9CDFDB1B895736B107B /* Transcript.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A7EB5B5B61E4014E66D98AF6 /* Sample */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B86D1CBDDE6931B403867 /* sample.mp3 */,
+				283BC8F80D19F912608F02FB /* sample.pdf */,
+				F78983CE3D7CAC03DFB032EB /* sample.words.json */,
+			);
+			path = Sample;
+			sourceTree = "<group>";
+		};
+		AA67B5BA9407EF5613886D4D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				20DDA4EE62B5F73C5E449A13 /* AppModel.swift */,
+				039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */,
+				E568DD9F238F6CF72849C818 /* ReaderSession.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C1AA7A0036A09AB0A5D7DC66 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E276E3A75141CF8358846193 /* Calliope.app */,
+				CE7C8EEE02245698046D65C8 /* CalliopeTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DFF8FA4C8A403BE5945AFB7F /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */,
+				C4FA776A99FFAC82C449FB6D /* sample.pdf */,
+				96C0C3080140CA679DA0F867 /* sample.words.json */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+		E34DB27D3D8DC560DEBA8764 = {
+			isa = PBXGroup;
+			children = (
+				E77AAB6EB9E21498482726A6 /* Calliope */,
+				301EF62B8AB206CE0F30260C /* CalliopeTests */,
+				C1AA7A0036A09AB0A5D7DC66 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E77AAB6EB9E21498482726A6 /* Calliope */ = {
+			isa = PBXGroup;
+			children = (
+				1C53968FBF10F9FADBD644CA /* Info.plist */,
+				9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */,
+				AA67B5BA9407EF5613886D4D /* App */,
+				59D9DB8E9AB564B6B33AD700 /* Core */,
+				0E9A25831933B515D4D4BB3F /* Features */,
+				59ADC0A019D8E0D4BA4190FA /* Resources */,
+				3620B21BAB8FB75266B0CA33 /* Services */,
+			);
+			path = Calliope;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		516FDB33E650FAC0E1D1E1CB /* CalliopeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3AB2D88F2183DA36B3011490 /* Build configuration list for PBXNativeTarget "CalliopeTests" */;
+			buildPhases = (
+				A5D97B8044F63D3EC9A802FF /* Sources */,
+				EBEEA24C4E3B465E511A9F74 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				22C316990A1700B222C36D50 /* PBXTargetDependency */,
+			);
+			name = CalliopeTests;
+			packageProductDependencies = (
+			);
+			productName = CalliopeTests;
+			productReference = CE7C8EEE02245698046D65C8 /* CalliopeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7BE2795880F3FCB02994E822 /* Calliope */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1097975C9704857CF241F7C9 /* Build configuration list for PBXNativeTarget "Calliope" */;
+			buildPhases = (
+				CAF1E02DA98D48D4078AD2A1 /* Sources */,
+				E3D87783CBC25B601ABE9F24 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Calliope;
+			packageProductDependencies = (
+			);
+			productName = Calliope;
+			productReference = E276E3A75141CF8358846193 /* Calliope.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		52CBD996ECA9BF47CA313E23 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					516FDB33E650FAC0E1D1E1CB = {
+						DevelopmentTeam = P53TP5M578;
+					};
+					7BE2795880F3FCB02994E822 = {
+						DevelopmentTeam = P53TP5M578;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 6EB9BFD4545374CFE9ED2AAE /* Build configuration list for PBXProject "Calliope" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E34DB27D3D8DC560DEBA8764;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7BE2795880F3FCB02994E822 /* Calliope */,
+				516FDB33E650FAC0E1D1E1CB /* CalliopeTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E3D87783CBC25B601ABE9F24 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2C2CD4B3B94A7F68BE133898 /* Assets.xcassets in Resources */,
+				C6D56F79BCE4F51B9808C7B4 /* PrivacyInfo.xcprivacy in Resources */,
+				15A861861CBA1C10355A3386 /* catalog.json in Resources */,
+				3A52527A5658B72F4D0F94FD /* sample.mp3 in Resources */,
+				8F25A42EE6678D2F2C700681 /* sample.pdf in Resources */,
+				7C834EFAA0CC856FA14A5DF0 /* sample.words.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EBEEA24C4E3B465E511A9F74 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C3B748447793F65B83264B0 /* sample.mp3 in Resources */,
+				1EF2EBCF9C657CDD91B10158 /* sample.pdf in Resources */,
+				4A39A4FC1237C282AFDE0AA5 /* sample.words.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A5D97B8044F63D3EC9A802FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D7FDADA95BA404FD834F1807 /* CoreTests.swift in Sources */,
+				6AC7B22838412B636A66DACD /* ImportTests.swift in Sources */,
+				5413E9B08F4AFFABFFA4FD87 /* SessionStateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAF1E02DA98D48D4078AD2A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				486FEFE07F1E6BE665B7BAED /* Alignment.swift in Sources */,
+				4910A708F367F3A7192CE779 /* AppModel.swift in Sources */,
+				7AB7C445591FC4E22B7CD610 /* BookText.swift in Sources */,
+				C93219B8573C70415A83D688 /* CalliopeApp.swift in Sources */,
+				1D24EEFF6B14896C46188086 /* CatalogDownloader.swift in Sources */,
+				9DC9BE1C17466554343E1EDF /* FlowReaderView.swift in Sources */,
+				FDB771FB48C39D73FCFD6111 /* FlowText.swift in Sources */,
+				F897DA5724BE5F1805613315 /* ImportCoordinator.swift in Sources */,
+				8E247293A43A027D278FF0B1 /* ImportReviewView.swift in Sources */,
+				FBDBDD557A9CB96B03FD3295 /* LibraryStore.swift in Sources */,
+				5FC3DF80EB30E3CA81080EA6 /* LibraryView.swift in Sources */,
+				4B9479D8FA2DA761767C3063 /* Models.swift in Sources */,
+				A880A98699C89E079AA229E0 /* PDFReaderView.swift in Sources */,
+				FC469CDE120B4B8A985E6BD3 /* PlaybackController.swift in Sources */,
+				D8115223E5A37A82FF96E437 /* ReaderSession.swift in Sources */,
+				A2DCD7C3351E92756588020C /* ReaderView.swift in Sources */,
+				F061F8B2819F00BF84EE6E9D /* SessionState.swift in Sources */,
+				3992FF67FFA76CD407050DEC /* Theme.swift in Sources */,
+				E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */,
+				8FA417DE72F5C2B1177A79B7 /* TransportBar.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		22C316990A1700B222C36D50 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7BE2795880F3FCB02994E822 /* Calliope */;
+			targetProxy = 6EB98B0C3C220BA99A7B3938 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		499D573EC4619B74519BC362 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Calliope/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6B61827A49B75FAC89DA5F7B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = P53TP5M578;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		87FC72BAD31BECB6834A6D47 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = P53TP5M578;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		961D82C2D24E4DC82E561E7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Calliope.app/Calliope";
+			};
+			name = Debug;
+		};
+		B5FB0BC702C98469F2D4007C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Calliope/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F5F5EEA1336A79B2E32F7A7C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Calliope.app/Calliope";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1097975C9704857CF241F7C9 /* Build configuration list for PBXNativeTarget "Calliope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5FB0BC702C98469F2D4007C /* Debug */,
+				499D573EC4619B74519BC362 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3AB2D88F2183DA36B3011490 /* Build configuration list for PBXNativeTarget "CalliopeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				961D82C2D24E4DC82E561E7D /* Debug */,
+				F5F5EEA1336A79B2E32F7A7C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6EB9BFD4545374CFE9ED2AAE /* Build configuration list for PBXProject "Calliope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6B61827A49B75FAC89DA5F7B /* Debug */,
+				87FC72BAD31BECB6834A6D47 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 52CBD996ECA9BF47CA313E23 /* Project object */;
+}

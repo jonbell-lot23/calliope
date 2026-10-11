@@ -1,0 +1,322 @@
+import Foundation
+import Observation
+import PDFKit
+import UIKit
+
+/// One open book. Main-actor coordinator for visible state and playback commands;
+/// every change goes through `SessionState.reduce` so the state contract holds everywhere.
+@MainActor @Observable
+final class ReaderSession: Identifiable {
+    struct ScrollRequest: Equatable { var id = UUID(); var word: Int; var animated: Bool }
+
+    nonisolated let id = UUID()
+    let book: Book
+    private(set) var state: SessionState
+    private(set) var isLoading = true
+    private(set) var loadError: String?
+    private(set) var doc: PDFDocument?
+    private(set) var text: BookText?
+    private(set) var flow: FlowText?
+    private(set) var map: AlignmentMap?
+    private(set) var alignmentWarnings: [String] = []
+    private(set) var correction: SyncCorrection
+    private(set) var narratorWord: Int?
+    private(set) var scrollRequest: ScrollRequest?
+    private(set) var cover: UIImage?
+    private(set) var speed: Double
+    private(set) var recent: [RecentPlace]
+    private(set) var sleepDeadline: Date?
+    var syncMessage: String?
+
+    let player: PlaybackController
+    @ObservationIgnored private let store: LibraryStore
+    @ObservationIgnored private var lastCheckpoint = Date.distantPast
+    @ObservationIgnored private var sleepTimer: Timer?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+
+    var quality: AlignmentQuality {
+        guard book.hasAudio else { return .unavailable }
+        return map?.quality ?? .estimated
+    }
+    var hasText: Bool { !(text?.isEmpty ?? true) }
+
+    init(book: Book, store: LibraryStore, player: PlaybackController) {
+        self.book = book
+        self.store = store
+        self.player = player
+        let saved = store.state(for: book.id)
+        correction = saved.correction
+        speed = saved.speed
+        recent = saved.recent
+        state = SessionState(restoring: saved, hasAudio: book.hasAudio, hasText: book.pdf != nil)
+    }
+
+    // MARK: opening
+
+    /// Loads off the main actor; `isCurrent` lets a newer open win so a stale load can't play or save.
+    func load(isCurrent: @escaping @MainActor () -> Bool) {
+        let paths = store.paths, book = book
+        loadTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) { () -> LoadResult in
+                await ReaderSession.prepare(book: book, paths: paths)
+            }.value
+            guard let self, isCurrent(), !Task.isCancelled else { return }
+            self.install(result)
+        }
+    }
+
+    func cancelLoad() { loadTask?.cancel() }
+
+    struct LoadResult: @unchecked Sendable {
+        var doc: PDFDocument?
+        var text: BookText?
+        var flow: FlowText?
+        var map: AlignmentMap?
+        var warnings: [String] = []
+        var cover: UIImage?
+        var error: String?
+    }
+
+    nonisolated static func prepare(book: Book, paths: AppPaths) async -> LoadResult {
+        var r = LoadResult()
+        let fm = FileManager.default
+        if let pdf = book.pdf {
+            let url = paths.url(for: pdf, in: book.id)
+            guard fm.fileExists(atPath: url.path), let doc = PDFDocument(url: url) else {
+                r.error = "The PDF for this book is missing. Your place is safe; re-import the PDF from Details."
+                return r
+            }
+            r.doc = doc
+            r.text = BookText.extract(from: doc, isCancelled: { Task.isCancelled })
+            if let t = r.text, !t.isEmpty { r.flow = FlowText.build(text: t, doc: doc, isCancelled: { Task.isCancelled }) }
+            r.cover = CoverStore.cover(for: book, doc: doc, paths: paths)
+        }
+        for a in book.audio where !fm.fileExists(atPath: paths.url(for: a, in: book.id).path) {
+            r.error = "The audio file “\(a.originalFilename)” is missing. Your place is safe."
+            return r
+        }
+        if let text = r.text, !text.isEmpty, book.hasAudio {
+            if let a = book.alignment, let data = try? Data(contentsOf: paths.url(for: a, in: book.id)),
+               let t = try? TranscriptValidator.decode(data) {
+                let v = TranscriptValidator.validate(t, actualDuration: book.totalDuration)
+                r.warnings = v.warnings
+                r.map = AlignmentMap(bookNorms: text.norms, transcript: v.words, duration: book.totalDuration)
+            } else {
+                r.map = AlignmentMap(anchors: [], wordCount: text.words.count, duration: book.totalDuration)
+            }
+        }
+        return r
+    }
+
+    private func install(_ r: LoadResult) {
+        doc = r.doc; text = r.text; flow = r.flow; map = r.map; cover = r.cover
+        alignmentWarnings = r.warnings
+        loadError = r.error
+        state.hasText = hasText
+        if !hasText, state.mode != .listen, book.hasAudio { state.mode = .listen }
+        isLoading = false
+        guard r.error == nil else { return }
+        if book.hasAudio {
+            let urls = book.audio.map { store.paths.url(for: $0, in: book.id) }
+            player.load(urls: urls, durations: book.audio.map { $0.duration ?? 0 }, at: state.narratorTime,
+                        rate: Float(speed), title: book.title, author: book.author, artwork: cover)
+            wirePlayer()
+        }
+        updateNarratorWord()
+        if let text {
+            let w = text.resolve(state.reading)
+            if state.mode == .both, state.follow, let n = narratorWord { scrollRequest = .init(word: n, animated: false) }
+            else { scrollRequest = .init(word: w, animated: false) }
+        }
+        store.markOpened(book.id)
+    }
+
+    func wirePlayer() {
+        player.onCommand = { [weak self] c in self?.remote(c) }
+        player.onSystemPause = { [weak self] in self?.send(.systemPaused) }
+        player.onTick = { [weak self] t in self?.tick(t) }
+    }
+
+    /// Called when another book replaces this one.
+    func close() {
+        cancelLoad()
+        if player.isLoaded { state.narratorTime = player.time }
+        send(.pause)
+        save(now: true)
+        cancelSleep()
+        player.onCommand = nil; player.onSystemPause = nil; player.onTick = nil
+        player.unload()
+    }
+
+    // MARK: actions
+
+    func send(_ action: ReaderAction) {
+        if case .play = action, sleepExpired() { return }
+        if case .togglePlay = action, !state.wantsPlay, sleepExpired() { return }
+        if player.isLoaded, !player.isSeeking { state.narratorTime = player.time }
+        let fx = state.reduce(action)
+        for e in fx { apply(e) }
+    }
+
+    private func apply(_ e: ReaderEffect) {
+        switch e {
+        case .pause: player.pause()
+        case .play: player.play()
+        case .seek(let t, let thenPlay): player.seek(to: t, thenPlay: thenPlay); updateNarratorWord(at: t)
+        case .showReading(let a): if let text { scrollRequest = .init(word: text.resolve(a), animated: true) }
+        case .showNarrator: if let n = narratorWord { scrollRequest = .init(word: n, animated: true) }
+        case .saveNow: save(now: true)
+        case .saveSoon: save(now: false)
+        case .remember(let kind):
+            recent.insert(RecentPlace(kind: kind, anchor: state.reading, narratorTime: state.narratorTime), at: 0)
+            if recent.count > 10 { recent.removeLast(recent.count - 10) }
+        }
+    }
+
+    private func remote(_ c: RemoteCommand) {
+        switch c {
+        case .play: send(.play)
+        case .pause: send(.pause)
+        case .toggle: send(.togglePlay)
+        case .skip(let d): skip(d)
+        case .seek(let t): seek(to: t)
+        case .rate(let r): setSpeed(r)
+        }
+    }
+
+    func skip(_ d: Double) { seek(to: player.time + d) }
+
+    /// Explicit narrator moves (scrubber, skips, go-to-time). Keeps play state.
+    func seek(to t: Double) {
+        guard player.isLoaded else { return }
+        let t = min(max(0, t), player.duration)
+        state.narratorTime = t
+        player.seek(to: t, thenPlay: state.wantsPlay)
+        updateNarratorWord(at: t)
+        if state.follow, state.mode == .both, let n = narratorWord { scrollRequest = .init(word: n, animated: true) }
+        save(now: false)
+    }
+
+    func goToTime(_ t: Double) {
+        seek(to: t)
+        apply(.remember(.skip))
+    }
+
+    func preview(word: Int) { if let text { send(.preview(text.anchor(for: word))) } }
+
+    func listenHere() {
+        guard let p = state.preview, let t = time(forWord: text?.resolve(p) ?? 0) else { return }
+        send(.listenHere(time: t))
+        updateNarratorWord(at: t)
+    }
+
+    func userScrolled(toWord w: Int) {
+        guard let text else { return }
+        send(.userScrolled(text.anchor(for: w)))
+    }
+
+    func setSpeed(_ s: Double) {
+        speed = s
+        player.setRate(Float(s))
+        save(now: true)
+    }
+
+    // MARK: alignment
+
+    func time(forWord w: Int) -> Double? {
+        guard let map, player.isLoaded || book.hasAudio else { return nil }
+        let t = correction.playback(fromSource: map.time(forWord: w))
+        return min(max(0, t), book.totalDuration)
+    }
+
+    private func updateNarratorWord(at t: Double? = nil) {
+        guard let map else { narratorWord = nil; return }
+        narratorWord = map.word(forTime: correction.source(fromPlayback: t ?? state.narratorTime))
+    }
+
+    /// Fix sync: the narrator is on the previewed word right now.
+    func alignPreviewToNarrator() {
+        guard let p = state.preview, let map, let text else { return }
+        let w = text.resolve(p)
+        guard let c = SyncCorrection.align(word: w, sourceTime: map.time(forWord: w), audioTime: player.time, duration: player.duration) else {
+            syncMessage = "That correction would put the narrator outside the audio."
+            return
+        }
+        correction = c
+        send(.dismissPreview)
+        updateNarratorWord()
+        syncMessage = "Sync adjusted by \(String(format: "%+.1f", c.offset)) s."
+        save(now: true)
+    }
+
+    func resetCorrection() {
+        correction = SyncCorrection()
+        updateNarratorWord()
+        save(now: true)
+    }
+
+    // MARK: ticks, saving
+
+    private func tick(_ t: Double) {
+        if sleepExpired() { return }
+        state.reduce(.narratorMoved(t))
+        updateNarratorWord(at: t)
+        if Date().timeIntervalSince(lastCheckpoint) >= 5 { save(now: false) }
+    }
+
+    func save(now: Bool) {
+        guard !isLoading, loadError == nil else { return } // a failed or unfinished open never writes progress
+        lastCheckpoint = .now
+        var s = store.state(for: book.id)
+        s.reading = state.reading
+        s.narratorTime = state.narratorTime
+        s.mode = state.mode
+        s.follow = state.follow
+        s.speed = speed
+        s.correction = correction
+        s.recent = recent
+        store.setState(s, immediately: now)
+    }
+
+    // MARK: sleep timer
+
+    func setSleep(minutes: Int?) {
+        sleepTimer?.invalidate(); sleepTimer = nil
+        guard let minutes else { sleepDeadline = nil; return }
+        sleepDeadline = Date().addingTimeInterval(Double(minutes) * 60)
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { _ = self?.sleepExpired() }
+        }
+    }
+
+    private func cancelSleep() { setSleep(minutes: nil) }
+
+    /// At expiry: pause and disarm. Checked on every tick and before accepting Play.
+    @discardableResult
+    private func sleepExpired(now: Date = .now) -> Bool {
+        guard let d = sleepDeadline, now >= d else { return false }
+        cancelSleep()
+        let fx = state.reduce(.systemPaused)
+        for e in fx { apply(e) }
+        return true
+    }
+}
+
+enum CoverStore {
+    static func url(for id: UUID) -> URL {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return caches.appendingPathComponent("covers/\(id.uuidString).jpg")
+    }
+
+    /// Disposable thumbnail of the first page, rebuilt if the cache is cleared.
+    static func cover(for book: Book, doc: PDFDocument? = nil, paths: AppPaths) -> UIImage? {
+        let u = url(for: book.id)
+        if let img = UIImage(contentsOfFile: u.path) { return img }
+        guard let pdf = book.pdf else { return nil }
+        guard let d = doc ?? PDFDocument(url: paths.url(for: pdf, in: book.id)), let page = d.page(at: 0) else { return nil }
+        let img = page.thumbnail(of: CGSize(width: 400, height: 600), for: .mediaBox)
+        try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? img.jpegData(compressionQuality: 0.8)?.write(to: u)
+        return img
+    }
+}

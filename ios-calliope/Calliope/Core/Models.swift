@@ -1,0 +1,73 @@
+import Foundation
+
+enum AssetRole: String, Codable, Sendable { case pdf, audio, alignment }
+
+struct Asset: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var role: AssetRole
+    /// Relative to the book's folder inside Application Support. Never an external URL.
+    var relativePath: String
+    var originalFilename: String
+    var byteCount: Int64
+    var sha256: String
+    var duration: Double?
+    var pageCount: Int?
+}
+
+struct Book: Codable, Hashable, Identifiable, Sendable {
+    static let schemaVersion = 1
+    var id: UUID
+    var title: String
+    var author: String
+    var createdAt: Date
+    var lastOpenedAt: Date?
+    var pdf: Asset?
+    var audio: [Asset]
+    var alignment: Asset?
+    var schemaVersion: Int = Book.schemaVersion
+
+    var hasAudio: Bool { !audio.isEmpty }
+    var totalDuration: Double { audio.reduce(0) { $0 + ($1.duration ?? 0) } }
+    var allAssets: [Asset] { [pdf, alignment].compactMap { $0 } + audio }
+    var formats: String {
+        [pdf != nil ? "PDF" : nil, hasAudio ? "Audio" : nil, alignment != nil ? "Synced" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+enum ReaderMode: String, Codable, CaseIterable, Sendable {
+    case read, listen, both
+    var title: String { switch self { case .read: "Read"; case .listen: "Listen"; case .both: "Both" } }
+}
+
+/// A place in the text: a native word index, its page, and a quote to detect staleness.
+struct TextAnchor: Codable, Hashable, Sendable {
+    var word: Int
+    var page: Int
+    var quote: String
+    static let start = TextAnchor(word: 0, page: 0, quote: "")
+}
+
+/// Saved per-book progress. The reading place and the narrator are independent.
+/// Playing is never persisted: every restore is paused.
+struct ReadingState: Codable, Equatable, Sendable {
+    var bookID: UUID
+    var reading: TextAnchor = .start
+    var narratorTime: Double = 0
+    var mode: ReaderMode = .both
+    var speed: Double = 1
+    var follow: Bool = true
+    var correction = SyncCorrection()
+    var recent: [RecentPlace] = []
+    var updatedAt: Date = .now
+    var revision: Int = 0
+}
+
+struct RecentPlace: Codable, Hashable, Identifiable, Sendable {
+    enum Kind: String, Codable, Sendable { case readHere, listenHere, search, skip }
+    var id = UUID()
+    var kind: Kind
+    var anchor: TextAnchor?
+    var narratorTime: Double?
+    var createdAt: Date = .now
+}

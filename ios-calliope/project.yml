@@ -1,0 +1,57 @@
+name: Calliope
+options:
+  bundleIdPrefix: com.lot23
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: P53TP5M578
+targets:
+  Calliope:
+    type: application
+    platform: iOS
+    sources:
+      - path: Calliope
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: Calliope
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Calliope/Info.plist
+      properties:
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        CFBundleDisplayName: Calliope
+  CalliopeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: CalliopeTests
+    dependencies:
+      - target: Calliope
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Calliope:
+    build:
+      targets:
+        Calliope: all
+        CalliopeTests: [test]
+    test:
+      targets: [CalliopeTests]

@@ -1,0 +1,138 @@
+import Foundation
+import PDFKit
+
+/// The book as flowing paragraphs for a phone screen, rebuilt from the PDF's line layout:
+/// paragraphs from indents, gaps and short last lines; running headers and page numbers dropped;
+/// words hyphenated across lines joined. Every paragraph keeps its native word range, so
+/// alignment, previews and saved places stay in the same word-index space as the PDF.
+struct FlowText: @unchecked Sendable {
+    struct Paragraph: Sendable {
+        var firstWord: Int
+        var lastWord: Int
+        var page: Int
+        var range: NSRange      // in `string`
+        var isHeading: Bool
+    }
+    var string: String = ""
+    var paragraphs: [Paragraph] = []
+
+    var isEmpty: Bool { paragraphs.isEmpty }
+
+    func paragraph(forWord w: Int) -> Int? {
+        guard !paragraphs.isEmpty else { return nil }
+        let k = lowerBound(paragraphs.count) { paragraphs[$0].lastWord < w }
+        return min(k, paragraphs.count - 1)
+    }
+
+    func paragraph(forCharacter c: Int) -> Int? {
+        guard !paragraphs.isEmpty else { return nil }
+        let k = lowerBound(paragraphs.count) { NSMaxRange(paragraphs[$0].range) <= c }
+        return min(k, paragraphs.count - 1)
+    }
+
+    private struct Line { var start: Int; var end: Int; var minX: CGFloat; var maxX: CGFloat; var top: CGFloat }
+
+    static func build(text: BookText, doc: PDFDocument, isCancelled: () -> Bool = { false }) -> FlowText? {
+        var out = FlowText()
+        var s = ""
+        var paraFirst = -1, paraPage = 0, lastWord = -1
+        var pieces: [String] = []
+        var utf16Count = 0
+
+        func closeParagraph() {
+            guard paraFirst >= 0, !pieces.isEmpty else { paraFirst = -1; pieces = []; return }
+            if !s.isEmpty { s += "\n"; utf16Count += 1 }
+            let body = pieces.joined()
+            let len = (body as NSString).length
+            let wordsIn = lastWord - paraFirst + 1
+            let heading = wordsIn <= 8 && !(body.last.map { ".!?:;,\"”’)".contains($0) } ?? false)
+            s += body
+            out.paragraphs.append(.init(firstWord: paraFirst, lastWord: lastWord, page: paraPage,
+                                        range: NSRange(location: utf16Count, length: len), isHeading: heading))
+            utf16Count += len
+            paraFirst = -1; pieces = []
+        }
+
+        for p in 0..<doc.pageCount {
+            if isCancelled() { return nil }
+            guard let page = doc.page(at: p), text.pageStarts.indices.contains(p) else { continue }
+            let a = text.pageStarts[p], b = p + 1 < text.pageStarts.count ? text.pageStarts[p + 1] : text.words.count
+            guard a < b else { continue }
+            let box = page.bounds(for: .mediaBox)
+
+            // Lines in reading order with their string spans and geometry.
+            var lines: [Line] = []
+            for l in page.selection(for: box)?.selectionsByLine() ?? [] {
+                let n = l.numberOfTextRanges(on: page)
+                guard n > 0 else { continue }
+                let r0 = l.range(at: 0, on: page), rN = l.range(at: n - 1, on: page)
+                guard r0.location != NSNotFound else { continue }
+                let bb = l.bounds(for: page)
+                lines.append(.init(start: r0.location, end: NSMaxRange(rN), minX: bb.minX, maxX: bb.maxX, top: bb.maxY))
+            }
+            lines.sort { $0.start < $1.start }
+            func lineOf(_ w: Int) -> Int? {
+                guard !lines.isEmpty else { return nil }
+                let c = text.words[w].range.location
+                let k = lowerBound(lines.count) { lines[$0].end <= c }
+                return k < lines.count && lines[k].start <= c ? k : nil
+            }
+            let wordsByLine = Dictionary(grouping: a..<b, by: { lineOf($0) ?? -1 })
+            let body = lines.enumerated().filter { (wordsByLine[$0.offset]?.count ?? 0) >= 4 }.map(\.element)
+            let left = body.map(\.minX).min() ?? box.minX
+            let right = body.map(\.maxX).max() ?? box.maxX
+            let gaps = zip(lines, lines.dropFirst()).map { $0.top - $1.top }.filter { $0 > 0 }.sorted()
+            let lineGap = gaps.isEmpty ? 14 : gaps[gaps.count / 2]
+
+            // Running header: a short first line near the top with a number in it. Page numbers: digit-only lines.
+            var dropped = Set<Int>()
+            for (k, ws) in wordsByLine where k >= 0 {
+                let words = ws.map { text.text(of: $0) }
+                let digitsOnly = words.allSatisfy { $0.allSatisfy { $0.isNumber || "ivxlcdm".contains($0) } } && words.count <= 2
+                let isFirst = k == 0, isLast = k == lines.count - 1
+                if digitsOnly && (isFirst || isLast) { dropped.insert(k) }
+                if isFirst, words.count <= 10, lines[k].top > box.maxY - box.height * 0.14,
+                   words.contains(where: { $0.contains(where: \.isNumber) }) || (lines.count > 1 && lines[k].top - lines[1].top > lineGap * 1.6) {
+                    dropped.insert(k)
+                }
+            }
+
+            var prevLine: Int? = nil
+            for w in a..<b {
+                let li = lineOf(w)
+                if let li, dropped.contains(li) { continue }
+                var newPara = paraFirst < 0
+                if let li, li != prevLine {
+                    let L = lines[li]
+                    let indented = L.minX > left + box.width * 0.015
+                    if let pl = prevLine {
+                        let P = lines[pl]
+                        let gap = P.top - L.top
+                        let shortPrev = P.maxX < right - box.width * 0.12
+                        let endsSentence = lastWord >= 0 && text.text(of: lastWord).last.map { ".!?\"”’:".contains($0) } == true
+                        if indented || gap > lineGap * 1.55 || (shortPrev && endsSentence) { newPara = true }
+                    } else if paraFirst >= 0 {
+                        // First line on a new page: continue the paragraph unless it clearly starts a new one.
+                        let endsSentence = lastWord >= 0 && text.text(of: lastWord).last.map { ".!?\"”’".contains($0) } == true
+                        if indented && endsSentence { newPara = true }
+                    }
+                    prevLine = li
+                }
+                if newPara { closeParagraph(); paraFirst = w; paraPage = p }
+                var t = text.text(of: w).replacingOccurrences(of: "\u{00AD}", with: "")
+                // Join a word hyphenated across a line break.
+                if let last = pieces.last, last.hasSuffix("-"), last.count > 2, t.first?.isLowercase == true,
+                   lastWord >= 0, lineOf(lastWord) != li {
+                    pieces[pieces.count - 1] = String(last.dropLast())
+                } else if !pieces.isEmpty {
+                    t = " " + t
+                }
+                pieces.append(t)
+                lastWord = w
+            }
+        }
+        closeParagraph()
+        out.string = s
+        return out
+    }
+}

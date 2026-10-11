@@ -1,0 +1,43 @@
+# Calliope for iPhone and iPad
+
+Native SwiftUI + PDFKit + AVFoundation app. Offline, local-only, no accounts. The web app at
+calliope-reader.vercel.app is untouched.
+
+## Build
+
+```
+brew install xcodegen      # once
+cd ios-calliope
+xcodegen generate          # project.yml → Calliope.xcodeproj
+open Calliope.xcodeproj    # pick your team under Signing, run on a device
+```
+
+Tests: `xcodebuild -scheme Calliope -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
+
+## Getting a book onto the phone
+
+AirDrop or copy the book's files into Files, then **+** in Calliope and select them together:
+the PDF, the MP3/M4A (one or many tracks), and the `.words.json` from `transcribe.sh`.
+Calliope copies them into its own storage, so the originals can be deleted.
+
+## What's in
+
+- Library: search, Continue, covers from page 1, details, remove (kept 7 days in Recently Removed).
+- Import: Files picker, security-scoped copy into staging, SHA-256, PDF/audio/JSON checks off the
+  main thread, review screen (edit title/author, reorder tracks, confirm same edition), atomic commit,
+  crash recovery on next launch, duplicate detection.
+- Reader: Read / Listen / Both. Read pauses; changing mode never seeks or plays. Tap a word for a
+  silent preview with Read here / Listen here. Scrolling disengages follow; "Back to narrator" re-centres
+  without seeking. Reading place and narrator time are saved separately and every open is paused.
+- Audio: background playback, Lock Screen / Control Center / headset (play, pause, ±15 s, scrub),
+  interruptions and unplugged headphones pause and stay paused, 0.5–2×, sleep timer 15/30/45/60.
+- Alignment: the web's 4-gram → LIS → extension algorithm, ported unchanged, over PDFKit tokens.
+  Out-of-range or out-of-order timings are quarantined with a warning, not fatal.
+- Fix sync: "The narrator is on this word now" sets a reversible constant offset (reset in ⋯).
+- Search: text search with silent previews; typing a time ("1:15:00", "75m") moves the narrator.
+
+## Not yet
+
+Bookmarks, reflowed text view, replacing a book's files after import, multi-anchor sync repair,
+VoiceOver pass, iPad keyboard shortcuts beyond space, and every physical-device check in the spec
+(lock for 30 min, calls, route changes, iCloud Drive imports, storage pressure).

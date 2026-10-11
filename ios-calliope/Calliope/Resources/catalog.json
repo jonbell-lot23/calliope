@@ -1,0 +1,40 @@
+[
+ {
+  "slug": "reality",
+  "folder": "reality-is-broken",
+  "title": "Reality Is Broken",
+  "author": "Jane McGonigal",
+  "pdf": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/reality-is-broken/reality-is-broken-book-2vVLlbesCZT0h0eIBWIyNKF2LAo4Y8.pdf",
+  "audio": [
+   "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/reality-is-broken/reality-is-broken-book-CeJP3Dz3f7QXDEYT2DT8cKoIRUdTW6.mp3"
+  ],
+  "words": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/reality-is-broken/reality-is-broken-book.words-RvbvmLjJNtCjgeo2rfwVIdSJXTZw5O.json",
+  "cover": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/reality-is-broken/cover-xLKiQlUPFjWTPrsi56xuC3clv31iLy.jpg",
+  "duration": 48611.664
+ },
+ {
+  "slug": "gathering",
+  "folder": "art-of-gathering",
+  "title": "The Art of Gathering",
+  "author": "Priya Parker",
+  "pdf": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/art-of-gathering/art-of-gathering-book-L3f4w6Bjv4UdyT5NYCyeIvucNgSRgK.pdf",
+  "audio": [
+   "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/art-of-gathering/art-of-gathering-book-zjBfdrplV4adCFtge7GcwopWsPyGEp.m4a"
+  ],
+  "words": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/art-of-gathering/art-of-gathering-book.words-ZKCjXTE7iKKltuqS9h3CZRkpk8sNsc.json",
+  "cover": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/art-of-gathering/cover-TtJJUVvVIYS9BRwHmryO1NbE4qhu7r.jpg",
+  "duration": 33697.901995
+ },
+ {
+  "slug": "why-i-write",
+  "folder": "why-i-write",
+  "title": "Why I Write",
+  "author": "George Orwell",
+  "pdf": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/why-i-write-book-fEAHJtpUAy3SFp14Q0fL25CoQgJKff.pdf",
+  "audio": [
+   "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/why-i-write-book-SdOiKTJ4DHcAuHPCUtsBeRzAa38gyN.mp3"
+  ],
+  "words": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/why-i-write-book.words-H8I1B1qn269uNFLZsDHvN37VJtwYkp.json",
+  "cover": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/cover-n5jLpCC6Dbc3tSiBZ5xSlCKyPoQdLE.jpg"
+ }
+]

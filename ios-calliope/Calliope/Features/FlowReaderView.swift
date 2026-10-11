@@ -1,0 +1,162 @@
+import SwiftUI
+import UIKit
+
+/// The book as screen-formatted text. The narrator's paragraph is highlighted; tapping a paragraph
+/// opens a silent preview. Following narration moves only the view; scrolling disengages follow.
+struct FlowReaderView: UIViewRepresentable {
+    let session: ReaderSession
+    @Environment(\.sizeCategory) private var sizeCategory
+
+    func makeCoordinator() -> Coordinator { Coordinator(session: session) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let tv = UITextView(usingTextLayoutManager: false)
+        tv.isEditable = false
+        tv.isSelectable = false
+        tv.backgroundColor = Theme.paperUI
+        tv.layoutManager.allowsNonContiguousLayout = true
+        tv.delegate = context.coordinator
+        tv.adjustsFontForContentSizeCategory = true
+        tv.alwaysBounceVertical = true
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tv.addGestureRecognizer(tap)
+        context.coordinator.attach(tv)
+        return tv
+    }
+
+    func updateUIView(_ tv: UITextView, context: Context) {
+        let c = context.coordinator
+        let side = max(22, (tv.bounds.width - 680) / 2)
+        if tv.textContainerInset.left != side {
+            tv.textContainerInset = UIEdgeInsets(top: 20, left: side, bottom: 120, right: side)
+        }
+        c.fill(sizeCategory: sizeCategory)
+        let narrator = session.state.mode != .read ? session.narratorWord.flatMap { session.flow?.paragraph(forWord: $0) } : nil
+        let preview = session.state.preview.flatMap { session.text?.resolve($0) }.flatMap { session.flow?.paragraph(forWord: $0) }
+        c.paint(narrator: narrator, preview: preview)
+        let follow = session.state.follow && session.state.mode == .both
+        if let r = session.scrollRequest, r.id != c.lastRequest {
+            c.lastRequest = r.id
+            if let p = session.flow?.paragraph(forWord: r.word) { c.scroll(to: p, animated: r.animated, force: true) }
+        } else if follow, let n = narrator, n != c.lastFollowed, !c.userInteracting {
+            c.lastFollowed = n
+            c.scroll(to: n, animated: true, force: false)
+        }
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        let session: ReaderSession
+        weak var tv: UITextView?
+        var lastRequest: UUID?
+        var lastFollowed: Int?
+        var userInteracting = false
+        private var filled: ContentSizeCategory?
+        private var painted: (Int?, Int?) = (nil, nil)
+
+        init(session: ReaderSession) { self.session = session }
+
+        func attach(_ tv: UITextView) { self.tv = tv }
+
+        func fill(sizeCategory: ContentSizeCategory) {
+            guard let tv, let flow = session.flow, filled != sizeCategory else { return }
+            filled = sizeCategory
+            let metrics = UIFontMetrics(forTextStyle: .body)
+            let base = UIFont.systemFont(ofSize: 19)
+            let serif = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 19) } ?? base
+            let body = metrics.scaledFont(for: serif)
+            let headSize: CGFloat = 22
+            let headBase = UIFont.systemFont(ofSize: headSize, weight: .semibold)
+            let head = UIFontMetrics(forTextStyle: .title3).scaledFont(for: headBase.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: headSize) } ?? headBase)
+
+            let ps = NSMutableParagraphStyle()
+            ps.lineHeightMultiple = 1.32
+            ps.paragraphSpacing = body.pointSize * 0.75
+            ps.hyphenationFactor = 0.6
+            let hs = NSMutableParagraphStyle()
+            hs.paragraphSpacingBefore = body.pointSize * 1.2
+            hs.paragraphSpacing = body.pointSize * 0.6
+            hs.lineHeightMultiple = 1.15
+
+            let s = NSMutableAttributedString(string: flow.string, attributes: [.font: body, .foregroundColor: UIColor.label, .paragraphStyle: ps])
+            for p in flow.paragraphs where p.isHeading {
+                s.addAttributes([.font: head, .paragraphStyle: hs], range: p.range)
+            }
+            painted = (nil, nil)
+            tv.attributedText = s
+        }
+
+        private func setBackground(_ p: Int?, _ color: UIColor?) {
+            guard let tv, let p, let flow = session.flow, flow.paragraphs.indices.contains(p) else { return }
+            let r = flow.paragraphs[p].range
+            if let color { tv.textStorage.addAttribute(.backgroundColor, value: color, range: r) }
+            else { tv.textStorage.removeAttribute(.backgroundColor, range: r) }
+        }
+
+        func paint(narrator: Int?, preview: Int?) {
+            guard tv != nil, painted != (narrator, preview) else { return }
+            setBackground(painted.0, nil); setBackground(painted.1, nil)
+            painted = (narrator, preview)
+            setBackground(narrator, Theme.narratorParagraph)
+            if preview != narrator { setBackground(preview, Theme.previewParagraph) }
+        }
+
+        func rect(of p: Int) -> CGRect? {
+            guard let tv, let flow = session.flow, flow.paragraphs.indices.contains(p) else { return nil }
+            let lm = tv.layoutManager
+            let glyphs = lm.glyphRange(forCharacterRange: flow.paragraphs[p].range, actualCharacterRange: nil)
+            // Lay out everything up to here so the position is exact, not a non-contiguous estimate.
+            lm.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(flow.paragraphs[p].range)))
+            var r = lm.boundingRect(forGlyphRange: glyphs, in: tv.textContainer)
+            r.origin.y += tv.textContainerInset.top
+            return r
+        }
+
+        /// With `force` false, only moves when the paragraph has drifted out of the reading band.
+        func scroll(to p: Int, animated: Bool, force: Bool) {
+            guard let tv, let r = rect(of: p) else { return }
+            let visTop = tv.contentOffset.y + tv.adjustedContentInset.top
+            let h = tv.bounds.height - tv.adjustedContentInset.top - tv.adjustedContentInset.bottom
+            if !force, r.minY >= visTop + h * 0.04, r.minY <= visTop + h * 0.55 { return }
+            // contentSize lags TextKit's layout after a long jump, so don't clamp to it.
+            let needed = r.maxY + tv.textContainerInset.bottom + h
+            if tv.contentSize.height < needed { tv.contentSize.height = needed }
+            let y = max(-tv.adjustedContentInset.top, r.minY - h * 0.18 - tv.adjustedContentInset.top)
+            tv.setContentOffset(CGPoint(x: 0, y: y), animated: animated && !UIAccessibility.isReduceMotionEnabled)
+        }
+
+        func paragraph(at point: CGPoint) -> Int? {
+            guard let tv, let flow = session.flow else { return nil }
+            var pt = point
+            pt.x -= tv.textContainerInset.left; pt.y -= tv.textContainerInset.top
+            let i = tv.layoutManager.characterIndex(for: pt, in: tv.textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
+            return flow.paragraph(forCharacter: i)
+        }
+
+        func topParagraph() -> Int? {
+            guard let tv else { return nil }
+            return paragraph(at: CGPoint(x: tv.bounds.midX, y: tv.contentOffset.y + tv.adjustedContentInset.top + 12))
+        }
+
+        private func reportTop() {
+            guard let p = topParagraph(), let flow = session.flow else { return }
+            let w = flow.paragraphs[p].firstWord
+            Task { @MainActor in self.session.userScrolled(toWord: w) }
+        }
+
+        func scrollViewWillBeginDragging(_ sv: UIScrollView) { userInteracting = true; reportTop() }
+        func scrollViewDidEndDragging(_ sv: UIScrollView, willDecelerate: Bool) { if !willDecelerate { userInteracting = false; reportTop() } }
+        func scrollViewDidEndDecelerating(_ sv: UIScrollView) { userInteracting = false; reportTop() }
+
+        @objc func tapped(_ g: UITapGestureRecognizer) {
+            guard let tv, let p = paragraph(at: g.location(in: tv)), let flow = session.flow else { return }
+            let w = flow.paragraphs[p].firstWord
+            Task { @MainActor in
+                if let cur = self.session.state.preview.flatMap({ self.session.text?.resolve($0) }), flow.paragraph(forWord: cur) == p {
+                    self.session.send(.dismissPreview)
+                } else {
+                    self.session.preview(word: w)
+                }
+            }
+        }
+    }
+}
