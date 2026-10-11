@@ -110,7 +110,14 @@ final class LibraryStore {
         if changed { scheduleSave() }
     }
 
-    func state(for id: UUID) -> ReadingState { states[id] ?? ReadingState(bookID: id) }
+    /// A book you've never opened starts at the speed you last listened at elsewhere, not 1x —
+    /// you set your speed once and it sticks, instead of redoing it for every new book.
+    func state(for id: UUID) -> ReadingState {
+        if let s = states[id] { return s }
+        var s = ReadingState(bookID: id)
+        if let last = states.values.max(by: { $0.updatedAt < $1.updatedAt }) { s.speed = last.speed }
+        return s
+    }
 
     func book(_ id: UUID) -> Book? { books.first { $0.id == id } }
 
