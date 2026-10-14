@@ -4,45 +4,22 @@ struct TransportBar: View {
     let session: ReaderSession
     @State private var scrubbing: Double?
 
-    private var player: PlaybackController { session.player }
-    private var playing: Bool { session.state.wantsPlay }
     private var compact: Bool { session.state.mode == .read }
 
     var body: some View {
         VStack(spacing: compact ? 0 : 8) {
             if !compact {
-                Slider(value: Binding(get: { scrubbing ?? player.time }, set: { scrubbing = $0 }),
-                       in: 0...max(1, player.duration)) { editing in
-                    if !editing, let s = scrubbing { session.seek(to: s); scrubbing = nil }
-                }
-                .accessibilityLabel("Narrator position")
-                .accessibilityValue("\(Clock.format(player.time)) of \(Clock.format(player.duration))")
-                HStack {
-                    Text(Clock.format(scrubbing ?? player.time))
-                    Spacer()
-                    if let d = session.sleepDeadline {
-                        Label { Text(d, style: .timer) } icon: { Image(systemName: "moon.zzz") }
-                            .accessibilityLabel("Sleep timer")
-                    }
-                    Spacer()
-                    Text("−" + Clock.format(player.duration - (scrubbing ?? player.time)))
-                }
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                ScrubberRow(session: session, scrubbing: $scrubbing)
             }
             HStack(spacing: 0) {
                 if compact {
-                    Text(Clock.format(player.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    Spacer()
-                    playButton(size: 22)
-                    Text("Listen").font(.subheadline)
-                    Spacer()
-                    Text("−" + Clock.format(player.duration - player.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    CompactRow(session: session)
                 } else {
                     speedMenu
                     Spacer()
                     Button { session.skip(-15) } label: { Image(systemName: "gobackward.15").font(.title2).frame(width: 52, height: 52) }
                         .accessibilityLabel("Back 15 seconds")
-                    playButton(size: 34).padding(.horizontal, 8)
+                    PlayButton(session: session, size: 34).padding(.horizontal, 8)
                     Button { session.skip(15) } label: { Image(systemName: "goforward.15").font(.title2).frame(width: 52, height: 52) }
                         .accessibilityLabel("Forward 15 seconds")
                     Spacer()
@@ -56,17 +33,6 @@ struct TransportBar: View {
         .background(.bar)
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
-    }
-
-    private func playButton(size: CGFloat) -> some View {
-        Button { session.send(.togglePlay) } label: {
-            Image(systemName: playing ? "pause.circle.fill" : "play.circle.fill")
-                .font(.system(size: size)).foregroundStyle(Theme.accent)
-                .frame(width: max(44, size + 12), height: max(44, size + 12))
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .accessibilityLabel(playing ? "Pause" : "Play")
-        .keyboardShortcut(.space, modifiers: [])
     }
 
     private var speedMenu: some View {
@@ -92,6 +58,68 @@ struct TransportBar: View {
 
     private func speedLabel(_ s: Double) -> String {
         (s == s.rounded() ? String(format: "%.0f", s) : String(format: "%g", s)) + "×"
+    }
+}
+
+private struct PlayButton: View {
+    let session: ReaderSession
+    let size: CGFloat
+    private var playing: Bool { session.state.wantsPlay }
+
+    var body: some View {
+        Button { session.send(.togglePlay) } label: {
+            Image(systemName: playing ? "pause.circle.fill" : "play.circle.fill")
+                .font(.system(size: size)).foregroundStyle(Theme.accent)
+                .frame(width: max(44, size + 12), height: max(44, size + 12))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .accessibilityLabel(playing ? "Pause" : "Play")
+        .keyboardShortcut(.space, modifiers: [])
+    }
+}
+
+/// `player.time` ticks ten times a second while playing. Isolated here, in its own body, so that
+/// churn doesn't force the whole TransportBar (and the speed Menu's tap gesture) to re-render too —
+/// a Menu can silently drop its opening tap if its enclosing view is redrawn that often.
+private struct ScrubberRow: View {
+    let session: ReaderSession
+    @Binding var scrubbing: Double?
+    private var player: PlaybackController { session.player }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Slider(value: Binding(get: { scrubbing ?? player.time }, set: { scrubbing = $0 }),
+                   in: 0...max(1, player.duration)) { editing in
+                if !editing, let s = scrubbing { session.seek(to: s); scrubbing = nil }
+            }
+            .accessibilityLabel("Narrator position")
+            .accessibilityValue("\(Clock.format(player.time)) of \(Clock.format(player.duration))")
+            HStack {
+                Text(Clock.format(scrubbing ?? player.time))
+                Spacer()
+                if let d = session.sleepDeadline {
+                    Label { Text(d, style: .timer) } icon: { Image(systemName: "moon.zzz") }
+                        .accessibilityLabel("Sleep timer")
+                }
+                Spacer()
+                Text("−" + Clock.format(player.duration - (scrubbing ?? player.time)))
+            }
+            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct CompactRow: View {
+    let session: ReaderSession
+    private var player: PlaybackController { session.player }
+
+    var body: some View {
+        Text(Clock.format(player.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        Spacer()
+        PlayButton(session: session, size: 22)
+        Text("Listen").font(.subheadline)
+        Spacer()
+        Text("−" + Clock.format(player.duration - player.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
     }
 }
 
