@@ -41,6 +41,10 @@ final class PlaybackController {
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
 
     init() {
+        // Off, so a rate change always takes effect right away instead of being queued until the
+        // item reports enough buffer — `playImmediately` has the same goal but hard-fails silently
+        // if the item isn't yet `.readyToPlay`, which bit speed changes made right after opening a book.
+        player.automaticallyWaitsToMinimizeStalling = false
         configureSession()
         observeSession()
         registerRemoteCommands()
@@ -140,9 +144,10 @@ final class PlaybackController {
     func setRate(_ r: Float) {
         rate = r
         player.defaultRate = r
-        // Setting `.rate` directly can get held back by automaticallyWaitsToMinimizeStalling and
-        // not audibly change anything until the next play(); playImmediately forces it through now.
-        if player.rate > 0 { player.playImmediately(atRate: r) }
+        // `playImmediately` silently does nothing until the item reports `.readyToPlay`, which
+        // dropped speed changes made right after opening a book. Plain `.rate` always takes, now that
+        // automaticallyWaitsToMinimizeStalling is off to keep it from being queued instead of applied.
+        if player.rate > 0 { player.rate = r }
         publishNowPlaying()
     }
 
@@ -217,6 +222,7 @@ final class PlaybackController {
         let (urls, durations, t, r, i) = (urls, map.durations, time, rate, info)
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         player = AVPlayer()
+        player.automaticallyWaitsToMinimizeStalling = false
         current = -1
         configureSession()
         attachPlayerObservers()
