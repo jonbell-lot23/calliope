@@ -10,7 +10,7 @@ struct FlowReaderView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
 
     func makeUIView(context: Context) -> UITextView {
-        let tv = UITextView(usingTextLayoutManager: false)
+        let tv = ReaderTextView(usingTextLayoutManager: false)
         tv.isEditable = false
         tv.isSelectable = false
         tv.backgroundColor = Theme.paperUI
@@ -21,15 +21,12 @@ struct FlowReaderView: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         tv.addGestureRecognizer(tap)
         context.coordinator.attach(tv)
+        tv.onWidthChange = { [weak c = context.coordinator] w in c?.widthChanged(to: w) }
         return tv
     }
 
     func updateUIView(_ tv: UITextView, context: Context) {
         let c = context.coordinator
-        let side = max(22, (tv.bounds.width - 680) / 2)
-        if tv.textContainerInset.left != side {
-            tv.textContainerInset = UIEdgeInsets(top: 20, left: side, bottom: 120, right: side)
-        }
         c.fill(sizeCategory: sizeCategory)
         let narrator = session.state.mode != .read ? session.narratorWord.flatMap { session.flow?.paragraph(forWord: $0) } : nil
         let preview = session.state.preview.flatMap { session.text?.resolve($0) }.flatMap { session.flow?.paragraph(forWord: $0) }
@@ -55,7 +52,28 @@ struct FlowReaderView: UIViewRepresentable {
 
         init(session: ReaderSession) { self.session = session }
 
-        func attach(_ tv: UITextView) { self.tv = tv }
+        func attach(_ tv: UITextView) {
+            self.tv = tv
+            tv.textContainerInset = Self.insets(width: tv.bounds.width)
+        }
+
+        /// A centred measure of about 680 pt on wide screens, 22 pt margins on narrow ones.
+        static func insets(width: CGFloat) -> UIEdgeInsets {
+            let side = max(22, (width - 680) / 2)
+            return UIEdgeInsets(top: 20, left: side, bottom: 120, right: side)
+        }
+
+        /// Rotation, iPad split view and the first real layout all change the width. The margins follow it
+        /// and the paragraph at the top stays at the top, instead of the text reflowing under the reader.
+        /// (This used to happen only on the next SwiftUI update, so a rotated page kept the old margins.)
+        func widthChanged(to width: CGFloat) {
+            guard let tv, width > 0 else { return }
+            let new = Self.insets(width: width)
+            guard tv.textContainerInset != new else { return }
+            let top = tv.attributedText.length > 0 ? topParagraph() : nil
+            tv.textContainerInset = new
+            if let top { DispatchQueue.main.async { self.scroll(to: top, animated: false, force: true, band: 0) } }
+        }
 
         func fill(sizeCategory: ContentSizeCategory) {
             guard let tv, let flow = session.flow, filled != sizeCategory else { return }
@@ -112,7 +130,7 @@ struct FlowReaderView: UIViewRepresentable {
         }
 
         /// With `force` false, only moves when the paragraph has drifted out of the reading band.
-        func scroll(to p: Int, animated: Bool, force: Bool) {
+        func scroll(to p: Int, animated: Bool, force: Bool, band: CGFloat = 0.18) {
             guard let tv, let r = rect(of: p) else { return }
             let visTop = tv.contentOffset.y + tv.adjustedContentInset.top
             let h = tv.bounds.height - tv.adjustedContentInset.top - tv.adjustedContentInset.bottom
@@ -120,7 +138,7 @@ struct FlowReaderView: UIViewRepresentable {
             // contentSize lags TextKit's layout after a long jump, so don't clamp to it.
             let needed = r.maxY + tv.textContainerInset.bottom + h
             if tv.contentSize.height < needed { tv.contentSize.height = needed }
-            let y = max(-tv.adjustedContentInset.top, r.minY - h * 0.18 - tv.adjustedContentInset.top)
+            let y = max(-tv.adjustedContentInset.top, r.minY - h * band - tv.adjustedContentInset.top)
             tv.setContentOffset(CGPoint(x: 0, y: y), animated: animated && !UIAccessibility.isReduceMotionEnabled)
         }
 
@@ -158,5 +176,18 @@ struct FlowReaderView: UIViewRepresentable {
                 }
             }
         }
+    }
+}
+
+/// Reports width changes from layout, which SwiftUI's update pass doesn't see on rotation.
+final class ReaderTextView: UITextView {
+    var onWidthChange: ((CGFloat) -> Void)?
+    private var lastWidth: CGFloat = -1
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width != lastWidth else { return }
+        lastWidth = bounds.width
+        onWidthChange?(bounds.width)
     }
 }
