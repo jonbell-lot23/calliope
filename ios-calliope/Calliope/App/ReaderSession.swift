@@ -151,8 +151,11 @@ final class ReaderSession: Identifiable {
     // MARK: actions
 
     func send(_ action: ReaderAction) {
-        if case .play = action, sleepExpired() { return }
-        if case .togglePlay = action, !state.wantsPlay, sleepExpired() { return }
+        // A timer that ran out while nothing was ticking (paused, app suspended) is disarmed here,
+        // and the Play that noticed it still plays: it's a new request, not the one the timer ended.
+        // Only a toggle aimed at audio the timer has just stopped is absorbed, so it can't restart it.
+        let wasPlaying = state.wantsPlay
+        if sleepExpired(), wasPlaying, action == .togglePlay { return }
         if player.isLoaded, !player.isSeeking { state.narratorTime = player.time }
         let fx = state.reduce(action)
         for e in fx { apply(e) }
@@ -281,9 +284,13 @@ final class ReaderSession: Identifiable {
     // MARK: sleep timer
 
     func setSleep(minutes: Int?) {
+        setSleep(until: minutes.map { Date().addingTimeInterval(Double($0) * 60) })
+    }
+
+    func setSleep(until deadline: Date?) {
         sleepTimer?.invalidate(); sleepTimer = nil
-        guard let minutes else { sleepDeadline = nil; return }
-        sleepDeadline = Date().addingTimeInterval(Double(minutes) * 60)
+        guard let deadline else { sleepDeadline = nil; return }
+        sleepDeadline = deadline
         sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { _ = self?.sleepExpired() }
         }
