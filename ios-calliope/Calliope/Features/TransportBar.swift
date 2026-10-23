@@ -38,7 +38,7 @@ struct TransportBar: View {
     private var speedMenu: some View {
         Menu {
             Picker("Speed", selection: Binding(get: { session.speed }, set: { session.setSpeed($0) })) {
-                ForEach([0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2], id: \.self) { s in Text(speedLabel(s)).tag(s) }
+                ForEach(availablePlaybackRates, id: \.self) { s in Text(speedLabel(s)).tag(s) }
             }
         } label: {
             Text(speedLabel(session.speed)).font(.subheadline.weight(.semibold).monospacedDigit()).frame(minWidth: 52, minHeight: 44)

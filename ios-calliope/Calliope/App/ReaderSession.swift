@@ -218,7 +218,11 @@ final class ReaderSession: Identifiable {
         send(.userScrolled(text.anchor(for: w)))
     }
 
-    func setSpeed(_ s: Double) {
+    /// Snapped to the menu's steps, so a rate from a headset, CarPlay or an older save always shows
+    /// as a ticked choice in the speed menu instead of leaving it with nothing selected.
+    func setSpeed(_ requested: Double) {
+        guard requested.isFinite, requested > 0 else { return }
+        let s = availablePlaybackRates.min { abs($0 - requested) < abs($1 - requested) } ?? 1
         speed = s
         player.setRate(Float(s))
         save(now: true)

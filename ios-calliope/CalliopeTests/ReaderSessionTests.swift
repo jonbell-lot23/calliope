@@ -58,4 +58,17 @@ final class ReaderSessionTests: XCTestCase {
         XCTAssertFalse(s.state.wantsPlay, "at the end of the book the button must go back to Play, not sit on Pause over silence")
         XCTAssertEqual(s.player.time, s.player.duration, accuracy: 0.01)
     }
+
+    func testSpeedFromOutsideTheMenuSnapsToAMenuStep() async throws {
+        let (s, store) = try await openSample()
+        defer { s.close() }
+        s.setSpeed(1.3)
+        XCTAssertEqual(s.speed, 1.25)
+        XCTAssertEqual(s.player.rate, 1.25)
+        XCTAssertEqual(store.state(for: s.book.id).speed, 1.25)
+        s.setSpeed(3)
+        XCTAssertEqual(s.speed, 2)
+        s.setSpeed(.nan)
+        XCTAssertEqual(s.speed, 2)
+    }
 }
