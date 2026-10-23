@@ -47,4 +47,15 @@ final class ReaderSessionTests: XCTestCase {
         XCTAssertFalse(s.state.wantsPlay)
         XCTAssertNil(s.sleepDeadline)
     }
+
+    func testSkippingPastTheEndWhilePlayingFinishesTheBook() async throws {
+        let (s, _) = try await openSample()
+        defer { s.close() }
+        s.send(.play)
+        s.seek(to: s.player.duration + 30)
+        for _ in 0..<100 where s.player.isSeeking { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(s.player.isSeeking)
+        XCTAssertFalse(s.state.wantsPlay, "at the end of the book the button must go back to Play, not sit on Pause over silence")
+        XCTAssertEqual(s.player.time, s.player.duration, accuracy: 0.01)
+    }
 }

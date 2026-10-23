@@ -37,6 +37,7 @@ final class PlaybackController {
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
+    @ObservationIgnored private var failObserver: NSObjectProtocol?
     @ObservationIgnored private var info: (title: String, author: String, artwork: UIImage?) = ("", "", nil)
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
 
@@ -99,6 +100,12 @@ final class PlaybackController {
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.trackEnded() }
         }
+        // A file that decodes at first but breaks partway stops the player without changing the item's
+        // status, which left the button showing Pause over silence.
+        if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
+        failObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.decodeFailed() }
+        }
     }
 
     // MARK: transport
@@ -131,11 +138,20 @@ final class PlaybackController {
         time = target
         isSeeking = true
         playAfterSeek = thenPlay
-        player.seek(to: CMTime(seconds: local, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+        player.seek(to: CMTime(seconds: local, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             Task { @MainActor in
                 guard let self, op == self.seekOp else { return }
                 self.isSeeking = false
-                if finished, self.playAfterSeek { self.playAfterSeek = false; self.activateSession(); self.player.playImmediately(atRate: self.rate) }
+                // `finished` is false when a newer seek superseded this one, which the op check already
+                // covers; any other unfinished seek still lands somewhere, so honour the Play rather than
+                // leaving the session wanting to play over silence.
+                if self.playAfterSeek {
+                    self.playAfterSeek = false
+                    // Landing on the very end (skip or scrub past it while playing): nothing is left to play
+                    // and no end-of-item notification will come, so finish the book now.
+                    if self.current == self.urls.count - 1, self.time >= self.duration - 0.25 { self.finishedBook(); return }
+                    self.activateSession(); self.player.playImmediately(atRate: self.rate)
+                }
                 self.publishNowPlaying()
             }
         }
@@ -156,11 +172,16 @@ final class PlaybackController {
             let next = map.offsets[current + 1]
             seek(to: next, thenPlay: true)
         } else {
-            time = duration
-            isPlaying = false
-            onSystemPause?()
-            publishNowPlaying()
+            finishedBook()
         }
+    }
+
+    private func finishedBook() {
+        player.pause()
+        time = duration
+        isPlaying = false
+        onSystemPause?()
+        publishNowPlaying()
     }
 
     private func decodeFailed() {
