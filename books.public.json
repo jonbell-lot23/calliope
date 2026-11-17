@@ -43,5 +43,17 @@
       "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/why-i-write-book-SdOiKTJ4DHcAuHPCUtsBeRzAa38gyN.mp3"
     ],
     "words": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/why-i-write/why-i-write-book.words-H8I1B1qn269uNFLZsDHvN37VJtwYkp.json"
+  },
+  {
+    "title": "Together",
+    "author": "Vivek H. Murthy",
+    "slug": "together",
+    "hidden": true,
+    "cover": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/together/cover-M10CxObk3yFkrTdms2wXu5dm9PcoPv.jpg",
+    "pdf": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/together/together-book-gnVJTimLvZFohEDEbTzf3mOkyA8N0R.pdf",
+    "audio": [
+      "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/together/together-book-BpAyskD6yIRGn1zPdJfmppOZ9ccSe4.mp3"
+    ],
+    "words": "https://e29asdjzafdtpgie.public.blob.vercel-storage.com/together/together-book.words-zyMv5uDWN3kVpyXI1KsXVem5qm58Dw.json"
   }
 ]
