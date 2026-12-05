@@ -59,6 +59,24 @@ final class ReaderSessionTests: XCTestCase {
         XCTAssertEqual(s.player.time, s.player.duration, accuracy: 0.01)
     }
 
+    /// The player ticks ten times a second. If a tick writes anything the controls read, the transport bar
+    /// and toolbar redraw ten times a second, and a Menu redrawn that often drops the tap that opens it:
+    /// the speed could only be changed after pausing.
+    func testPlaybackTicksDoNotRedrawTheControls() async throws {
+        let (s, store) = try await openSample()
+        defer { s.close() }
+        final class Flag: @unchecked Sendable { var fired = false }
+        let redrawn = Flag()
+        withObservationTracking {
+            _ = s.state.mode; _ = s.state.wantsPlay; _ = s.speed; _ = s.sleepDeadline
+        } onChange: { redrawn.fired = true }
+        for t in stride(from: 1.0, to: 3.0, by: 0.1) { s.player.onTick?(t) }
+        XCTAssertFalse(redrawn.fired, "a playback tick invalidated the controls")
+        // The narrator's place is still what gets saved.
+        s.save(now: true)
+        XCTAssertEqual(store.state(for: s.book.id).narratorTime, s.player.time, accuracy: 0.001)
+    }
+
     func testSpeedFromOutsideTheMenuSnapsToAMenuStep() async throws {
         let (s, store) = try await openSample()
         defer { s.close() }

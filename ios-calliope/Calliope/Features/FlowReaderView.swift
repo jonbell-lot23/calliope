@@ -5,6 +5,8 @@ import UIKit
 /// opens a silent preview. Following narration moves only the view; scrolling disengages follow.
 struct FlowReaderView: UIViewRepresentable {
     let session: ReaderSession
+    /// The in-app text size, a multiple of the system's.
+    var textScale: Double = 1
     @Environment(\.sizeCategory) private var sizeCategory
 
     func makeCoordinator() -> Coordinator { Coordinator(session: session) }
@@ -27,7 +29,7 @@ struct FlowReaderView: UIViewRepresentable {
 
     func updateUIView(_ tv: UITextView, context: Context) {
         let c = context.coordinator
-        c.fill(sizeCategory: sizeCategory)
+        c.fill(sizeCategory: sizeCategory, scale: CGFloat(textScale))
         let narrator = session.state.mode != .read ? session.narratorWord.flatMap { session.flow?.paragraph(forWord: $0) } : nil
         let preview = session.state.preview.flatMap { session.text?.resolve($0) }.flatMap { session.flow?.paragraph(forWord: $0) }
         c.paint(narrator: narrator, preview: preview)
@@ -47,7 +49,7 @@ struct FlowReaderView: UIViewRepresentable {
         var lastRequest: UUID?
         var lastFollowed: Int?
         var userInteracting = false
-        private var filled: ContentSizeCategory?
+        private var filled: (ContentSizeCategory, CGFloat)?
         private var painted: (Int?, Int?) = (nil, nil)
 
         init(session: ReaderSession) { self.session = session }
@@ -75,14 +77,18 @@ struct FlowReaderView: UIViewRepresentable {
             if let top { DispatchQueue.main.async { self.scroll(to: top, animated: false, force: true, band: 0) } }
         }
 
-        func fill(sizeCategory: ContentSizeCategory) {
-            guard let tv, let flow = session.flow, filled != sizeCategory else { return }
-            filled = sizeCategory
+        func fill(sizeCategory: ContentSizeCategory, scale: CGFloat) {
+            guard let tv, let flow = session.flow else { return }
+            if let f = filled, f.0 == sizeCategory, f.1 == scale { return }
+            // Resizing reflows everything under the reader; keep the paragraph at the top where it was.
+            let top = filled != nil && tv.attributedText.length > 0 ? topParagraph() : nil
+            filled = (sizeCategory, scale)
             let metrics = UIFontMetrics(forTextStyle: .body)
-            let base = UIFont.systemFont(ofSize: 19)
-            let serif = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 19) } ?? base
+            let bodySize = 19 * scale
+            let base = UIFont.systemFont(ofSize: bodySize)
+            let serif = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: bodySize) } ?? base
             let body = metrics.scaledFont(for: serif)
-            let headSize: CGFloat = 22
+            let headSize: CGFloat = 22 * scale
             let headBase = UIFont.systemFont(ofSize: headSize, weight: .semibold)
             let head = UIFontMetrics(forTextStyle: .title3).scaledFont(for: headBase.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: headSize) } ?? headBase)
 
@@ -101,6 +107,7 @@ struct FlowReaderView: UIViewRepresentable {
             }
             painted = (nil, nil)
             tv.attributedText = s
+            if let top { DispatchQueue.main.async { self.scroll(to: top, animated: false, force: true, band: 0) } }
         }
 
         private func setBackground(_ p: Int?, _ color: UIColor?) {

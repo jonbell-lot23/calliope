@@ -238,7 +238,7 @@ final class ReaderSession: Identifiable {
 
     private func updateNarratorWord(at t: Double? = nil) {
         guard let map else { narratorWord = nil; return }
-        narratorWord = map.word(forTime: correction.source(fromPlayback: t ?? state.narratorTime))
+        narratorWord = map.word(forTime: correction.source(fromPlayback: t ?? liveNarratorTime))
     }
 
     /// Fix sync: the narrator is on the previewed word right now.
@@ -264,19 +264,27 @@ final class ReaderSession: Identifiable {
 
     // MARK: ticks, saving
 
+    /// Runs ten times a second while playing, and deliberately leaves `state` alone. `state` is one
+    /// observed value, so writing any field of it redraws every view that reads any other field (the
+    /// toolbar, the mode picker, the transport bar with its speed menu) ten times a second, and a Menu
+    /// redrawn that often drops the tap that opens it. That is why changing speed needed a pause first.
+    /// The narrator's time reaches `state` whenever something acts on it (`send`, `seek`) and every save
+    /// reads the player directly.
     private func tick(_ t: Double) {
         if sleepExpired() { return }
-        state.reduce(.narratorMoved(t))
         updateNarratorWord(at: t)
         if Date().timeIntervalSince(lastCheckpoint) >= 5 { save(now: false) }
     }
+
+    /// The narrator's place now: the player's while it holds this book, else the saved one.
+    private var liveNarratorTime: Double { player.isLoaded ? player.time : state.narratorTime }
 
     func save(now: Bool) {
         guard !isLoading, loadError == nil else { return } // a failed or unfinished open never writes progress
         lastCheckpoint = .now
         var s = store.state(for: book.id)
         s.reading = state.reading
-        s.narratorTime = state.narratorTime
+        s.narratorTime = liveNarratorTime
         s.mode = state.mode
         s.follow = state.follow
         s.speed = speed

@@ -15,7 +15,7 @@ struct TransportBar: View {
                 if compact {
                     CompactRow(session: session)
                 } else {
-                    speedMenu
+                    SpeedMenu(session: session)
                     Spacer()
                     Button { session.skip(-15) } label: { Image(systemName: "gobackward.15").font(.title2).frame(width: 52, height: 52) }
                         .accessibilityLabel("Back 15 seconds")
@@ -35,17 +35,6 @@ struct TransportBar: View {
         .foregroundStyle(.primary)
     }
 
-    private var speedMenu: some View {
-        Menu {
-            Picker("Speed", selection: Binding(get: { session.speed }, set: { session.setSpeed($0) })) {
-                ForEach(availablePlaybackRates, id: \.self) { s in Text(speedLabel(s)).tag(s) }
-            }
-        } label: {
-            Text(speedLabel(session.speed)).font(.subheadline.weight(.semibold).monospacedDigit()).frame(minWidth: 52, minHeight: 44)
-        }
-        .accessibilityLabel("Speed \(speedLabel(session.speed))")
-    }
-
     private var sleepMenu: some View {
         Menu {
             Button("Off") { session.setSleep(minutes: nil) }
@@ -56,7 +45,25 @@ struct TransportBar: View {
         .accessibilityLabel(session.sleepDeadline == nil ? "Sleep timer, off" : "Sleep timer, on")
     }
 
-    private func speedLabel(_ s: Double) -> String {
+}
+
+/// Its own view, reading nothing but `session.speed`, so playback never redraws it: a Menu that is
+/// redrawn while you tap it can drop the tap, which made speed look locked until you paused.
+private struct SpeedMenu: View {
+    let session: ReaderSession
+
+    var body: some View {
+        Menu {
+            Picker("Speed", selection: Binding(get: { session.speed }, set: { session.setSpeed($0) })) {
+                ForEach(availablePlaybackRates, id: \.self) { s in Text(Self.label(s)).tag(s) }
+            }
+        } label: {
+            Text(Self.label(session.speed)).font(.subheadline.weight(.semibold).monospacedDigit()).frame(minWidth: 52, minHeight: 44)
+        }
+        .accessibilityLabel("Speed \(Self.label(session.speed))")
+    }
+
+    static func label(_ s: Double) -> String {
         (s == s.rounded() ? String(format: "%.0f", s) : String(format: "%g", s)) + "×"
     }
 }

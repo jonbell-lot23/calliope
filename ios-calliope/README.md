@@ -29,8 +29,10 @@ Calliope copies them into its own storage, so the originals can be deleted.
 - Reader: Read / Listen / Both. Read pauses; changing mode never seeks or plays. Tap a word for a
   silent preview with Read here / Listen here. Scrolling disengages follow; "Back to narrator" re-centres
   without seeking. Reading place and narrator time are saved separately and every open is paused.
+- Text size: **⋯ › Text Size** on iPhone (its own **Aa** button on iPad) makes the reflowed text and the Listen
+  passage smaller or larger, 80–200%, on top of the system text size. Tap the percentage to reset. Original PDF pages zoom instead.
 - Audio: background playback, Lock Screen / Control Center / headset (play, pause, ±15 s, scrub),
-  interruptions and unplugged headphones pause and stay paused, 0.5–2×, sleep timer 15/30/45/60.
+  interruptions and unplugged headphones pause and stay paused, 0.5–2× (changeable mid-playback), sleep timer 15/30/45/60.
 - Alignment: the web's 4-gram → LIS → extension algorithm, ported unchanged, over PDFKit tokens.
   Out-of-range or out-of-order timings are quarantined with a warning, not fatal.
 - Fix sync: "The narrator is on this word now" sets a reversible constant offset (reset in ⋯).

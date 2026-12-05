@@ -5,6 +5,18 @@ struct ReaderView: View {
     @State private var searching = false
     @State private var showingDetails = false
     @AppStorage("showOriginalPages") private var showOriginal = false
+    @AppStorage("readerTextScale") private var textScale = 1.0
+    @State private var sizingText = false
+    @State private var sizingTextFromMenu = false
+    /// A phone's toolbar has no room for Aa beside Search and ⋯ without squeezing Read/Listen/Both,
+    /// so there it lives in ⋯ and opens from that button.
+    @Environment(\.horizontalSizeClass) private var hSize
+
+    /// The reflowed text and the Listen passage can change size; the original PDF pages zoom instead.
+    private var textSizable: Bool {
+        guard !session.isLoading, session.loadError == nil, session.hasText else { return false }
+        return session.state.mode == .listen || (session.flow?.isEmpty == false && !showOriginal)
+    }
 
     var body: some View {
         ZStack {
@@ -14,9 +26,9 @@ struct ReaderView: View {
             } else if let err = session.loadError {
                 ContentUnavailableView("This book can’t open", systemImage: "exclamationmark.triangle", description: Text(err))
             } else if session.state.mode == .listen || !session.hasText {
-                ListenView(session: session)
+                ListenView(session: session, textScale: textScale)
             } else if let flow = session.flow, !flow.isEmpty, !showOriginal {
-                FlowReaderView(session: session).ignoresSafeArea(edges: .bottom)
+                FlowReaderView(session: session, textScale: textScale).ignoresSafeArea(edges: .bottom)
             } else if session.doc != nil {
                 PDFReaderView(session: session).ignoresSafeArea(edges: .bottom)
             }
@@ -35,15 +47,24 @@ struct ReaderView: View {
             }
             .animation(.snappy(duration: 0.25), value: session.state.preview != nil)
         }
-        .overlay(alignment: .bottom) { returnPill }
+        .overlay(alignment: .bottom) { ReturnPill(session: session) }
         .navigationTitle(session.book.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { modePicker }
             ToolbarItemGroup(placement: .primaryAction) {
+                if textSizable, hSize == .regular {
+                    Button { sizingText = true } label: { Label("Text size", systemImage: "textformat.size") }
+                        .popover(isPresented: $sizingText) {
+                            TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
+                        }
+                }
                 Button { searching = true } label: { Label("Search", systemImage: "magnifyingglass") }
                     .disabled(session.isLoading || session.loadError != nil)
                 Menu {
+                    if textSizable, hSize != .regular {
+                        Button { sizingTextFromMenu = true } label: { Label("Text Size", systemImage: "textformat.size") }
+                    }
                     Label(session.quality.label, systemImage: session.quality.isMapped ? "checkmark.seal" : "waveform.badge.exclamationmark")
                     ForEach(session.alignmentWarnings, id: \.self) { Text($0) }
                     if session.correction.offset != 0 {
@@ -56,6 +77,9 @@ struct ReaderView: View {
                     }
                     Button { showingDetails = true } label: { Label("Details", systemImage: "info.circle") }
                 } label: { Label("More", systemImage: "ellipsis.circle") }
+                .popover(isPresented: $sizingTextFromMenu) {
+                    TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
+                }
             }
         }
         .toolbarBackground(Theme.paper, for: .navigationBar)
@@ -80,7 +104,14 @@ struct ReaderView: View {
         .accessibilityLabel("Read, Listen or Both")
     }
 
-    @ViewBuilder private var returnPill: some View {
+}
+
+/// Its own view because it reads `narratorWord`, which changes with every word the narrator says.
+/// Read in ReaderView's body, that redrew the whole screen (toolbar menus included) several times a second.
+private struct ReturnPill: View {
+    let session: ReaderSession
+
+    var body: some View {
         if session.state.mode == .both, !session.state.follow, session.narratorWord != nil, session.state.preview == nil {
             Button { session.send(.returnToNarration) } label: {
                 Label("Back to narrator", systemImage: "arrow.down.to.line").font(.subheadline.weight(.medium))
@@ -91,6 +122,46 @@ struct ReaderView: View {
             .padding(.bottom, 120)
             .transition(.opacity)
         }
+    }
+}
+
+/// Smaller and larger, like the Aa in Books. Stays open so you can watch the page change behind it.
+/// The scale multiplies the system text size, so Dynamic Type still applies on top.
+struct TextSizeControl: View {
+    @Binding var scale: Double
+    static let steps: [Double] = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2]
+
+    private var index: Int {
+        Self.steps.indices.min { abs(Self.steps[$0] - scale) < abs(Self.steps[$1] - scale) } ?? 2
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { step(-1) } label: {
+                Text("A").font(.system(size: 15, design: .serif)).frame(width: 64, height: 50).contentShape(Rectangle())
+            }
+            .disabled(index == 0)
+            .accessibilityLabel("Smaller text")
+            Divider().frame(height: 26)
+            Button { scale = 1 } label: {
+                Text("\(Int((Self.steps[index] * 100).rounded()))%").font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary).frame(width: 60, height: 50).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Text size \(Int((Self.steps[index] * 100).rounded())) percent")
+            .accessibilityHint("Resets to 100 percent")
+            Divider().frame(height: 26)
+            Button { step(1) } label: {
+                Text("A").font(.system(size: 25, design: .serif)).frame(width: 64, height: 50).contentShape(Rectangle())
+            }
+            .disabled(index == Self.steps.count - 1)
+            .accessibilityLabel("Larger text")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+    }
+
+    private func step(_ d: Int) {
+        scale = Self.steps[min(max(0, index + d), Self.steps.count - 1)]
     }
 }
 
@@ -153,6 +224,8 @@ extension Array {
 
 struct ListenView: View {
     let session: ReaderSession
+    var textScale: Double = 1
+    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
 
     var body: some View {
         ScrollView {
@@ -166,9 +239,9 @@ struct ListenView: View {
                 }
                 if let w = session.narratorWord, let text = session.text, !text.isEmpty {
                     Text(session.flow.flatMap { f in f.paragraph(forWord: w).map { (f.string as NSString).substring(with: f.paragraphs[$0].range) } } ?? text.passage(around: w, before: 20, after: 30))
-                        .font(.system(.body, design: .serif))
+                        .font(.system(size: bodySize * textScale, design: .serif))
                         .foregroundStyle(.secondary)
-                        .lineSpacing(4)
+                        .lineSpacing(4 * textScale)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, 24)
                         .accessibilityLabel("Current passage")
