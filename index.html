@@ -9,7 +9,7 @@
 <style>
 :root {
   --paper:#ece6d8; --ink:#1d1a16;
-  --side:#191612; --side-2:#221e19; --cream:#efe7d6; --cream-dim:#9c917f; --cream-faint:#5d554a;
+  --side:#191612; --side-2:#221e19; --cream:#efe7d6; --cream-dim:#9c917f; --cream-faint:#a79b89;
   --ember:#e0623a; --ember-soft:#f2a58a; --line:#302a24;
   --wash:#f6d98a; --wash-word:#e0623a;
   --sidebar:340px;
@@ -86,7 +86,7 @@ aside::after { /* lamp glow */
 .now .txt { font:400 20px/1.42 var(--serif); font-variation-settings:"SOFT" 50, "opsz" 20; margin-top:12px; color:var(--cream); flex:1; min-height:0; overflow:hidden; -webkit-mask-image:linear-gradient(#000 78%, transparent); mask-image:linear-gradient(#000 78%, transparent); }
 .now .txt .prev, .now .txt .next { color:var(--cream-faint); }
 .now .txt b { font-weight:inherit; color:var(--ember-soft); box-shadow:0 1px 0 var(--ember); }
-.now .txt:empty::before { content:"Press play, or click any word in the book."; color:var(--cream-faint); font-style:italic; }
+.now .txt:empty::before { content:"Press play, or select a passage and choose Listen from here."; color:var(--cream-faint); font-style:italic; }
 
 .search { position:relative; z-index:1; margin-top:22px; display:flex; align-items:center; border-bottom:1px solid var(--line); }
 .search input { flex:1; background:none; border:0; color:var(--cream); font:14px var(--sans); padding:8px 0; outline:0; }
@@ -279,37 +279,131 @@ dialog .row { display:flex; justify-content:flex-end; gap:12px; margin-top:16px;
 dialog .row button { padding:9px 16px; border-radius:8px; }
 dialog .row .pri { background:var(--ember); color:#1a0e08; font-weight:600; }
 dialog .row .ghost { color:var(--cream-dim); }
+
+/* Navigation belongs to the book, not to a particular player mode. */
+.toolbar { position:fixed; inset:0 0 auto; z-index:20; min-height:56px; display:flex; align-items:center; gap:12px; padding:8px 16px; background:var(--paper); color:var(--ink); border-bottom:1px solid #d8d0be; }
+.toolbar .tools { display:flex; gap:6px; flex:none; }
+.toolbar button { min-height:40px; padding:8px 12px; border-radius:8px; }
+.toolbar button:hover { background:#ded5c5; }
+.toolbar .location { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.toolbar .mode { position:relative; inset:auto; flex:none; font-size:12px; letter-spacing:0; }
+.toolbar .mode .menu { left:auto; right:0; top:44px; }
+.toolbar .mode > button { background:var(--side); color:var(--cream); box-shadow:none; }
+button:focus-visible, input:focus-visible, summary:focus-visible, [role=slider]:focus-visible { outline:2px solid var(--ember); outline-offset:3px; }
+button:disabled { opacity:.45; cursor:default; }
+#book { padding-top:80px; }
+aside { top:56px; }
+body.mode-listen aside { inset:56px 0 0; height:calc(100dvh - 56px); overflow-y:auto; justify-content:flex-start; padding:24px 28px; }
+body.mode-listen aside .head { margin-top:auto; margin-bottom:20px; gap:12px; }
+body.mode-listen aside .head img, body.mode-listen aside .head .ph { width:auto; height:min(32dvh, 280px); max-width:52vw; aspect-ratio:2/3; object-fit:contain; }
+body.mode-listen aside .foot { margin-bottom:auto; }
+aside .head button.shelf { display:none; }
+.foot { flex-wrap:wrap; }
+.foot .chips { flex:1 0 100%; }
+.foot .chips button { min-height:36px; padding:6px 10px; }
+.foot .pin { min-width:40px; width:auto; height:40px; padding:6px; }
+#btnSleep { display:flex; gap:4px; }
+#sleepLabel { font-size:11px; }
+#loading { inset:56px 0 0; z-index:19; }
+#loading ol { color:#685e50; }
+#loading { color:#685e50; }
+#cancelLoad { margin-top:20px; padding:10px 18px; border:1px solid #c9bdab; border-radius:8px; font:14px var(--sans); }
+#loadError { position:fixed; top:68px; left:50%; transform:translateX(-50%); z-index:21; width:min(560px,calc(100% - 24px)); padding:16px; background:var(--side-2); color:var(--cream); border-radius:10px; box-shadow:0 8px 24px #0003; }
+#loadError[hidden] { display:none; }
+#loadError .row { display:flex; gap:10px; margin-top:10px; }
+#loadError button { padding:8px 12px; border:1px solid var(--cream-faint); border-radius:6px; }
+.banner { top:68px; }
+.passage { position:fixed; z-index:8; left:16px; bottom:16px; width:min(560px,calc(100% - var(--sidebar) - 32px)); background:var(--side-2); color:var(--cream); padding:12px 16px; border-radius:10px; box-shadow:0 6px 24px #0003; }
+.passage[hidden] { display:none; }
+.passage p { margin:0 0 8px; font-size:13px; }
+.passage button { padding:8px 12px; min-height:40px; border-radius:6px; }
+.passage .pri { background:var(--ember); color:#1a0e08; }
+.flow .s.selected { background:#dfd1ac; border-radius:3px; }
+.page .w.selected { background:#e0623a44; }
+body.mode-listen .passage { display:none; }
+#searchDlg { width:min(640px,94vw); max-height:calc(100dvh - 40px); }
+#searchDlg .search { margin-top:0; }
+#searchDlg .search input { min-width:0; }
+#searchDlg .lbl { margin:16px 0 8px; color:var(--cream-dim); font-size:12px; }
+#searchDlg .results { display:block; max-height:45dvh; min-height:100px; }
+#searchDlg .search button { display:block; min-height:40px; width:40px; }
+#searchDlg .row { flex-wrap:wrap; }
+#searchDlg .row button { min-height:44px; }
+#searchListen:disabled { background:var(--line); color:var(--cream-faint); }
+#searchHelp { color:var(--cream-dim); font-size:12px; }
+.field label { cursor:pointer; }
+#importPanel { border-top:1px solid var(--line); padding-top:12px; }
+#importPanel summary { padding:8px 0; cursor:pointer; color:var(--cream); }
+#importError { color:var(--ember-soft); }
+.shelfList .progress { display:block; font:12px var(--sans); margin-top:4px; color:var(--ember-soft); }
+#dlg { max-height:calc(100dvh - 32px); overflow-y:auto; }
+#empty { color:#756a58; }
+#empty span { color:#756a58; }
+body.busy aside { pointer-events:none; }
+body.busy #book { pointer-events:none; }
+@media (max-width:760px) {
+  .toolbar { gap:6px; padding:6px 8px; }
+  .toolbar button { padding:8px; }
+  .toolbar .location { font-size:11px; }
+  #book { padding-top:72px; }
+  aside { top:auto; }
+  .handle { height:24px; background:none; margin-bottom:4px; }
+  .handle::before { content:''; display:block; margin:auto; width:40px; height:4px; border-radius:2px; background:var(--cream-faint); }
+  aside.open .now { flex:none; min-height:0; margin-top:0; }
+  aside.open .now:not(.has-card):not(.has-notice) { display:none; }
+  aside.open .head { order:0; padding-right:0; }
+  aside.open .ctl { order:4; }
+  aside.open .foot { order:5; }
+  .passage { bottom:calc(var(--player-height, 180px) + 10px); left:10px; width:calc(100% - 20px); }
+  body.mode-read .passage { bottom:12px; }
+  aside.full { top:56px; height:calc(100dvh - 56px); overflow-y:auto; justify-content:flex-start; }
+  aside.full .head { margin-top:auto; }
+  aside.full .head img, aside.full .head .ph { width:auto; height:min(30dvh,240px); aspect-ratio:2/3; }
+  aside.full .foot { margin-bottom:auto; }
+}
+@media (max-height:560px) and (min-width:600px) {
+  body.mode-listen aside, aside.full { display:grid; grid-template-columns:minmax(120px,220px) minmax(260px,440px); grid-template-rows:auto auto auto; align-content:start; align-items:center; justify-content:center; gap:8px 32px; padding:12px 28px; }
+  body.mode-listen aside .head, aside.full .head { grid-column:1; grid-row:1 / 4; margin:0; gap:8px; }
+  body.mode-listen aside .head img, body.mode-listen aside .head .ph, aside.full .head img, aside.full .head .ph { height:min(40dvh,150px); }
+  body.mode-listen aside .head h1, aside.full .head h1 { font-size:20px; }
+  body.mode-listen aside .scrub, aside.full .scrub { grid-column:2; grid-row:1; margin:0; }
+  body.mode-listen aside .ctl, aside.full .ctl { grid-column:2; grid-row:2; margin:0; }
+  body.mode-listen aside .foot, aside.full .foot { grid-column:2; grid-row:3; margin:0; }
+  body.mode-listen aside .now.has-notice, aside.full .now.has-notice { grid-column:1 / -1; order:4; }
+}
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior:auto !important; animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
 
-<div id="empty"><div>Nothing on the desk yet.<span>drop a PDF and its audio here, or use ☰</span></div></div>
-<div id="loading"><div><div id="loadWhat">Loading…</div><ol id="loadSteps"></ol></div></div>
+<div id="empty"><div>Nothing on the desk yet.<span>drop a PDF and its audio here, or open Library</span></div></div>
+<div id="loading" role="status" aria-live="polite"><div><div id="loadWhat">Loading…</div><ol id="loadSteps"></ol><button id="cancelLoad">Cancel opening</button></div></div>
+<div id="loadError" role="alert" hidden><div id="loadErrorMsg"></div><div class="row"><button id="retryLoad">Try again</button><button id="dismissError">Dismiss</button></div></div>
 <main id="book"><div class="pages" id="pages"></div><div class="flow" id="flow"></div></main>
 <div id="line"></div>
+<header class="toolbar"><nav class="tools" aria-label="Book navigation"><button id="navLibrary">Library</button><button id="navSearch" data-requires-book>Search</button></nav><div class="location" id="navLocation">Choose a book</div>
 <div class="mode" id="mode">
-  <button id="modeBtn" title="Read, listen, or both">Both ▾</button>
+  <button id="modeBtn" aria-label="Reading mode" aria-expanded="false" aria-controls="modeMenu">Both ▾</button>
   <div class="menu" id="modeMenu">
     <button data-m="read">Read<small>just the book</small></button>
     <button data-m="listen">Listen<small>just the player</small></button>
     <button data-m="both">Both<small>book and player</small></button>
   </div>
-</div>
-<div class="banner" id="banner">Audio is playing. Click the word the narrator is on right now. <button id="cancelMark">cancel</button></div>
+</div></header>
+<div class="banner" id="banner"><span id="markHint">Select the passage the narrator is reading.</span> <button id="cancelMark">Cancel</button></div>
+<div class="passage" id="passage" hidden><p id="passageText"></p><button class="pri" id="listenSelection">Listen from here</button><button id="dismissSelection">Dismiss</button></div>
 
 <aside>
   <button class="handle" id="handle" aria-label="Expand player"></button>
   <div class="head">
     <div id="cover" class="ph"></div>
     <div><h1 id="title">Calliope</h1><div class="by" id="by">read it, or have it read to you</div></div>
-    <button class="shelf" id="btnShelf" title="Open a book">☰</button>
+    <button class="shelf" id="btnShelf" aria-label="Library">☰</button>
   </div>
 
-  <div class="search"><input id="q" type="search" placeholder="Find in book, or a time like 1:15:00  ( / )" autocomplete="off" spellcheck="false"><button id="qClear" title="Clear">✕</button></div>
   <div class="now">
     <div class="lbl"><span id="nowLbl">Narrator</span><i id="nowWhere"></i></div>
     <div class="txt" id="nowTxt"></div>
-    <div class="results" id="results"></div>
     <div class="apart notice" id="notice"><div id="noticeMsg"></div><div class="row"><button class="pri" id="noticeBack">Take me back</button><button id="noticeOk">Stay here</button></div></div>
     <div class="apart" id="apart">
       <div id="apartMsg"></div>
@@ -318,43 +412,54 @@ dialog .row .ghost { color:var(--cream-dim); }
   </div>
 
   <div class="scrub">
-    <div class="bar" id="bar"><div class="track"><div class="fill" id="fill"></div><div class="you" id="you"></div><div class="knob" id="knob"></div></div></div>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Audio position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No audiobook"><div class="track"><div class="fill" id="fill"></div><div class="you" id="you"></div><div class="knob" id="knob"></div></div></div>
     <div class="times"><span id="tCur">0:00</span><span class="mid" id="tPage"></span><span id="tRem">−0:00</span></div>
   </div>
 
   <div class="ctl">
-    <button class="skip" id="back">−15</button>
-    <button class="play" id="play" title="Play / pause (space)">
+    <button class="skip" id="back" aria-label="Skip back 15 seconds">−15</button>
+    <button class="play" id="play" aria-label="Play" title="Play (space)">
       <svg class="tri" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>
       <svg class="pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
     </button>
-    <button class="skip" id="fwd">+15</button>
+    <button class="skip" id="fwd" aria-label="Skip forward 15 seconds">+15</button>
   </div>
 
   <div class="foot">
     <div class="chips" id="speeds"></div>
     <span class="sp"></span>
     <span class="pill" id="syncPill">no book</span>
-    <button class="pin" id="btnSleep" title="Sleep timer">💤</button>
-    <button class="pin" id="btnShare" title="Copy a link to this moment">🔗</button>
-    <button class="pin" id="btnMark" title="Fix the sync: click the word the narrator is on">📍</button>
+    <button class="pin" id="btnSleep" aria-label="Sleep timer" title="Sleep timer">💤 <span id="sleepLabel">Sleep</span></button>
+    <button class="pin" id="btnShare" aria-label="Copy a link to this moment" title="Copy a link to this moment">🔗</button>
+    <button class="pin" id="btnMark" aria-label="Fix alignment" title="Fix alignment">📍</button>
   </div>
 </aside>
 
-<dialog id="dlg">
-  <h2>Open a book</h2>
+<dialog id="dlg" aria-labelledby="libraryTitle">
+  <h2 id="libraryTitle">Library</h2>
   <div class="shelfList" id="shelfList"></div>
-  <div class="field"><label>PDF</label><input type="file" id="fPdf" accept="application/pdf"></div>
-  <div class="field"><label>Audio<small>one or many files</small></label><input type="file" id="fAudio" accept="audio/*" multiple></div>
-  <div class="field"><label>Transcript<small>optional</small></label><input type="file" id="fWords" accept=".json"></div>
+  <details id="importPanel"><summary>Add your own book</summary>
+  <div class="field"><label for="fPdf">PDF</label><input type="file" id="fPdf" accept="application/pdf"></div>
+  <div class="field"><label for="fAudio">Audio<small>one or many files</small></label><input type="file" id="fAudio" accept="audio/*" multiple></div>
+  <div class="field"><label for="fWords">Transcript<small>optional</small></label><input type="file" id="fWords" accept=".json"></div>
+  <p class="hint">Your files stay in this browser. Audio tracks are ordered by filename. An optional word-timestamp transcript improves alignment; without one, alignment is approximate.</p>
+  <p id="importError" role="alert" hidden></p>
+  <div class="row"><button class="pri" id="dlgOpen">Open files</button></div></details>
   <p class="hint" id="ver"></p>
-  <p class="hint">For exact sync run <code>./transcribe.sh book.words.json audio/*.mp3</code> and pick the result as Transcript. Without it the sync is approximate; fix it with 📍.</p>
-  <div class="row"><button class="ghost" id="dlgCancel">Cancel</button><button class="pri" id="dlgOpen">Open files</button></div>
+  <div class="row"><button class="ghost" id="dlgCancel">Close</button></div>
 </dialog>
-<div class="toast" id="toast"></div>
+<dialog id="searchDlg" aria-labelledby="searchTitle">
+  <h2 id="searchTitle">Find a passage</h2>
+  <div class="search"><input id="q" aria-label="Find text or go to time" type="search" placeholder="Find text, or a time like 1:15:00" autocomplete="off" spellcheck="false"><button id="qClear" aria-label="Clear search">✕</button></div>
+  <div class="lbl" id="searchLbl">Recent places</div><div class="results" id="results"></div>
+  <p id="searchHelp">Arrow keys select a result. Open passage lets you read without moving the audio.</p>
+  <div class="row"><button id="searchClose">Close</button><button id="searchOpen" disabled>Open passage</button><button class="pri" id="searchListen" disabled>Listen from here</button></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <audio id="audio" preload="auto"></audio>
 
 <script type="module">
+import { createLoadGate, resumePosition, validateTranscript } from './reader-core.mjs';
 import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
 
@@ -386,124 +491,209 @@ const norm = s => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
 const fmt = t => { t = Math.max(0, t|0); const h = t/3600|0, m = (t%3600)/60|0, s = t%60; return (h ? h+':'+String(m).padStart(2,'0') : m) + ':' + String(s).padStart(2,'0'); };
 let toastT; const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2200); };
 const lowerBound = (arr, v, get = x => x) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo+hi)>>1; if (get(arr[mid]) < v) lo = mid+1; else hi = mid; } return lo; };
-const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const stored = (key, fallback = {}) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 
 const idb = {
   open() { return new Promise((res, rej) => { const r = indexedDB.open('readlisten', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
   async get(k) { try { const db = await this.open(); return new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); } catch { return null; } },
-  async set(k, v) { try { const db = await this.open(); return new Promise(res => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = res; }); } catch {} },
+  async set(k, v) { try { const db = await this.open(); return new Promise(res => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete=()=>res(true);tx.onerror=()=>res(false);tx.onabort=()=>res(false);}); } catch {return false;} },
 };
 
 // ------------------------------------------------------------------ loading
-function stage(msg, title) { // the loader: what is happening right now
-  const L = $('loading'); L.classList.add('on');
+const loadGate = createLoadGate();
+let retryOpen = null;
+let shelfBooks = [], localBooks = [];
+let cacheWrite = Promise.resolve();
+function cacheOpenedBook(snapshot) {
+  // Serialize file/index writes so overlapping imports retain every completed book.
+  cacheWrite = cacheWrite.catch(() => {}).then(async () => {
+    const { item, files, served, pdfDoc } = snapshot;
+    if (!served) {
+      if (await idb.set('book:'+item.key, files)) {
+        localBooks=[item,...localBooks.filter(b=>b.key!==item.key)];
+        if (!await idb.set('library',localBooks)) toast('This book is open, but its library entry could not be saved in this browser.');
+      } else toast('This book is open, but its files could not be saved in this browser.');
+    }
+    if (S.pdfDoc===pdfDoc) await idb.set('last',served?{served}:files);
+    renderShelf();
+  });
+  return cacheWrite;
+}
+function syncControls() {
+  const ready = S.loaded && !loadGate.busy;
+  const hasAudio = ready && S.audioFiles.length > 0 && S.dur > 0;
+  $('navSearch').disabled = !ready;
+  for (const id of ['play', 'back', 'fwd', 'btnMark', 'btnSleep', 'listenSelection', 'bar']) {
+    $(id).disabled = !hasAudio;
+    $(id).setAttribute('aria-disabled', String(!hasAudio));
+  }
+  $('btnShare').disabled = !ready || !S.served;
+  $('play').setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  $('play').title = audio.paused ? 'Play (space)' : 'Pause (space)';
+  $('navLocation').textContent = S.loaded ? `${$('title').textContent} · p. ${S.words[S.you]?.p || 1}` : 'Choose a book';
+}
+function stage(msg, title) {
+  $('loading').classList.add('on'); document.body.classList.add('busy');
   if (title) $('loadWhat').textContent = title;
   if (msg) { const li = document.createElement('li'); li.textContent = msg; $('loadSteps').appendChild(li); }
+  syncControls();
 }
-function stageDone() { $('loading').classList.remove('on'); $('loadSteps').innerHTML = ''; $('loadWhat').textContent = 'Loading…'; }
-async function openBook(pdfFile, audioFiles, wordsFile, served = null, opts = {}) {
-  if (!pdfFile) return toast('Pick a PDF');
-  stage(null, `Loading ${served?.title || pdfFile.name.replace(/\.pdf$/i, '')}…`);
-  pause();
-  S.served = served; S.loaded = false;
-  S.key = 'rl:' + pdfFile.name + ':' + pdfFile.size;
-  $('title').textContent = served?.title || pdfFile.name.replace(/\.pdf$/i, '');
-  $('by').textContent = served?.author || '';
-  const cv = served?.cover ? Object.assign(document.createElement('img'), { src: served.cover, alt: '' }) : Object.assign(document.createElement('div'), { className: 'ph' });
-  cv.id = 'cover'; $('cover').replaceWith(cv);
-  $('syncPill').className = 'pill'; $('syncPill').textContent = 'loading…';
-  $('empty').style.display = 'none';
-  $('q').value = ''; runSearch();
-
-  S.transcript = null;
-  if (wordsFile) { try { S.transcript = JSON.parse(await wordsFile.text()); } catch { toast('Transcript is not valid JSON'); } }
-
-  let files = [...(audioFiles || [])];
-  if (S.transcript?.files?.length) { const order = S.transcript.files.map(f => f.name); files.sort((a, b) => { const ia = order.indexOf(a.name), ib = order.indexOf(b.name); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); }); }
-  else if (files.every(f => f.name)) files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  S.audioFiles = files; S.cur = -1; S.pos = null; audio.removeAttribute('src');
-  const isUrl = f => typeof f === 'string';
-  const tf = S.transcript?.files || [];
-  const probe = f => new Promise(res => { const a = new Audio(); const u = isUrl(f) ? f : URL.createObjectURL(f); const done = d => { res(d); if (!isUrl(f)) URL.revokeObjectURL(u); }; a.preload = 'metadata'; a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(0); setTimeout(() => done(0), 15000); a.src = u; });
-  if (files.length === 1 && tf.length && tf.every(x => x.duration)) S.durs = [tf.reduce((a, x) => a + x.duration, 0)]; // one hosted file = the transcript's parts joined
-  else S.durs = await Promise.all(files.map(f => { const t = tf.find(x => x.name === f.name); return t?.duration ? t.duration : probe(f); }));
-  reoffset();
-
-  stage('Reading the pages…');
-  await loadPdf(pdfFile);
-  buildSentences();
-  buildFlow(); setFlowMode();
-  buildAutoAnchors();
-
-  const saved = JSON.parse(localStorage.getItem(S.key) || '{}');
-  S.manual = saved.manual || [];
-  S.recent = saved.recent || [];
-  setSpeed(+localStorage.getItem('rl:speed') || saved.speed || 1); // your speed, not the book's
-  rebuildAnchors();
-  S.narr = Math.min(saved.narr || 0, S.words.length - 1);
-  S.you = S.narr; S.follow = true;
-  S.far = saved.far || 0;
-  if (served) localStorage.setItem('rl:last', served.title); else localStorage.removeItem('rl:last');
-  await idb.set('last', served ? { served } : { pdf: pdfFile, audio: files, words: wordsFile || null });
-  S.loaded = true;
-  let t = saved.time ?? timeForWord(S.narr);
-  // saves made while the audio couldn't load wrote time 0 (and narr 0) but kept the page you were reading in `you`; recover from that
-  if (t < 2 && S.narr > 40) t = timeForWord(S.narr);
-  if (t < 2 && saved.you > 40) { S.narr = S.you = Math.min(saved.you, S.words.length - 1); t = timeForWord(S.narr); }
-  S.far = Math.max(S.far, t, saved.you > 40 ? timeForWord(Math.min(saved.you, S.words.length - 1)) : 0);
-  stage(t > 2 ? `Finding your last page (${S.words[wordForTime(t)].p})…` : 'Starting from the first page…');
-  seekGlobal(t, { silent: true });
-  if (opts.t != null && S.dur) { // a shared link: go there, but keep the way back
-    const was = { t, i: S.narr };
-    t = Math.min(Math.max(0, opts.t), S.dur - 1);
-    if (Math.abs(t - was.t) > 30 && was.t > 2) { remember(); showNotice(`This link took you to p. ${S.words[wordForTime(t)].p} · ${fmt(t)}. You were on p. ${S.words[was.i].p} · ${fmt(was.t)}.`, was); }
-    S.narr = wordForTime(t); seekGlobal(t, { silent: true });
-  }
-  stageDone();
-  S.farSeen = saved.farSeen || 0;
-  if (!$('notice').classList.contains('on') && S.far - t > 60 && S.far > S.farSeen + 30) { // you've been further than this before (and haven't said "stay here" for that point)
-    const fi = wordForTime(S.far);
-    showNotice(`Your furthest point is p. ${S.words[fi].p} · ${fmt(S.far)}. You're on p. ${S.words[S.narr].p} · ${fmt(t)}.`, { t: S.far, i: fi }, 'Go to furthest');
-  }
-  lastSent = -1; paintNarrator(S.narr, t, true);
-  if (opts.t == null && saved.you != null && Math.abs(saved.you - S.narr) > 40) S.you = Math.min(saved.you, S.words.length - 1); // you read on past the narrator
-  book.classList.add('instant'); scrollToWord(S.you); requestAnimationFrame(() => book.classList.remove('instant'));
-  updateApart();
-  const anchor = S.you, opened = performance.now(); // web fonts arriving after the first paint shift the text; re-anchor once they're in
-  document.fonts?.ready.then(() => { if (S.loaded && S.you === anchor && lastHand < opened) { book.classList.add('instant'); scrollToWord(anchor); requestAnimationFrame(() => book.classList.remove('instant')); } });
-  $('nowWhere').textContent = `${S.pages.length} pages · ${fmt(S.dur)}`;
-  mediaMeta(); mediaPosition();
+function stageDone() {
+  $('loading').classList.remove('on'); document.body.classList.remove('busy');
+  $('loadSteps').innerHTML = ''; $('loadWhat').textContent = 'Loading…'; syncControls();
 }
+function beginOpen(title, retry) {
+  save(); if (S.marking) endMark(); pause();
+  const job = loadGate.begin(); retryOpen = retry;
+  $('loadError').hidden = true; $('retryLoad').hidden=false; $('loadSteps').innerHTML = '';
+  clearInterval(pollT); closeSelection();
+  stage('Preparing the book…', `Loading ${title}…`);
+  return job;
+}
+function openFailed(job, error) {
+  if (!loadGate.current(job)) return;
+  loadGate.finish(job); stageDone();
+  $('loadErrorMsg').textContent = `Could not open this book. ${error.message || 'Please try again.'}${S.loaded ? ' Your previous book and position are still available.' : ''}`;
+  $('loadError').hidden = false;
+}
+$('cancelLoad').onclick = () => { loadGate.cancel(); stageDone(); toast('Opening cancelled.'); };
+$('dismissError').onclick = () => { $('loadError').hidden = true; };
+$('retryLoad').onclick = () => retryOpen?.();
 
-async function loadPdf(file) {
-  $('pages').innerHTML = ''; S.pages = []; S.words = [];
-  S.pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-  const n = S.pdfDoc.numPages;
-  for (let p = 1; p <= n; p++) {
-    const page = await S.pdfDoc.getPage(p);
-    const vp = page.getViewport({ scale: 1 });
-    const tc = await page.getTextContent();
-    const P = { num: p, vw: vp.width, vh: vp.height, words: [], el: null, mounted: false, pdfPage: page };
-    for (const it of tc.items) {
-      if (!it.str || !it.str.trim() || !it.width) continue;
-      const [a, b, c, d, e, f] = it.transform;
-      const h = it.height || Math.hypot(b, d) || 10;
-      const str = it.str, L = str.length, re = /\S+/g; let m;
-      while ((m = re.exec(str))) {
-        const x = e + it.width * (m.index / L), w = it.width * (m[0].length / L);
-        const gi = S.words.length;
-        S.words.push({ p, s: m[0], n: norm(m[0]) });
-        P.words.push({ gi, x: x / vp.width * 100, y: (vp.height - f - h * 0.85) / vp.height * 100, w: w / vp.width * 100, h: h * 1.1 / vp.height * 100 });
+async function audioDurations(files, transcript, job) {
+  const tf = transcript?.files || [];
+  if (files.length === 1 && tf.length && tf.every(x => x.duration)) return [tf.reduce((a, x) => a + x.duration, 0)];
+  return Promise.all(files.map(f => {
+    const known = tf.find(x => x.name === f.name)?.duration;
+    if (known) return known;
+    return new Promise((resolve, reject) => {
+      const a = new Audio(), isUrl = typeof f === 'string', url = isUrl ? f : URL.createObjectURL(f);
+      let done = false;
+      const finish = (duration, error) => {
+        if (done) return; done = true; clearTimeout(timer);
+        job.signal.removeEventListener('abort', abort); a.removeAttribute('src'); a.load();
+        if (!isUrl) URL.revokeObjectURL(url);
+        error ? reject(error) : resolve(duration);
+      };
+      const abort = () => finish(0, new DOMException('Opening cancelled', 'AbortError'));
+      const timer = setTimeout(() => finish(0, new Error('Audio metadata did not arrive. Check the audio file and try again.')), 15000);
+      job.signal.addEventListener('abort', abort, { once:true });
+      a.preload = 'metadata';
+      a.onloadedmetadata = () => Number.isFinite(a.duration) && a.duration > 0 ? finish(a.duration) : finish(0, new Error('This audio file has no usable duration.'));
+      a.onerror = () => finish(0, new Error('An audio file could not be opened.'));
+      if (job.signal.aborted) abort(); else a.src = url;
+    });
+  }));
+}
+async function readPdf(file, job) {
+  loadGate.check(job);
+  const task = pdfjsLib.getDocument({ data:await file.arrayBuffer() });
+  const abort = () => { void task.destroy().catch(() => {}); };
+  job.signal.addEventListener('abort', abort, { once:true });
+  let pdfDoc;
+  try {
+    loadGate.check(job); pdfDoc = await task.promise; loadGate.check(job);
+    const pages = [], words = [], n = pdfDoc.numPages;
+    for (let p = 1; p <= n; p++) {
+      loadGate.check(job);
+      const page = await pdfDoc.getPage(p), vp = page.getViewport({ scale:1 });
+      const tc = await page.getTextContent(); loadGate.check(job);
+      const P = { num:p, vw:vp.width, vh:vp.height, words:[], el:null, mounted:false, pdfPage:page };
+      for (const it of tc.items) {
+        if (!it.str || !it.str.trim() || !it.width) continue;
+        const [a, b, c, d, e, f] = it.transform;
+        const h = it.height || Math.hypot(b,d) || 10, str = it.str, L = str.length, re = /\S+/g; let m;
+        while ((m = re.exec(str))) {
+          const x = e + it.width * m.index / L, w = it.width * m[0].length / L, gi = words.length;
+          words.push({ p, s:m[0], n:norm(m[0]) });
+          P.words.push({ gi, x:x/vp.width*100, y:(vp.height-f-h*.85)/vp.height*100, w:w/vp.width*100, h:h*1.1/vp.height*100 });
+        }
       }
+      pages.push(P);
+      if (p % 25 === 0) { const li = $('loadSteps').lastElementChild; if (li) li.textContent = `Reading the pages… ${p}/${n}`; }
     }
-    S.pages.push(P);
+    if (!words.length) throw new Error('This PDF has no selectable text. Choose a text-based PDF for synchronized reading.');
+    return { pdfDoc, pages, words };
+  } catch (e) { if (pdfDoc) void pdfDoc.destroy().catch(() => {}); throw e; }
+  finally { job.signal.removeEventListener('abort', abort); }
+}
+function installPdf(parsed) {
+  const previous = S.pdfDoc;
+  io.disconnect(); $('pages').innerHTML = '';
+  Object.assign(S, parsed);
+  for (const P of S.pages) {
     const el = document.createElement('div');
-    el.className = 'page'; el.style.aspectRatio = `${vp.width} / ${vp.height}`; el.dataset.p = p;
-    el.innerHTML = `<div class="num">${p}</div>`;
+    el.className = 'page'; el.style.aspectRatio = `${P.vw} / ${P.vh}`; el.dataset.p = P.num;
+    el.innerHTML = `<div class="num">${P.num}</div>`;
     P.el = el; $('pages').appendChild(el); io.observe(el);
-    if (p % 25 === 0) { $('syncPill').textContent = `reading pdf ${p}/${n}`; const li = $('loadSteps').lastElementChild; if (li) li.textContent = `Reading the pages… ${p}/${n}`; }
+  }
+  if (previous && previous !== parsed.pdfDoc) void previous.destroy().catch(() => {});
+}
+async function openBook(pdfFile, audioFiles, wordsFile, served = null, opts = {}) {
+  if (!pdfFile) throw new Error('Choose a PDF first.');
+  const job = opts.job || beginOpen(served?.title || pdfFile.name, () => openBook(pdfFile,audioFiles,wordsFile,served,opts));
+  let parsed;
+  try {
+    let transcript = null;
+    if (wordsFile) {
+      try { transcript = validateTranscript(JSON.parse(await wordsFile.text())); }
+      catch (e) { throw new Error(`Transcript: ${e.message}`); }
+    }
+    loadGate.check(job);
+    let files = [...(audioFiles || [])];
+    if (transcript?.files?.length) {
+      const order = transcript.files.map(f => f.name);
+      files.sort((a,b) => { const ia=order.indexOf(a.name), ib=order.indexOf(b.name); return (ia<0?1e9:ia)-(ib<0?1e9:ib); });
+    } else if (files.every(f => f.name)) files.sort((a,b) => a.name.localeCompare(b.name,undefined,{numeric:true}));
+    stage('Checking the audio…');
+    const durs = await audioDurations(files,transcript,job); loadGate.check(job);
+    stage('Reading the pages…'); parsed = await readPdf(pdfFile,job); loadGate.check(job);
+
+    // Commit only after required assets have loaded and the request is still current.
+    hideNotice(); S.loaded = false; S.served = served; S.key = 'rl:' + pdfFile.name + ':' + pdfFile.size;
+    if (audio.src?.startsWith('blob:')) URL.revokeObjectURL(audio.src);
+    audio.removeAttribute('src'); audio.load(); wantLocal = null;
+    Object.assign(S, { transcript, audioFiles:files, durs, cur:-1, pos:null, wantPlay:false, follow:true });
+    reoffset(); installPdf(parsed); buildSentences(); buildFlow(); setFlowMode(); buildAutoAnchors();
+    const saved = stored(S.key);
+    S.manual = saved.manual || []; S.recent = (saved.recent || []).filter(r => S.words[r.i]);
+    setSpeed(+localStorage.getItem('rl:speed') || saved.speed || 1); rebuildAnchors();
+    const resume = resumePosition(saved,S.words.length,S.dur,timeForWord);
+    let t = resume.time;
+    S.narr = S.dur ? wordForTime(t) : Math.min(saved.narr || 0,S.words.length-1);
+    S.you = opts.t == null ? resume.you : S.narr; S.far = resume.far; S.farSeen = saved.farSeen || 0;
+    $('title').textContent = served?.title || pdfFile.name.replace(/\.pdf$/i,''); $('by').textContent = served?.author || '';
+    const cv = served?.cover ? Object.assign(document.createElement('img'),{src:served.cover,alt:''}) : Object.assign(document.createElement('div'),{className:'ph'});
+    cv.id = 'cover'; $('cover').replaceWith(cv); $('empty').style.display='none';
+    $('q').value = ''; S.loaded = true;
+    seekGlobal(t,{silent:true});
+    if (opts.t != null && S.dur) {
+      const was = {t,i:S.narr}; t=Math.min(Math.max(0,opts.t),S.dur-.5);
+      if (Math.abs(t-was.t)>30 && was.t>2) { remember(); showNotice(`This link opens p. ${S.words[wordForTime(t)].p} · ${fmt(t)}. Your saved audio position is p. ${S.words[was.i].p} · ${fmt(was.t)}.`,was); }
+      S.narr=S.you=wordForTime(t); seekGlobal(t,{silent:true});
+    }
+    if (!$('notice').classList.contains('on') && S.far-t>60 && S.far>S.farSeen+30) {
+      const fi=wordForTime(S.far); showNotice(`You previously listened as far as p. ${S.words[fi].p} · ${fmt(S.far)}. Your saved position is ${fmt(t)}.`,{t:S.far,i:fi},'Go to furthest');
+    }
+    lastSent=-1; paintNarrator(S.narr,t,true); runSearch();
+    book.classList.add('instant'); scrollToWord(S.you); requestAnimationFrame(()=>book.classList.remove('instant'));
+    updateApart(); $('nowWhere').textContent=`${S.pages.length} pages · ${fmt(S.dur)}`;
+    const anchor=S.you, opened=performance.now(), key=S.key;
+    document.fonts?.ready.then(()=>{ if(S.loaded && S.key===key && S.you===anchor && lastHand<opened) { book.classList.add('instant'); scrollToWord(anchor); requestAnimationFrame(()=>book.classList.remove('instant')); } });
+    localStorage.setItem('rl:last',served?.title || $('title').textContent);
+    const keys=stored('rl:book-keys'); if(served) { keys[served.title]=S.key; localStorage.setItem('rl:book-keys',JSON.stringify(keys)); }
+    mediaMeta(); mediaPosition();
+    loadGate.finish(job); stageDone(); save();
+    await cacheOpenedBook({item:{key:S.key,title:$('title').textContent,opened:Date.now()},
+      files:{pdf:pdfFile,audio:files,words:wordsFile || null},served,pdfDoc:parsed.pdfDoc});
+    return true;
+  } catch (e) {
+    if(parsed && parsed.pdfDoc!==S.pdfDoc) void parsed.pdfDoc.destroy().catch(()=>{});
+    openFailed(job,e); return false;
   }
 }
+
 function buildSentences() {
   S.sentences = []; let a = 0; const W = S.words;
   for (let i = 0; i < W.length; i++) {
@@ -545,7 +735,7 @@ function buildFlow() {
 }
 const sentEl = k => $('flow').querySelector(`.s[data-s="${k}"]`);
 function setFlowMode() { document.body.classList.toggle('is-flow', inFlow()); }
-mq.addEventListener('change', () => { setFlowMode(); if (S.loaded) { scrollToWord(S.narr); placeMark(S.sentences[sentenceOf(S.narr)]); } });
+mq.addEventListener('change', () => { setFlowMode(); if (S.loaded) { scrollToWord(S.you); placeMark(S.sentences[sentenceOf(S.narr)]); } });
 
 // ------------------------------------------------------------------ alignment
 function buildAutoAnchors() {
@@ -589,6 +779,7 @@ function timeForWord(i) {
 }
 function wordForTime(t) {
   const A = S.anchors, n = S.words.length; if (!n) return 0;
+  if (!S.dur) return Math.min(n-1, Math.max(0,S.narr || 0));
   if (!A.length) return Math.min(n-1, Math.max(0, Math.round(t / S.dur * n)));
   const k = lowerBound(A, t, a => a[1]); let w;
   if (k === 0) w = A[0][0] - (A[0][1] - t) / S.dur * n;
@@ -623,12 +814,18 @@ function seekGlobal(t, opts = {}) {
   const wasPlaying = !audio.paused;
   S.pos = t; snapbacks = 0;
   loadFile(i); setTime(t - S.offsets[i]);
-  if (wasPlaying || S.wantPlay) audio.play().catch(() => {});
+  if (wasPlaying || S.wantPlay) audio.play().catch(playbackFailed);
   if (!opts.silent) { S.narr = wordForTime(t); paintNarrator(S.narr, t, true); }
 }
-function play() { if (!S.audioFiles.length) return toast('No audio in this book'); if (S.cur < 0) seekGlobal(timeForWord(S.narr)); S.wantPlay = true; audio.play().catch(() => {}); }
+function play() {
+  if (!S.loaded || loadGate.busy) return;
+  if (!S.audioFiles.length) return toast('No audio in this book');
+  if (S.mode === 'read') setMode('both');
+  if (S.cur < 0) seekGlobal(timeForWord(S.narr));
+  S.wantPlay = true; audio.play().catch(playbackFailed);
+}
 function pause() { S.wantPlay = false; audio.pause(); }
-audio.addEventListener('ended', () => { if (S.cur + 1 < S.audioFiles.length) { loadFile(S.cur + 1); S.pos = S.offsets[S.cur]; snapbacks = 0; setTime(0); audio.play().catch(() => {}); } });
+audio.addEventListener('ended', () => { if (S.cur + 1 < S.audioFiles.length) { loadFile(S.cur + 1); S.pos = S.offsets[S.cur]; snapbacks = 0; setTime(0); audio.play().catch(playbackFailed); } });
 // The element is not the source of truth for where you are; S.pos is. iOS Safari snaps a file back to 0 on its own
 // (around the first play after a seek, or when the book auto-opened before any tap so the seek never landed).
 // When the element says "start of file" but we know you were well into it and nobody asked for that, put it back.
@@ -643,7 +840,7 @@ function guardPos(e) {
   return true;
 }
 audio.addEventListener('playing', guardPos);
-audio.addEventListener('play', () => { document.body.classList.add('playing'); updateApart(); mediaPosition(); });
+audio.addEventListener('play', () => { document.body.classList.add('playing'); updateApart(); mediaPosition(); syncControls(); });
 // lock screen & earbuds: what's playing, and the usual controls
 function mediaMeta() {
   if (!('mediaSession' in navigator)) return;
@@ -660,9 +857,11 @@ function mediaPosition() {
   try { navigator.mediaSession.setPositionState({ duration: S.dur, playbackRate: audio.playbackRate || S.speed, position: Math.min(S.dur, Math.max(0, globalTime())) }); } catch {}
 }
 audio.addEventListener('seeked', mediaPosition); audio.addEventListener('ratechange', mediaPosition);
-audio.addEventListener('pause', () => { document.body.classList.remove('playing'); updateApart(); save(); });
+audio.addEventListener('pause', () => { document.body.classList.remove('playing'); updateApart(); save(); syncControls(); });
+function playbackFailed() { S.wantPlay=false; $('loadErrorMsg').textContent='Audio could not play. Check your connection or choose another audio file in Library.'; $('retryLoad').hidden=true; $('loadError').hidden=false; syncControls(); }
+audio.addEventListener('error', () => { if(S.loaded && !loadGate.busy) playbackFailed(); });
 audio.addEventListener('timeupdate', () => {
-  if (!S.loaded) return;
+  if (!S.loaded || loadGate.busy) return;
   if (guardPos({ type: 'timeupdate' })) return;
   const t = globalTime(), w = wordForTime(t), changed = w !== S.narr;
   if (wantLocal == null) S.pos = t;
@@ -688,6 +887,9 @@ function paintNarrator(w, t, changed) {
   $('fill').style.width = $('knob').style.left = (S.dur ? t / S.dur * 100 : 0) + '%';
   $('tCur').textContent = fmt(t); $('tRem').textContent = '−' + fmt(S.dur - t);
   $('tPage').textContent = 'p. ' + S.words[w].p;
+  $('bar').setAttribute('aria-valuemax',String(S.dur)); $('bar').setAttribute('aria-valuenow',String(Math.floor(t)));
+  $('bar').setAttribute('aria-valuetext',`${fmt(t)} of ${fmt(S.dur)}`);
+  syncControls();
 }
 
 // a gray bar in the left margin, spanning the lines of the sentence being read
@@ -720,7 +922,7 @@ async function mountPage(P) {
   const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
   P.el.insertBefore(canvas, P.el.firstChild);
   try { await P.pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise; } catch {}
-  if (S.loaded && S.words[S.narr].p === P.num) placeMark(S.sentences[sentenceOf(S.narr)]);
+  if (S.loaded && S.pages.includes(P) && S.words[S.narr]?.p === P.num) placeMark(S.sentences[sentenceOf(S.narr)]);
 }
 function unmountPage(P) { if (!P.mounted) return; P.mounted = false; P.el.querySelectorAll('canvas,.w,.mark').forEach(e => e.remove()); }
 const wordEl = i => S.pages[S.words[i].p - 1]?.el.querySelector(`.w[data-i="${i}"]`);
@@ -729,7 +931,8 @@ function wordTop(i) {
   if (inFlow()) { const el = sentEl(sentenceOf(i)); return el ? el.getBoundingClientRect().top - $('flow').getBoundingClientRect().top + $('flow').offsetTop : 0; }
   const P = S.pages[S.words[i].p - 1]; const w = P.words.find(x => x.gi === i); return P.el.offsetTop + (w ? w.y / 100 * P.el.offsetHeight : 0); }
 let programmatic = 0;
-function scrollToWord(i) { programmatic = performance.now(); book.scrollTop = wordTop(i) - book.clientHeight * 0.34; }
+const readingLine = () => inFlow() ? .28 : .34;
+function scrollToWord(i) { programmatic = performance.now(); book.scrollTop = wordTop(i) - book.clientHeight * readingLine(); }
 function keepInView(i) { const y = wordTop(i) - book.scrollTop, h = book.clientHeight; if (y < h * 0.12 || y > h * 0.62) scrollToWord(i); }
 
 // "your place" = the word under the reading line. Scrolling by hand while playing detaches you from the narrator.
@@ -737,8 +940,8 @@ let scrollT = 0;
 book.addEventListener('scroll', () => {
   if (!S.loaded) return;
   const byUser = performance.now() - programmatic > 900;
-  if (byUser && book.scrollTop <= 0 && mq.matches && S.mode === 'both' && !aside.classList.contains('full')) setFull(true); // pulled the book past its top: just the audio
   clearTimeout(scrollT); scrollT = setTimeout(() => {
+    if (!byUser || !S.loaded || loadGate.busy) return;
     if (inFlow()) {
       const r = book.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + book.clientHeight * 0.28)?.closest('.s');
       if (el) S.you = S.sentences[+el.dataset.s].a;
@@ -768,29 +971,54 @@ book.addEventListener('wheel', handScroll, { passive: true });
 book.addEventListener('touchmove', handScroll, { passive: true });
 
 function updateApart() {
-  const apart = Math.abs(S.you - S.narr) > 40;
-  const on = S.loaded && apart && (audio.paused || !S.follow);
-  $('apart').classList.toggle('on', on); document.querySelector('.now').classList.toggle('has-card', on);
-  document.body.classList.toggle('is-apart', on);
-  $('you').classList.toggle('on', on); if (on) $('you').style.left = (timeForWord(S.you) / S.dur * 100) + '%';
-  if (on) {
-    const py = S.words[S.you].p, pn = S.words[S.narr].p;
-    $('apartMsg').textContent = audio.paused ? `You're reading page ${py}. The narrator stopped on page ${pn}.` : `You're on page ${py}. The narrator is reading page ${pn}.`;
-    $('playHere').textContent = `Play from p. ${py}`;
+  const apart = S.loaded && S.words[S.you] && S.words[S.narr] && Math.abs(S.you-S.narr)>40;
+  const on = !!apart && (audio.paused || !S.follow);
+  $('apart').classList.toggle('on',on); document.querySelector('.now').classList.toggle('has-card',on);
+  document.body.classList.toggle('is-apart',on); $('you').classList.toggle('on',on);
+  if(on) {
+    if(S.dur) $('you').style.left=(timeForWord(S.you)/S.dur*100)+'%';
+    const py=S.words[S.you].p,pn=S.words[S.narr].p;
+    $('apartMsg').textContent = py===pn
+      ? `You're browsing a different passage on page ${py}. Audio is at ${fmt(globalTime())}.`
+      : `You're reading page ${py}. Audio is ${audio.paused?'paused':'playing'} on page ${pn} · ${fmt(globalTime())}.`;
+    $('playHere').textContent=`Listen from p. ${py}`;
   }
-  if (!apart && performance.now() - lastHand > 1500) S.follow = true;
+  if(!apart && performance.now()-lastHand>1500) S.follow=true;
+  syncControls();
 }
-
-// tap a word: the narrator jumps there and starts reading
-$('pages').addEventListener('click', e => {
-  const el = e.target.closest('.w'); if (!el) return;
-  const i = +el.dataset.i;
-  if (S.marking) { S.manual.push([i, globalTime()]); rebuildAnchors(); save(); endMark(); toast('Marked. Sync adjusted around here.'); S.follow = true; return; }
-  remember(); S.follow = true; S.you = i;
-  seekGlobal(timeForWord(i)); play();
-  updateApart();
-  toast(`p. ${S.words[i].p} · ${fmt(globalTime())}`);
-});
+let selection = null;
+function closeSelection() {
+  selection=null; $('passage').hidden=true;
+  document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+}
+function selectPassage(i, { scroll = false } = {}) {
+  if(!S.loaded || loadGate.busy || !S.words[i]) return;
+  if(S.mode==='listen') setMode('both');
+  S.you=i; S.follow=false; selection=i;
+  document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+  const el=inFlow()?sentEl(sentenceOf(i)):wordEl(i); el?.classList.add('selected');
+  $('passageText').textContent=`p. ${S.words[i].p} · ${S.words.slice(i,i+12).map(w=>w.s).join(' ')}…`;
+  $('passage').hidden=false; $('listenSelection').disabled=!S.audioFiles.length;
+  if(scroll) scrollToWord(i);
+  updateApart(); save();
+}
+function listenFrom(i, t=timeForWord(i)) {
+  if(!S.loaded || loadGate.busy || !S.words[i]) return;
+  remember(); closeSelection();
+  if(S.mode==='read') setMode('both');
+  S.follow=true; S.you=i; seekGlobal(t); S.narr=wordForTime(t); scrollToWord(i); play(); updateApart();
+}
+$('listenSelection').onclick=()=>{ if(selection!=null) listenFrom(selection); };
+$('dismissSelection').onclick=closeSelection;
+function selectBookText(i) {
+  if(!S.loaded || loadGate.busy || !S.words[i]) return;
+  if(S.marking) {
+    S.manual.push([i,globalTime()]); rebuildAnchors(); save(); endMark(true); toast('Alignment adjusted around this passage.'); return;
+  }
+  if(getSelection()?.toString()) return;
+  selectPassage(i);
+}
+$('pages').addEventListener('click',e=>{ const el=e.target.closest('.w'); if(el) selectBookText(+el.dataset.i); });
 
 // ------------------------------------------------------------------ shared links & the way back
 function parseTime(v) { // "4500", "1:15:00", "1h15m", "75m", "1h15m30s"
@@ -801,9 +1029,9 @@ function parseTime(v) { // "4500", "1:15:00", "1h15m", "75m", "1h15m30s"
   return null;
 }
 let noticeBack = null;
-function showNotice(msg, was, label = 'Take me back') { if (aside.classList.contains('tucked')) setTucked(false); noticeBack = was; $('noticeMsg').textContent = msg; $('noticeBack').textContent = label; $('notice').classList.add('on'); document.querySelector('.now').classList.add('has-notice'); }
+function showNotice(msg, was, label = 'Take me back') { if(S.mode==='read') setMode('both'); if (aside.classList.contains('tucked')) setTucked(false); noticeBack = was; $('noticeMsg').textContent = msg; $('noticeBack').textContent = label; $('notice').classList.add('on'); document.querySelector('.now').classList.add('has-notice'); }
 function hideNotice() { noticeBack = null; $('notice').classList.remove('on'); document.querySelector('.now').classList.remove('has-notice'); }
-$('noticeBack').onclick = () => { if (!noticeBack) return; const w = noticeBack; hideNotice(); S.follow = true; seekGlobal(w.t); scrollToWord(S.narr); updateApart(); };
+$('noticeBack').onclick = () => { if (!noticeBack) return; const w = noticeBack; hideNotice(); closeSelection(); S.follow=true; S.you=w.i; seekGlobal(w.t); scrollToWord(S.narr); updateApart(); save(); };
 $('noticeOk').onclick = () => { if (noticeBack && Math.abs(noticeBack.t - S.far) < 1) { S.farSeen = S.far; save(); } hideNotice(); };
 function shareLink() {
   if (!S.loaded) return;
@@ -826,6 +1054,8 @@ function drawSleep() {
   b.classList.toggle('on', on);
   b.title = on ? `Sleep timer: ${Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000))} min left — tap to change` : 'Sleep timer';
   b.style.color = on ? 'var(--cream)' : '';
+  $('sleepLabel').textContent=on?`${Math.max(0,Math.ceil((sleepAt-Date.now())/60000))}m`:'Sleep';
+  b.setAttribute('aria-label',b.title);
 }
 $('btnSleep').onclick = () => {
   sleepIdx = (sleepIdx + 1) % SLEEPS.length; const m = SLEEPS[sleepIdx];
@@ -844,91 +1074,133 @@ function remember() {
   S.recent = S.recent.slice(0, 10); save(); renderRecent();
 }
 function renderRecent() {
-  if (!S.recent.length) { $('results').innerHTML = '<div class="none">Places you jump away from will be listed here.</div>'; return; }
-  $('nowLbl').textContent = 'Recent places';
-  $('results').innerHTML = S.recent.map((r, k) => { const W = S.words, b = Math.min(W.length - 1, r.i + 11); return `<button data-r="${k}"><small>p. ${W[r.i].p} · ${fmt(r.t)}</small>${W.slice(r.i, b + 1).map(w => esc(w.s)).join(' ')}…</button>`; }).join('');
-}
-function goTo(i, t = timeForWord(i)) { // jump the narrator somewhere and start reading there
-  remember(); S.follow = true; S.you = i; seekGlobal(t); play(); updateApart();
+  $('searchLbl').textContent='Recent places';
+  if(!S.recent.length) { $('results').innerHTML='<div class="none">Places you jump away from will be listed here.</div>'; return; }
+  $('results').innerHTML=S.recent.map((r,k)=>`<button data-r="${k}"><small>p. ${S.words[r.i].p} · ${fmt(r.t)}</small>${S.words.slice(r.i,r.i+12).map(w=>esc(w.s)).join(' ')}…</button>`).join('');
 }
 
-// ------------------------------------------------------------------ search: find where you are
-let hits = [], sel = -1;
+// Search previews leave the narrator's position and playback state untouched.
+let hits=[],sel=-1,searchTarget=null;
+function setSearchTarget(target) {
+  searchTarget=target;
+  $('searchOpen').disabled=!target;
+  $('searchListen').disabled=!target || !S.audioFiles.length;
+}
+function openSearch() {
+  if(!S.loaded || loadGate.busy) return;
+  $('searchDlg').showModal(); $('q').focus(); runSearch();
+}
 function runSearch() {
-  const q = $('q').value.trim(); const aside = document.querySelector('aside');
-  aside.classList.toggle('searching', q.length > 0);
-  hits = []; sel = -1;
-  if (!q) { $('nowLbl').textContent = 'Narrator'; if (document.activeElement === $('q')) { aside.classList.add('searching'); renderRecent(); } else $('results').innerHTML = ''; return; }
-  // A time, not words: "1:15:30", "75m", "1h15m". The one thing Sherry asked
-  // for that only a URL could do until now. Offered as a single result so
-  // Enter takes you there, same as a text hit would.
-  const tt = parseTime(q);
-  if (tt != null && S.loaded) {
-    const ok = S.dur && tt <= S.dur;
-    $('nowLbl').textContent = ok ? 'Go to time' : 'Past the end';
-    $('results').innerHTML = ok ? `<button data-t="${tt}"><small>${fmt(tt)}${S.dur ? ' of ' + fmt(S.dur) : ''}</small>Start listening from here</button>` : `<div class="none">The book is ${fmt(S.dur)} long.</div>`;
+  const q=$('q').value.trim(); hits=[];sel=-1;setSearchTarget(null);
+  if(!q) { renderRecent();return; }
+  const tt=parseTime(q);
+  if(tt!=null && S.loaded) {
+    const ok=S.dur && tt<S.dur;
+    $('searchLbl').textContent=ok?'Go to time':'Past the end';
+    $('results').innerHTML=ok?`<button data-t="${tt}"><small>${fmt(tt)} of ${fmt(S.dur)}</small>Open the passage at this time</button>`:`<div class="none">The book is ${fmt(S.dur)} long.</div>`;
+    if(ok) setSearchTarget({i:wordForTime(tt),t:tt});
     return;
   }
-  const toks = q.split(/\s+/).map(norm).filter(Boolean); if (!toks.length) return;
-  const W = S.words, n = toks.length; hits = [];
-  for (let i = 0; i + n <= W.length && hits.length < 60; i++) {
-    if (!W[i].n.startsWith(toks[0])) continue;
-    let ok = true; for (let k = 1; k < n; k++) if (W[i+k].n !== toks[k] && !(k === n-1 && W[i+k].n.startsWith(toks[k]))) { ok = false; break; }
-    if (ok) hits.push(i);
+  const toks=q.split(/\s+/).map(norm).filter(Boolean); if(!toks.length) return;
+  const W=S.words,n=toks.length;
+  for(let i=0;i+n<=W.length;i++) {
+    if(!W[i].n.startsWith(toks[0])) continue;
+    let ok=true;
+    for(let k=1;k<n;k++) if(W[i+k].n!==toks[k] && !(k===n-1 && W[i+k].n.startsWith(toks[k]))) {ok=false;break;}
+    if(ok) hits.push(i);
   }
-  sel = -1;
-  $('nowLbl').textContent = hits.length ? `${hits.length}${hits.length === 60 ? '+' : ''} matches` : 'No matches';
-  $('results').innerHTML = hits.length ? hits.map((i, k) => {
-    const a = Math.max(0, i - 6), b = Math.min(W.length - 1, i + n + 7);
-    const snip = W.slice(a, b + 1).map((w, j) => { const idx = a + j; const hit = idx >= i && idx < i + n; return hit ? `<mark>${esc(w.s)}</mark>` : esc(w.s); }).join(' ');
-    return `<button data-k="${k}"><small>p. ${W[i].p}</small>${a > 0 ? '…' : ''}${snip}${b < W.length - 1 ? '…' : ''}</button>`;
-  }).join('') : `<div class="none">Nothing matches "${esc(q)}".</div>`;
+  $('searchLbl').textContent=hits.length?`${hits.length} matches`:'No matches';
+  $('results').innerHTML=hits.length?hits.map((i,k)=>{
+    const a=Math.max(0,i-6),b=Math.min(W.length-1,i+n+7);
+    const snip=W.slice(a,b+1).map((w,j)=>a+j>=i && a+j<i+n?`<mark>${esc(w.s)}</mark>`:esc(w.s)).join(' ');
+    return `<button data-k="${k}"><small>p. ${W[i].p}</small>${a>0?'…':''}${snip}${b<W.length-1?'…':''}</button>`;
+  }).join(''):`<div class="none">Nothing matches “${esc(q)}”. Try a shorter phrase.</div>`;
 }
-function goTime(t) { $('q').value = ''; $('q').blur(); runSearch(); remember(); S.follow = true; seekGlobal(t); play(); updateApart(); toast(`Playing from ${fmt(t)}`); }
 function goHit(k) {
-  const tb = $('results').querySelector('button[data-t]'); if (tb) return goTime(+tb.dataset.t);
-  if (!hits.length) return; sel = Math.max(0, Math.min(hits.length - 1, k));
-  $('results').querySelectorAll('button').forEach((b, j) => b.classList.toggle('sel', j === sel));
-  goTo(hits[sel]);
+  runPendingSearch();
+  if(!hits.length) return;
+  sel=Math.max(0,Math.min(hits.length-1,k));
+  const buttons=$('results').querySelectorAll('button');
+  buttons.forEach((b,j)=>b.classList.toggle('sel',j===sel));
+  buttons[sel]?.scrollIntoView({block:'nearest'});
+  setSearchTarget({i:hits[sel],t:timeForWord(hits[sel])});
 }
-let qT; $('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(runSearch, 120); });
-$('q').addEventListener('keydown', e => {
-  if (e.key === 'Escape') { $('q').value = ''; runSearch(); $('q').blur(); }
-  else if (e.key === 'Enter') { e.preventDefault(); goHit(e.shiftKey ? sel - 1 : sel + 1); }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); goHit(sel + 1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); goHit(sel - 1); }
+function openSearchPassage() {
+  if(!searchTarget && hits.length) goHit(0);
+  if(!searchTarget) return;
+  const target=searchTarget; $('searchDlg').close(); selectPassage(target.i,{scroll:true});
+}
+$('searchOpen').onclick=openSearchPassage;
+$('searchListen').onclick=()=>{
+  if(!searchTarget && hits.length) goHit(0);
+  if(!searchTarget) return;
+  const target=searchTarget; $('searchDlg').close(); listenFrom(target.i,target.t);
+};
+$('searchClose').onclick=()=>$('searchDlg').close();
+let qT;
+$('q').addEventListener('input',()=>{setSearchTarget(null);clearTimeout(qT);qT=setTimeout(()=>{qT=null;runSearch();},120);});
+$('q').addEventListener('keydown',e=>{
+  if(e.key==='Enter') {e.preventDefault();runPendingSearch();openSearchPassage();}
+  else if(e.key==='ArrowDown') {e.preventDefault();goHit(sel+1);}
+  else if(e.key==='ArrowUp') {e.preventDefault();goHit(sel-1);}
 });
-$('qClear').onclick = () => { $('q').value = ''; runSearch(); };
-$('results').addEventListener('click', e => { const b = e.target.closest('button'); dlog('tap result', b ? (b.dataset.r ?? 'hit' + b.dataset.k) : 'miss'); if (!b) return; if (b.dataset.t != null) goTime(+b.dataset.t); else if (b.dataset.r != null) { const r = S.recent[+b.dataset.r]; $('q').blur(); goTo(r.i, r.t); } else goHit(+b.dataset.k); });
-$('q').addEventListener('focus', runSearch);
-$('q').addEventListener('blur', () => { if (!$('q').value.trim()) setTimeout(() => { if (!$('q').value.trim() && document.activeElement !== $('q')) { aside.classList.remove('searching'); $('nowLbl').textContent = 'Narrator'; } }, 150); });
-
-$('flow').addEventListener('click', e => {
-  const el = e.target.closest('.s'); dlog('tap flow', el ? 's' + el.dataset.s : 'miss:' + e.target.tagName + '.' + e.target.className); if (!el) return;
-  const i = S.sentences[+el.dataset.s].a;
-  if (S.marking) { S.manual.push([i, globalTime()]); rebuildAnchors(); save(); endMark(); toast('Marked. Sync adjusted around here.'); S.follow = true; return; }
-  remember(); S.follow = true; S.you = i; seekGlobal(timeForWord(i)); play(); updateApart();
-  toast(`p. ${S.words[i].p} · ${fmt(globalTime())}`);
+function runPendingSearch() { if(qT) {clearTimeout(qT);qT=null; if(!searchTarget) runSearch();} }
+$('qClear').onclick=()=>{clearTimeout(qT);qT=null;$('q').value='';runSearch();$('q').focus();};
+$('searchDlg').addEventListener('close',()=>{clearTimeout(qT);qT=null;});
+$('results').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.k!=null) goHit(+b.dataset.k);
+  else if(b.dataset.r!=null) setSearchTarget(S.recent[+b.dataset.r]);
+  else if(b.dataset.t!=null) setSearchTarget({i:wordForTime(+b.dataset.t),t:+b.dataset.t});
+  openSearchPassage();
 });
+$('flow').addEventListener('click',e=>{const el=e.target.closest('.s'); if(el) selectBookText(S.sentences[+el.dataset.s].a);});
 
-if (DEBUG) { $('flow').addEventListener('touchend', e => dlog('touchend flow', e.target.tagName + '.' + e.target.className), { passive: true }); audio.addEventListener('seeked', () => dlog('seeked ct' + (audio.currentTime | 0))); audio.addEventListener('error', () => dlog('audio error', audio.error?.code)); }
-// ------------------------------------------------------------------ marking (fix sync)
-function startMark() { if (!S.audioFiles.length) return toast('No audio in this book'); S.marking = true; S.follow = false; document.body.classList.add('marking'); $('banner').classList.add('on'); play(); }
-function endMark() { S.marking = false; document.body.classList.remove('marking'); $('banner').classList.remove('on'); }
+// Alignment repair temporarily exposes the book and restores the prior mode and playback.
+let markReturn=null;
+function startMark() {
+  if(!S.loaded || loadGate.busy || !S.audioFiles.length || S.marking) return;
+  markReturn={mode:S.mode,playing:!audio.paused,you:S.you,follow:S.follow};
+  closeSelection(); setMode('both'); setFull(false); setTucked(false); aside.classList.remove('open');
+  S.marking=true; S.follow=false; S.you=S.narr; scrollToWord(S.narr);
+  $('markHint').textContent=inFlow()?'Audio is playing. Tap the sentence the narrator is reading.':'Audio is playing. Click the word the narrator is reading.';
+  document.body.classList.add('marking'); $('banner').classList.add('on'); play();
+}
+function endMark(committed=false) {
+  if(!S.marking) return;
+  const back=markReturn; markReturn=null; S.marking=false;
+  document.body.classList.remove('marking'); $('banner').classList.remove('on');
+  if(back) {
+    if(!back.playing) pause();
+    setMode(back.mode); S.follow=back.follow;
+    S.you=committed?S.narr:back.you;
+    if(S.mode!=='listen') scrollToWord(S.you);
+  }
+  updateApart(); save();
+}
 
 // ------------------------------------------------------------------ wiring
-function save() { if (!S.key || !S.loaded) return; let time = globalTime(); if (S.pos != null && Math.abs(time - S.pos) > 5) time = S.pos; /* the element snapped somewhere we didn't ask for */ if (time < 2 && S.narr > 40) time = timeForWord(S.narr); /* never write 0 over a real position */ S.far = Math.max(S.far || 0, time); localStorage.setItem(S.key, JSON.stringify({ narr: S.narr, you: S.you, time, manual: S.manual, speed: S.speed, recent: S.recent, far: S.far, farSeen: S.farSeen || 0 })); }
+function save() {
+  if(!S.key || !S.loaded || loadGate.busy) return;
+  let time=globalTime();
+  if(S.pos!=null && Math.abs(time-S.pos)>5) time=S.pos;
+  if(time<2 && S.narr>40) time=timeForWord(S.narr);
+  S.far=Math.max(S.far || 0,time);
+  try {
+    localStorage.setItem(S.key,JSON.stringify({positionVersion:2,narr:S.narr,you:S.you,time,manual:S.manual,speed:S.speed,recent:S.recent,far:S.far,farSeen:S.farSeen || 0,page:S.words[S.you]?.p,audioPage:S.words[S.narr]?.p}));
+  } catch { toast('Your position could not be saved in this browser.'); }
+}
 setInterval(() => { if (S.loaded && !audio.paused) { save(); mediaPosition(); } }, 5000);
 addEventListener('beforeunload', save);
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-const VERSION = '2026-10-06.1';
+const VERSION = '2026-10-09.1';
 if (new URLSearchParams(location.search).has('debug')) setInterval(() => { $('tPage').textContent = `v${VERSION} rs${audio.readyState} ct${audio.currentTime | 0} want${wantLocal == null ? '·' : wantLocal | 0} f${S.cur} dur${S.dur | 0} far${S.far | 0}`; }, 1000);
 $('ver').textContent = 'Calliope build ' + VERSION;
 const SPEEDS = [1, 1.25, 1.5, 2];
 $('speeds').innerHTML = SPEEDS.map(s => `<button data-s="${s}">${s}×</button>`).join('');
-function setSpeed(s) { S.speed = s; audio.defaultPlaybackRate = s; applyRate('setSpeed'); $('speeds').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+function setSpeed(s) { S.speed = s; audio.defaultPlaybackRate = s; applyRate('setSpeed'); $('speeds').querySelectorAll('button').forEach(b => {b.classList.toggle('on',+b.dataset.s===s);b.setAttribute('aria-pressed',String(+b.dataset.s===s));}); }
 // iOS throws the position back to 0 if playbackRate changes around a seek; only touch it when the element is settled
 function applyRate(why) { if (audio.playbackRate === S.speed) return; if (audio.seeking || wantLocal != null || audio.readyState < 2) { dlog('rate deferred', why); return; } audio.playbackRate = S.speed; dlog('rate set', S.speed, why); }
 for (const ev of ['canplay', 'seeked', 'playing']) audio.addEventListener(ev, () => applyRate(ev));
@@ -938,20 +1210,23 @@ $('speeds').onclick = e => { const b = e.target.closest('button'); if (b) { setS
 $('play').onclick = () => audio.paused ? play() : pause();
 $('back').onclick = () => seekGlobal(globalTime() - 15);
 $('fwd').onclick = () => seekGlobal(globalTime() + 15);
-$('bar').onclick = e => { const r = $('bar').getBoundingClientRect(); remember(); S.follow = true; seekGlobal((e.clientX - r.left) / r.width * S.dur); scrollToWord(S.narr); };
-$('playHere').onclick = () => { remember(); S.follow = true; seekGlobal(timeForWord(S.you)); play(); updateApart(); };
-$('goNarr').onclick = () => { S.follow = true; S.you = S.narr; scrollToWord(S.narr); updateApart(); };
-$('btnMark').onclick = startMark; $('cancelMark').onclick = endMark;
+$('bar').onclick = e => { if(!S.loaded || loadGate.busy || !S.dur) return; const r=$('bar').getBoundingClientRect(); remember();closeSelection();S.follow=true;seekGlobal((e.clientX-r.left)/r.width*S.dur);S.you=S.narr;scrollToWord(S.narr);save(); };
+$('bar').addEventListener('keydown',e=>{if(!S.loaded || loadGate.busy || !S.dur) return;let t;if(e.key==='ArrowLeft') t=globalTime()-15;else if(e.key==='ArrowRight') t=globalTime()+15;else if(e.key==='Home') t=0;else if(e.key==='End') t=S.dur;else return;e.preventDefault();e.stopPropagation();remember();seekGlobal(t);S.you=S.narr;scrollToWord(S.narr);save();});
+$('playHere').onclick=()=>listenFrom(S.you);
+$('goNarr').onclick=()=>{closeSelection();S.follow=true;S.you=S.narr;scrollToWord(S.narr);updateApart();save();};
+$('btnMark').onclick=startMark;$('cancelMark').onclick=()=>endMark(false);
 // ------------------------------------------------------------------ mode: read / listen / both
 const MODES = { read: 'Read', listen: 'Listen', both: 'Both' };
 function setMode(m) {
   if (!MODES[m]) m = 'both';
+  if(S.marking && m!=='both') endMark(false);
+  if(m==='read') pause();
   S.mode = m;
   document.body.classList.remove('mode-read', 'mode-listen', 'mode-both'); document.body.classList.add('mode-' + m);
   $('modeBtn').textContent = MODES[m] + ' ▾';
-  $('modeMenu').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('modeMenu').querySelectorAll('button').forEach(b => {b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-pressed',String(b.dataset.m===m));});
   if (m === 'listen') { aside.classList.remove('open', 'tucked', 'full'); document.body.classList.remove('tucked'); }
-  $('mode').classList.remove('open');
+  $('mode').classList.remove('open'); $('modeBtn').setAttribute('aria-expanded','false');
   try { localStorage.setItem('rl:mode', m); } catch {}
   if (S.loaded) { // the book's width changed: redraw what's mounted and stay on your place
     const keep = S.you;
@@ -959,10 +1234,12 @@ function setMode(m) {
     book.classList.add('instant'); scrollToWord(keep); requestAnimationFrame(() => book.classList.remove('instant'));
   }
 }
-$('modeBtn').onclick = e => { e.stopPropagation(); $('mode').classList.toggle('open'); };
+$('modeBtn').onclick=e=>{e.stopPropagation();$('mode').classList.toggle('open');$('modeBtn').setAttribute('aria-expanded',String($('mode').classList.contains('open')));};
 $('modeMenu').onclick = e => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); setMode(b.dataset.m); } };
-document.addEventListener('click', e => { if (!e.target.closest('#mode')) $('mode').classList.remove('open'); });
+document.addEventListener('click',e=>{if(!e.target.closest('#mode')) {$('mode').classList.remove('open');$('modeBtn').setAttribute('aria-expanded','false');}});
 try { setMode(localStorage.getItem('rl:mode') || 'both'); } catch { setMode('both'); }
+syncControls();
+new ResizeObserver(()=>document.body.style.setProperty('--player-height',`${aside.getBoundingClientRect().height}px`)).observe(aside);
 
 // the sheet has three heights on a phone: open, collapsed, tucked (handle + progress + play)
 function setTucked(on) { aside.classList.toggle('tucked', on); document.body.classList.toggle('tucked', on); if (on) aside.classList.remove('open'); try { localStorage.setItem('rl:tucked', on ? '1' : ''); } catch {} }
@@ -973,86 +1250,138 @@ $('handle').onclick = () => { if (S.mode === 'listen') return; if (aside.classLi
 try { if (localStorage.getItem('rl:tucked')) setTucked(true); } catch {}
 let ty0 = null; aside.addEventListener('touchstart', e => { ty0 = e.touches[0].clientY; }, { passive: true });
 aside.addEventListener('touchend', e => { if (ty0 == null) return; const dy = e.changedTouches[0].clientY - ty0; ty0 = null; if (dy < -40) sheetUp(); else if (dy > 40 && !e.target.closest('.results')) sheetDown(); }, { passive: true });
-$('q').addEventListener('focus', () => aside.classList.add('open'));
-$('btnShelf').onclick = () => $('dlg').showModal();
-$('dlgCancel').onclick = () => $('dlg').close();
-$('dlgOpen').onclick = async () => { $('dlg').close(); await openBook($('fPdf').files[0], [...$('fAudio').files], $('fWords').files[0]); };
-addEventListener('resize', () => { for (const P of S.pages) if (P.mounted) { unmountPage(P); mountPage(P); } });
 
-addEventListener('keydown', e => {
-  if (e.key === '/' && e.target.tagName !== 'INPUT') { e.preventDefault(); $('q').focus(); return; }
-  if (e.target.tagName === 'INPUT' || $('dlg').open) return;
-  if (e.code === 'Space') { e.preventDefault(); audio.paused ? play() : pause(); }
-  else if (e.key === 'ArrowLeft') seekGlobal(globalTime() - 15);
-  else if (e.key === 'ArrowRight') seekGlobal(globalTime() + 15);
-  else if (e.key === 'Enter') $('goNarr').onclick();
-  else if (e.key === 'c' || e.key === 'C') shareLink();
-  else if (e.key === 'Escape' && S.marking) endMark();
+$('btnShelf').onclick=openLibrary;
+$('navLibrary').onclick=openLibrary;
+$('navSearch').onclick=openSearch;
+$('dlgCancel').onclick=()=>$('dlg').close();
+$('dlgOpen').onclick=async()=>{
+  const pdf=$('fPdf').files[0];
+  if(!pdf) { $('importError').textContent='Choose a PDF before opening this book.';$('importError').hidden=false;$('importPanel').open=true;$('fPdf').focus();return; }
+  $('importError').hidden=true;
+  $('dlg').close();
+  await openBook(pdf,[...$('fAudio').files],$('fWords').files[0]);
+};
+addEventListener('resize',()=>{for(const P of S.pages) if(P.mounted) {unmountPage(P);mountPage(P);}});
+
+addEventListener('keydown',e=>{
+  if(e.defaultPrevented || e.target.closest('dialog')) return;
+  if(e.key==='Escape') {if(S.marking) endMark(false);closeSelection();$('mode').classList.remove('open');$('modeBtn').setAttribute('aria-expanded','false');return;}
+  if(e.target.matches('input,textarea,select,button,[contenteditable=true],[role=slider]')) return;
+  if(e.key==='/') {e.preventDefault();openSearch();return;}
+  if(!S.loaded || loadGate.busy) return;
+  if(e.code==='Space') {e.preventDefault();audio.paused?play():pause();}
+  else if(e.key==='ArrowLeft') seekGlobal(globalTime()-15);
+  else if(e.key==='ArrowRight') seekGlobal(globalTime()+15);
+  else if(e.key==='Enter') $('goNarr').onclick();
+  else if(e.key==='c' || e.key==='C') shareLink();
+});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{
+  e.preventDefault();const fs=[...e.dataTransfer.files];
+  const pdf=fs.find(f=>/\.pdf$/i.test(f.name)),words=fs.find(f=>/\.json$/i.test(f.name)),aud=fs.filter(f=>/\.(mp3|m4a|m4b|aac|ogg|wav|flac|opus)$/i.test(f.name));
+  if(pdf) await openBook(pdf,aud,words);else toast('Drop a PDF and, optionally, its audio files.');
 });
 
-addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', async e => {
-  e.preventDefault(); const fs = [...e.dataTransfer.files];
-  const pdf = fs.find(f => /\.pdf$/i.test(f.name)), words = fs.find(f => /\.json$/i.test(f.name)), aud = fs.filter(f => /\.(mp3|m4a|m4b|aac|ogg|wav|flac|opus)$/i.test(f.name));
-  if (pdf) await openBook(pdf, aud, words); else toast('Drop a PDF plus its audio files');
-});
-
-// ------------------------------------------------------------------ served books (books.json)
-const fetchFile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return new File([await r.blob()], decodeURIComponent(u.split('/').pop())); };
-let pollT = 0;
-function applyTranscript(json) { S.transcript = json; buildAutoAnchors(); rebuildAnchors(); }
-async function openServed(b, opts = {}) {
-  clearInterval(pollT); hideNotice();
-  $('syncPill').className = 'pill'; $('syncPill').textContent = 'fetching…'; $('title').textContent = b.title; $('by').textContent = b.author || '';
-  stage('Fetching the book…', `Loading ${b.title}…`);
+// ------------------------------------------------------------------ library and served books
+const fetchFile=async(u,signal)=>{
+  const r=await fetch(u,{signal});
+  if(!r.ok) throw new Error('A book file is unavailable. Check the file location or connection.');
+  return new File([await r.blob()],decodeURIComponent(u.split('/').pop()));
+};
+let pollT=0;
+function applyTranscript(json) {S.transcript=validateTranscript(json);buildAutoAnchors();rebuildAnchors();}
+async function openServed(b,opts={}) {
+  const job=beginOpen(b.title,()=>openServed(b,opts));
   try {
-    const pdf = await fetchFile(b.pdf);
-    const aud = await Promise.all((b.audio || []).map(u => /^https?:/.test(u) ? u : fetchFile(u)));
-    let words = null; if (b.words) { try { words = await fetchFile(b.words); } catch {} }
-    await openBook(pdf, aud, words, b, opts);
-    if (!words && b.words) pollT = setInterval(async () => { // transcript not there yet: keep checking
-      try { const r = await fetch(b.words, { cache: 'no-store' }); if (!r.ok) return; applyTranscript(await r.json()); clearInterval(pollT); toast('Transcript arrived. Sync is now exact.'); } catch {}
-    }, 30000);
-  } catch (e) { stageDone(); toast('Could not load ' + e.message); $('syncPill').textContent = 'no book'; $('dlg').showModal(); }
+    stage('Fetching the PDF…');
+    const pdf=await fetchFile(b.pdf,job.signal);loadGate.check(job);
+    // URLs can be streamed locally and remotely; do not copy a whole audiobook into memory.
+    const aud=(b.audio || []).map(u=>new URL(u,location.href).href);
+    let words=null;
+    if(b.words) {try {words=await fetchFile(b.words,job.signal);} catch(e) {if(job.signal.aborted) throw e;}}
+    loadGate.check(job);
+    const ok=await openBook(pdf,aud,words,b,{...opts,job});
+    if(ok && S.served===b && !words && b.words) pollT=setInterval(async()=>{
+      const key=S.key;
+      try {
+        const r=await fetch(b.words,{cache:'no-store'});if(!r.ok)return;
+        const json=await r.json();
+        if(S.served!==b || S.key!==key || loadGate.busy)return;
+        applyTranscript(json);clearInterval(pollT);toast('Transcript aligned. You can still adjust individual passages.');
+      } catch {}
+    },30000);
+  } catch(e) {openFailed(job,e);}
+}
+function progressLabel(key,last) {
+  const saved=key?stored(key):{};
+  if(Number.isFinite(saved.time)) return `${last?'Continue · ':''}${saved.audioPage?'Audio p. '+saved.audioPage+' · ':''}${fmt(saved.time)}${saved.page && saved.page!==saved.audioPage?' · Reading p. '+saved.page:''}`;
+  return last?'Continue where you left off':'';
+}
+function renderShelf() {
+  const last=S.loaded?$('title').textContent:localStorage.getItem('rl:last');
+  const keys=stored('rl:book-keys');
+  const shown=shelfBooks.filter(b=>!b.hidden).map(b=>({...b,key:keys[b.title],type:'served'}));
+  const all=[...localBooks.map(b=>({...b,type:'local'})),...shown].sort((a,b)=>(b.title===last)-(a.title===last));
+  $('shelfList').innerHTML=all.map((b,i)=>{
+    const isLast=b.title===last,progress=progressLabel(b.key,isLast);
+    return `<button data-i="${i}"${isLast?' class="last"':''}>${b.cover?`<img src="${esc(b.cover)}" alt="">`:'<div class="ph"></div>'}<div><b>${esc(b.title)}</b><small>${esc(b.type==='local'?'Files in this browser':b.author || '')}</small>${progress?`<span class="progress">${esc(progress)}</span>`:''}</div></button>`;
+  }).join('') || '<p class="hint">Add a PDF and its audio to start reading.</p>';
+  $('shelfList').onclick=async e=>{
+    const el=e.target.closest('button');if(!el)return;
+    const b=all[+el.dataset.i];
+    if(b.type==='local') {
+      const cached=await idb.get('book:'+b.key);
+      if(!cached?.pdf) {$('importError').textContent='These files are no longer available in this browser. Choose them again.';$('importError').hidden=false;$('importPanel').open=true;return;}
+      $('dlg').close();await openBook(cached.pdf,cached.audio,cached.words);
+    } else {$('dlg').close();await openServed(shelfBooks.find(x=>x.title===b.title));}
+  };
+}
+async function openLibrary() {
+  if(loadGate.busy) {loadGate.cancel();stageDone();}
+  renderShelf();$('dlg').showModal();
 }
 async function loadShelf() {
   try {
-    let r = await fetch('books.json', { cache: 'no-store' }); if (!r.ok) r = await fetch('books.public.json', { cache: 'no-store' }); // hosted copies carry only the sample
-    const books = await r.json();
-    const unlocked = JSON.parse(localStorage.getItem('rl:unlocked') || '[]');
-    books.forEach(b => { if (b.hidden && unlocked.includes(b.title)) b.hidden = false; });
-    // the book you were last in goes first, marked, so picking up again is one tap
-    const last = localStorage.getItem('rl:last');
-    const shown = books.filter(b => !b.hidden).sort((a, b) => (b.title === last) - (a.title === last));
-    $('shelfList').innerHTML = shown.map((b, i) => `<button data-i="${i}"${b.title === last ? ' class="last"' : ''}>${b.cover ? `<img src="${b.cover}" alt="">` : '<div class="ph"></div>'}<div><b>${esc(b.title)}</b><small>${b.title === last ? 'Continue where you left off' : esc(b.author || '')}</small></div></button>`).join('');
-    $('shelfList').onclick = e => { const el = e.target.closest('button'); if (el) { $('dlg').close(); openServed(shown[+el.dataset.i]); } };
-    return books;
-  } catch { return []; }
-}
-
-(async () => {
-  const books = await loadShelf();
-  const q = new URLSearchParams(location.search);
-  if (q.get('book')) {
-    const key = q.get('book').toLowerCase();
-    const b = books.find(x => x.title.toLowerCase().includes(key) || (x.slug || '').toLowerCase() === key);
-    if (b) {
-      if (b.hidden) { const u = JSON.parse(localStorage.getItem('rl:unlocked') || '[]'); if (!u.includes(b.title)) { u.push(b.title); localStorage.setItem('rl:unlocked', JSON.stringify(u)); toast('Unlocked: ' + b.title); } b.hidden = false; }
-      history.replaceState(null, '', location.pathname);
-      return openServed(b, { t: parseTime(q.get('t')) });
+    let r=await fetch('books.json',{cache:'no-store'});if(!r.ok)r=await fetch('books.public.json',{cache:'no-store'});
+    shelfBooks=await r.json();
+    const unlocked=stored('rl:unlocked',[]);
+    shelfBooks.forEach(b=>{if(b.hidden && unlocked.includes(b.title))b.hidden=false;});
+  } catch {shelfBooks=[];}
+  localBooks=await idb.get('library') || [];
+  // Migrate the old single-import cache without changing its position key.
+  const last=await idb.get('last');
+  if(last?.pdf && !last.served) {
+    const key='rl:'+last.pdf.name+':'+last.pdf.size;
+    if(!localBooks.some(b=>b.key===key)) {
+      const item={key,title:last.pdf.name.replace(/\.pdf$/i,''),opened:Date.now()};
+      if(await idb.set('book:'+key,last)) {localBooks.unshift(item);await idb.set('library',localBooks);}
     }
   }
-  if (q.get('pdf')) {
-    try { return openBook(await fetchFile(q.get('pdf')), await Promise.all((q.get('audio') || '').split(',').filter(Boolean).map(fetchFile)), q.get('words') ? await fetchFile(q.get('words')) : null); }
-    catch (e) { toast('Could not load ' + e.message); }
+  renderShelf();return shelfBooks;
+}
+(async()=>{
+  const books=await loadShelf(),q=new URLSearchParams(location.search);
+  if(q.get('book')) {
+    const key=q.get('book').toLowerCase();
+    const b=books.find(x=>x.title.toLowerCase().includes(key) || (x.slug || '').toLowerCase()===key);
+    if(b) {
+      if(b.hidden) {const unlocked=stored('rl:unlocked',[]);if(!unlocked.includes(b.title)) {unlocked.push(b.title);localStorage.setItem('rl:unlocked',JSON.stringify(unlocked));}b.hidden=false;}
+      history.replaceState(null,'',location.pathname);return openServed(b,{t:parseTime(q.get('t'))});
+    }
+    $('loadErrorMsg').textContent='This book link is not in the library. Choose a book below.';$('retryLoad').hidden=true;$('loadError').hidden=false;
   }
-  // Always start by picking a book. Opening the last one by itself (before any
-  // tap) left iOS unable to load the audio, so the saved spot never landed and
-  // playback started from the beginning. A tap on the shelf lets it load.
-  const last = await idb.get('last');
-  if (last?.pdf && !last.served) { // a dropped-in book, kept in this browser only
-    $('shelfList').insertAdjacentHTML('afterbegin', `<button id="shelfLocal" class="last"><div class="ph"></div><div><b>${esc(last.pdf.name.replace(/\.pdf$/i, ''))}</b><small>Continue where you left off</small></div></button>`);
-    $('shelfLocal').onclick = e => { e.stopPropagation(); $('dlg').close(); openBook(last.pdf, last.audio, last.words); };
+  if(q.get('pdf')) {
+    const openLink=async()=>{
+      const job=beginOpen('linked book',openLink);
+      try {
+        const pdf=await fetchFile(q.get('pdf'),job.signal);
+        const aud=(q.get('audio') || '').split(',').filter(Boolean).map(u=>new URL(u,location.href).href);
+        const words=q.get('words')?await fetchFile(q.get('words'),job.signal):null;
+        loadGate.check(job);await openBook(pdf,aud,words,null,{job});
+      } catch(e) {openFailed(job,e);}
+    };
+    return openLink();
   }
   $('dlg').showModal();
 })();
