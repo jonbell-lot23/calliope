@@ -459,7 +459,7 @@ body.busy #book { pointer-events:none; }
 <audio id="audio" preload="auto"></audio>
 
 <script type="module">
-import { createLoadGate, resumePosition, validateTranscript } from './reader-core.mjs';
+import { createLoadGate, resumePosition, validateTranscript, parsePlaceKey, placeProgress, findAliasPlace, adoptPlace, UNSTARTED_SECONDS } from './reader-core.mjs';
 import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
 
@@ -493,6 +493,8 @@ let toastT; const toast = m => { $('toast').textContent = m; $('toast').classLis
 const lowerBound = (arr, v, get = x => x) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo+hi)>>1; if (get(arr[mid]) < v) lo = mid+1; else hi = mid; } return lo; };
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const stored = (key, fallback = {}) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+// Every saved place in this browser as [key, state]: one 'rl:<pdf file name>:<size>' entry per book file.
+function savedPlaces() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!parsePlaceKey(k)) continue; const v = stored(k, null); if (v && typeof v === 'object') out.push([k, v]); } } catch {} return out; }
 
 const idb = {
   open() { return new Promise((res, rej) => { const r = indexedDB.open('readlisten', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
@@ -656,9 +658,11 @@ async function openBook(pdfFile, audioFiles, wordsFile, served = null, opts = {}
     audio.removeAttribute('src'); audio.load(); wantLocal = null;
     Object.assign(S, { transcript, audioFiles:files, durs, cur:-1, pos:null, wantPlay:false, follow:true });
     reoffset(); installPdf(parsed); buildSentences(); buildFlow(); setFlowMode(); buildAutoAnchors();
-    const saved = stored(S.key);
+    // The same PDF can arrive under a new file name (re-hosting adds a random suffix); keep its place.
+    const placed = adoptPlace(stored(S.key), findAliasPlace(savedPlaces(), S.key, served?.place)), saved = placed.state;
     S.manual = saved.manual || []; S.recent = (saved.recent || []).filter(r => S.words[r.i]);
     setSpeed(+localStorage.getItem('rl:speed') || saved.speed || 1); rebuildAnchors();
+    if (placed.adopted) saved.narr = saved.you = wordForTime(saved.time);
     const resume = resumePosition(saved,S.words.length,S.dur,timeForWord);
     let t = resume.time;
     S.narr = S.dur ? wordForTime(t) : Math.min(saved.narr || 0,S.words.length-1);
@@ -673,6 +677,7 @@ async function openBook(pdfFile, audioFiles, wordsFile, served = null, opts = {}
       if (Math.abs(t-was.t)>30 && was.t>2) { remember(); showNotice(`This link opens p. ${S.words[wordForTime(t)].p} · ${fmt(t)}. Your saved audio position is p. ${S.words[was.i].p} · ${fmt(was.t)}.`,was); }
       S.narr=S.you=wordForTime(t); seekGlobal(t,{silent:true});
     }
+    if (placed.adopted && opts.t == null) showNotice(`Picked up where you left off: p. ${S.words[S.narr].p} · ${fmt(t)}. This book was saved under another file name.`,{t:0,i:0},'Start from the beginning');
     if (!$('notice').classList.contains('on') && S.far-t>60 && S.far>S.farSeen+30) {
       const fi=wordForTime(S.far); showNotice(`You previously listened as far as p. ${S.words[fi].p} · ${fmt(S.far)}. Your saved position is ${fmt(t)}.`,{t:S.far,i:fi},'Go to furthest');
     }
@@ -1313,8 +1318,9 @@ async function openServed(b,opts={}) {
     },30000);
   } catch(e) {openFailed(job,e);}
 }
-function progressLabel(key,last) {
-  const saved=key?stored(key):{};
+function progressLabel(key,last,seed) {
+  let saved=key?stored(key):{};
+  if(placeProgress(saved)<UNSTARTED_SECONDS) { const alias=findAliasPlace(savedPlaces(),key||'',seed); if(alias && alias.progress>placeProgress(saved)) saved=alias.state; }
   if(Number.isFinite(saved.time)) return `${last?'Continue · ':''}${saved.audioPage?'Audio p. '+saved.audioPage+' · ':''}${fmt(saved.time)}${saved.page && saved.page!==saved.audioPage?' · Reading p. '+saved.page:''}`;
   return last?'Continue where you left off':'';
 }
@@ -1324,7 +1330,7 @@ function renderShelf() {
   const shown=shelfBooks.filter(b=>!b.hidden).map(b=>({...b,key:keys[b.title],type:'served'}));
   const all=[...localBooks.map(b=>({...b,type:'local'})),...shown].sort((a,b)=>(b.title===last)-(a.title===last));
   $('shelfList').innerHTML=all.map((b,i)=>{
-    const isLast=b.title===last,progress=progressLabel(b.key,isLast);
+    const isLast=b.title===last,progress=progressLabel(b.key,isLast,b.place);
     return `<button data-i="${i}"${isLast?' class="last"':''}>${b.cover?`<img src="${esc(b.cover)}" alt="">`:'<div class="ph"></div>'}<div><b>${esc(b.title)}</b><small>${esc(b.type==='local'?'Files in this browser':b.author || '')}</small>${progress?`<span class="progress">${esc(progress)}</span>`:''}</div></button>`;
   }).join('') || '<p class="hint">Add a PDF and its audio to start reading.</p>';
   $('shelfList').onclick=async e=>{

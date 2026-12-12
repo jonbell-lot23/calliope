@@ -2,3 +2,7 @@ books
 books.json
 .git
 .vercel
+.claude
+.wrangler
+tests
+ROADMAP.md

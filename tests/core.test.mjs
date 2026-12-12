@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createLoadGate, resumePosition, validateTranscript } from '../reader-core.mjs';
+import { createLoadGate, resumePosition, validateTranscript, placeStem, parsePlaceKey, placeProgress, findAliasPlace, adoptPlace } from '../reader-core.mjs';
 
 test('late completion of an interrupted open cannot replace the latest book',async()=>{
  const gate=createLoadGate();let visible='previous';
@@ -101,4 +101,62 @@ test('overlapping local imports preserve both cache entries and only the current
  assert.deepEqual(Array.from(c.localBooks,b=>b.key),['second','first']);
  assert.deepEqual(writes.filter(([key])=>key==='last').map(([,value])=>value.pdf),['second.pdf']);
  assert.deepEqual(writes.filter(([key])=>key==='library').at(-1)[1].map(b=>b.key),['second','first']);
+});
+
+// ---- a place follows the PDF when its file name changes (random Blob suffix on re-hosting)
+const OLD='rl:reality-is-broken-book-me2cppx2VRt1Drz7UUCCEAYWVTFFYf.pdf:1613057';
+const REHOSTED='rl:reality-is-broken-book-2vVLlbesCZT0h0eIBWIyNKF2LAo4Y8.pdf:1613057';
+const LOCAL='rl:reality-is-broken-book.pdf:1613057';
+// The three Reality Is Broken entries recovered from the browser, as they were saved.
+const recovered=[
+ [OLD,{narr:60000,you:32995,time:23346.88,manual:[],speed:2,recent:[],far:23346.88,farSeen:0}],
+ [REHOSTED,{positionVersion:2,narr:989,you:0,time:0.1232547717546062,manual:[],speed:2,recent:[],far:0.1232547717546062,farSeen:0,page:1,audioPage:8}],
+];
+test('the random hosting suffix is ignored, ordinary long names are not',()=>{
+ assert.equal(placeStem('reality-is-broken-book-me2cppx2VRt1Drz7UUCCEAYWVTFFYf.pdf'),'reality-is-broken-book');
+ assert.equal(placeStem('reality-is-broken-book.pdf'),'reality-is-broken-book');
+ assert.equal(placeStem('internationalization-and-localisation.pdf'),'internationalization-and-localisation');
+ assert.equal(placeStem('Supercalifragilisticexpialidocious.pdf'),'supercalifragilisticexpialidocious');
+ assert.deepEqual(parsePlaceKey(OLD),{name:'reality-is-broken-book-me2cppx2VRt1Drz7UUCCEAYWVTFFYf.pdf',size:1613057});
+ assert.equal(parsePlaceKey('rl:last'),null);assert.equal(parsePlaceKey('rl:speed'),null);
+});
+test('a renamed PDF finds the furthest earlier place; other books and sizes are left alone',()=>{
+ const other=['rl:art-of-gathering-book.pdf:3139386',{time:9000}];
+ const sameNameOtherPdf=['rl:reality-is-broken-book-zzzzzzzzzzzzzzzzzzzzzzZ9.pdf:999',{time:50000}];
+ const alias=findAliasPlace([...recovered,other,sameNameOtherPdf],LOCAL);
+ assert.equal(alias.key,OLD);assert.equal(alias.progress,23346.88);
+ assert.equal(findAliasPlace(recovered,OLD)?.key,REHOSTED,'never matches itself');
+ assert.equal(findAliasPlace([other],LOCAL),null);
+});
+test('an unstarted book adopts the old place, keeping speed and never touching the old key',()=>{
+ const alias=findAliasPlace(recovered,LOCAL);
+ const placed=adoptPlace({positionVersion:2,time:0,far:0},alias);
+ assert.equal(placed.adopted,true);assert.equal(placed.from,OLD);
+ assert.equal(placed.state.time,23346.88);assert.equal(placed.state.far,23346.88);assert.equal(placed.state.positionVersion,2);
+ assert.equal(placed.state.speed,2);
+ assert.equal('narr' in placed.state||'you' in placed.state,false,'word numbers from another transcript are not carried over');
+ assert.equal(recovered[0][1].time,23346.88);
+});
+test('real progress under the current name is kept; the earlier place is only offered as furthest',()=>{
+ const own={positionVersion:2,time:600,far:600,narr:10,you:10};
+ const placed=adoptPlace(own,findAliasPlace(recovered,LOCAL));
+ assert.equal(placed.adopted,false);assert.equal(placed.state.time,600);assert.equal(placed.state.you,10);
+ assert.equal(placed.state.far,23346.88);
+ assert.equal(adoptPlace(own,null).state,own);
+ assert.equal(adoptPlace({time:90000},findAliasPlace(recovered,LOCAL)).adopted,false,'a further own place is not replaced');
+});
+test('a shelf place seeds a browser that never held the book, and loses to a further saved place',()=>{
+ const seed={time:23346.88,note:'recovered'};
+ const a=findAliasPlace([],LOCAL,seed);assert.equal(a.seed,true);assert.equal(adoptPlace({},a).state.time,23346.88);
+ assert.equal(findAliasPlace([[OLD,{time:30000,far:30000}]],LOCAL,seed).key,OLD);
+ assert.equal(placeProgress(null),0);assert.equal(placeProgress({time:NaN,far:5}),5);
+});
+test('shelf label shows the earlier place for a book saved under a new file name',()=>{
+ const html2=html;const start=html2.indexOf('function progressLabel(');const end=html2.indexOf('\n}',start)+2;
+ const store=new Map([[REHOSTED,JSON.stringify(recovered[1][1])],[OLD,JSON.stringify(recovered[0][1])]]);
+ const c={stored:k=>{try{return JSON.parse(store.get(k))??{}}catch{return {}}},placeProgress,findAliasPlace,UNSTARTED_SECONDS:30,
+  savedPlaces:()=>[...store].map(([k,v])=>[k,JSON.parse(v)]),fmt:t=>{t=Math.max(0,t|0);const h=t/3600|0,m=(t%3600)/60|0,s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}};
+ vm.createContext(c);vm.runInContext(html2.slice(start,end),c);
+ assert.match(c.progressLabel(REHOSTED,true),/Continue · 6:29:06|Continue · 6:29:07/);
+ assert.equal(c.progressLabel(undefined,false,{time:23346.88}).startsWith('6:29:0'),true);
 });
