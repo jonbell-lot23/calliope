@@ -337,6 +337,25 @@ body.mode-listen .passage { display:none; }
 #importError { color:var(--ember-soft); }
 .shelfList .progress { display:block; font:12px var(--sans); margin-top:4px; color:var(--ember-soft); }
 #dlg { max-height:calc(100dvh - 32px); overflow-y:auto; }
+#progressPanel { border-top:1px solid var(--line); padding:4px 0 12px; }
+#progressPanel summary { padding:8px 0; cursor:pointer; color:var(--cream); }
+.prog { display:flex; flex-direction:column; gap:10px; }
+.prog .item { padding:10px; border:1px solid var(--line); border-radius:8px; }
+.prog .top { display:flex; gap:8px; align-items:center; }
+.prog input, .prog select { font:13px var(--sans); color:var(--cream); background:var(--side); border:1px solid var(--line); border-radius:6px; padding:6px 8px; min-width:0; }
+.prog .t { flex:1; font:500 15px var(--serif); }
+.prog .pct { width:64px; text-align:right; }
+.prog .del { color:var(--cream-faint); width:32px; height:32px; border-radius:6px; flex:none; }
+.prog .del:hover { color:var(--cream); background:var(--line); }
+.prog .meter { height:4px; background:var(--line); border-radius:2px; margin:8px 0; overflow:hidden; }
+.prog .meter i { display:block; height:100%; background:var(--ember); }
+.prog .bot { display:flex; gap:8px; }
+.prog .bot .where { flex:1; }
+.prog .cal { margin-top:8px; font-size:12px; color:var(--cream-dim); }
+.prog .cal button { color:var(--ember-soft); text-decoration:underline; margin-left:6px; }
+.prog .upd { font-size:11px; color:var(--cream-faint); margin-top:6px; }
+.progRow { display:flex; gap:12px; margin-top:10px; }
+.progRow button { padding:8px 12px; border:1px solid var(--line); border-radius:8px; }
 #empty { color:#756a58; }
 #empty span { color:#756a58; }
 body.busy aside { pointer-events:none; }
@@ -438,6 +457,11 @@ body.busy #book { pointer-events:none; }
 <dialog id="dlg" aria-labelledby="libraryTitle">
   <h2 id="libraryTitle">Library</h2>
   <div class="shelfList" id="shelfList"></div>
+  <details id="progressPanel" open><summary>Progress</summary>
+    <div class="prog" id="progList"></div>
+    <div class="progRow"><button id="progAdd">+ Add a book</button><button id="progCopy">Copy as text</button></div>
+    <p class="hint">Saved in this browser. Edit anything; Calliope's own place is shown under each book it has.</p>
+  </details>
   <details id="importPanel"><summary>Add your own book</summary>
   <div class="field"><label for="fPdf">PDF</label><input type="file" id="fPdf" accept="application/pdf"></div>
   <div class="field"><label for="fAudio">Audio<small>one or many files</small></label><input type="file" id="fAudio" accept="audio/*" multiple></div>
@@ -1192,7 +1216,7 @@ function save() {
   if(time<2 && S.narr>40) time=timeForWord(S.narr);
   S.far=Math.max(S.far || 0,time);
   try {
-    localStorage.setItem(S.key,JSON.stringify({positionVersion:2,narr:S.narr,you:S.you,time,manual:S.manual,speed:S.speed,recent:S.recent,far:S.far,farSeen:S.farSeen || 0,page:S.words[S.you]?.p,audioPage:S.words[S.narr]?.p}));
+    localStorage.setItem(S.key,JSON.stringify({positionVersion:2,narr:S.narr,you:S.you,time,manual:S.manual,speed:S.speed,recent:S.recent,far:S.far,farSeen:S.farSeen || 0,page:S.words[S.you]?.p,audioPage:S.words[S.narr]?.p,dur:S.dur || 0,pageCount:S.pages.length || 0}));
   } catch { toast('Your position could not be saved in this browser.'); }
 }
 setInterval(() => { if (S.loaded && !audio.paused) { save(); mediaPosition(); } }, 5000);
@@ -1343,9 +1367,58 @@ function renderShelf() {
     } else {$('dlg').close();await openServed(shelfBooks.find(x=>x.title===b.title));}
   };
 }
+// ------------------------------------------------------------------ progress (hand-editable)
+const PSRC=['Calliope','Kobo','Paper','Other'];
+const progItems=()=>stored('rl:progress',null);
+const progSave=items=>{try{localStorage.setItem('rl:progress',JSON.stringify(items));}catch{toast('Progress could not be saved in this browser.');}};
+function calliopePlace(title) {
+  const key=stored('rl:book-keys')[title],b=shelfBooks.find(x=>x.title===title);
+  let saved=key?stored(key):{};
+  if(placeProgress(saved)<UNSTARTED_SECONDS) { const alias=findAliasPlace(savedPlaces(),key||'',b?.place); if(alias && alias.progress>placeProgress(saved)) saved=alias.state; }
+  const t=placeProgress(saved); if(t<UNSTARTED_SECONDS) return null;
+  const pct=saved.dur>0?Math.min(100,Math.round(t/saved.dur*100)):null;
+  return {pct,where:`${fmt(t)}${saved.dur>0?' of '+fmt(saved.dur):''}${saved.audioPage?' · p. '+saved.audioPage:''}`};
+}
+function renderProgress() {
+  let items=progItems();
+  if(!items) { // first time: start from the books Calliope already has a place for
+    items=shelfBooks.map(b=>({b,c:calliopePlace(b.title)})).filter(x=>x.c).map(({b,c})=>({id:crypto.randomUUID(),title:b.title,source:'Calliope',pct:c.pct ?? '',where:c.where,updated:Date.now()}));
+    progSave(items);
+  }
+  $('progList').innerHTML=items.map((it,i)=>{
+    const c=calliopePlace(it.title),pct=Number.isFinite(+it.pct) && it.pct!==''?Math.max(0,Math.min(100,+it.pct)):null;
+    return `<div class="item" data-i="${i}">
+      <div class="top"><input class="t" data-f="title" value="${esc(it.title||'')}" placeholder="Book title" aria-label="Title"><input class="pct" data-f="pct" type="number" min="0" max="100" inputmode="numeric" value="${pct ?? ''}" placeholder="%" aria-label="Percent read"><button class="del" data-act="del" aria-label="Remove ${esc(it.title||'book')}">✕</button></div>
+      <div class="meter"><i style="width:${pct ?? 0}%"></i></div>
+      <div class="bot"><input class="where" data-f="where" value="${esc(it.where||'')}" placeholder="Where I am: page, chapter, last line…" aria-label="Where I am"><select data-f="source" aria-label="Read on">${PSRC.map(s=>`<option${s===it.source?' selected':''}>${s}</option>`).join('')}</select></div>
+      ${c?`<div class="cal">Calliope: ${c.pct!=null?c.pct+'% · ':''}${esc(c.where)}<button data-act="use">Use this</button></div>`:''}
+      ${it.updated?`<div class="upd">Updated ${new Date(it.updated).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</div>`:''}
+    </div>`;
+  }).join('') || '<p class="hint">Nothing tracked yet.</p>';
+}
+$('progList').addEventListener('change',e=>{
+  const f=e.target.dataset.f,el=e.target.closest('.item');if(!f||!el)return;
+  const items=progItems()||[],it=items[+el.dataset.i];if(!it)return;
+  it[f]=e.target.value;it.updated=Date.now();progSave(items);renderProgress();
+});
+$('progList').addEventListener('click',e=>{
+  const act=e.target.dataset.act,el=e.target.closest('.item');if(!act||!el)return;
+  const items=progItems()||[],i=+el.dataset.i;
+  if(act==='del') { if(!confirm(`Stop tracking ${items[i].title||'this book'}?`))return; items.splice(i,1); }
+  if(act==='use') { const c=calliopePlace(items[i].title); if(c){ if(c.pct!=null)items[i].pct=c.pct; items[i].where=c.where; items[i].source='Calliope'; items[i].updated=Date.now(); } }
+  progSave(items);renderProgress();
+});
+$('progAdd').onclick=()=>{
+  const items=progItems()||[];items.push({id:crypto.randomUUID(),title:'',source:'Kobo',pct:'',where:'',updated:Date.now()});
+  progSave(items);renderProgress();$('progList').lastElementChild?.querySelector('.t')?.focus();
+};
+$('progCopy').onclick=async()=>{
+  const lines=(progItems()||[]).filter(it=>it.title).map(it=>`${it.title}: ${it.pct!==''&&it.pct!=null?it.pct+'%':'?'}${it.where?' ('+it.where+')':''} on ${it.source}`);
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('Progress copied');}catch{toast('Could not copy');}
+};
 async function openLibrary() {
   if(loadGate.busy) {loadGate.cancel();stageDone();}
-  renderShelf();$('dlg').showModal();
+  renderShelf();renderProgress();$('dlg').showModal();
 }
 async function loadShelf() {
   try {
@@ -1364,7 +1437,7 @@ async function loadShelf() {
       if(await idb.set('book:'+key,last)) {localBooks.unshift(item);await idb.set('library',localBooks);}
     }
   }
-  renderShelf();return shelfBooks;
+  renderShelf();renderProgress();return shelfBooks;
 }
 (async()=>{
   const books=await loadShelf(),q=new URLSearchParams(location.search);
