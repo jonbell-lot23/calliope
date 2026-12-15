@@ -10,6 +10,8 @@ final class AppModel {
     let importer: ImportCoordinator
     let catalog = CatalogDownloader()
     private(set) var session: ReaderSession?
+    /// The reading plan copied onto this phone, if there is one (see ReadingPlan.swift).
+    private(set) var readingPlan: ReadingPlan?
     /// The book showing in the detail column. The session (and its audio) outlives leaving the reader.
     var selectedBook: UUID? {
         didSet { if let id = selectedBook, id != session?.book.id { open(id) } }
@@ -21,6 +23,7 @@ final class AppModel {
 
     init(paths: AppPaths = .live) {
         store = LibraryStore(paths: paths)
+        readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: paths))
         importer = ImportCoordinator(paths: paths)
         catalog.backgroundCompletion = AppDelegate.pendingBackgroundCompletion
         catalog.onBookReady = { [weak self] in Task { await self?.importInbox() } }
@@ -128,7 +131,11 @@ final class AppModel {
     }
 
     func sceneChanged(_ phase: ScenePhase) {
-        guard phase != .active else { Task { await importInbox() }; return }
+        guard phase != .active else {
+            readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: store.paths))
+            Task { await importInbox() }
+            return
+        }
         session?.save(now: true)
         Task { await store.flush() }
     }

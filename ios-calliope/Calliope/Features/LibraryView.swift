@@ -7,6 +7,7 @@ struct LibraryView: View {
     @State private var flow = ImportFlow()
     @State private var removing: Book?
     @State private var details: Book?
+    @State private var showPlan = false
     @State private var visibility = NavigationSplitViewVisibility.automatic
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -32,6 +33,9 @@ struct LibraryView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $details) { b in BookDetailsView(book: b) }
+        .sheet(isPresented: $showPlan) {
+            if let plan = model.readingPlan { ReadingPlanSheet(plan: plan) }
+        }
         .confirmationDialog(removing.map { "Remove “\($0.title)”?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { b in
             Button("Remove Book", role: .destructive) { model.remove(b.id) }
         } message: { b in
@@ -73,6 +77,9 @@ struct LibraryView: View {
             .sorted { ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt) }
         @Bindable var model = model
         List {
+            if q.isEmpty, let plan = model.readingPlan {
+                ReadingPlanSection(plan: plan) { showPlan = true }
+            }
             if !model.downloadableBooks.isEmpty {
                 Section {
                     ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
