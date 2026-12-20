@@ -1,6 +1,8 @@
 import Foundation
 import Observation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Jon's hosted books (the same files the web reader streams from Vercel Blob), downloaded straight to the
 /// phone with a background URLSession so a 600 MB audiobook survives locking the screen.
@@ -55,7 +57,9 @@ final class CatalogDownloader {
     init() {
         delegate = SessionDelegate(owner: self)
         let cfg = URLSessionConfiguration.background(withIdentifier: Self.sessionID)
+        #if os(iOS)
         cfg.sessionSendsLaunchEvents = true
+        #endif
         cfg.isDiscretionary = false
         cfg.allowsCellularAccess = true
         session = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
@@ -69,7 +73,7 @@ final class CatalogDownloader {
     func isDownloading(_ slug: String) -> Bool { status[slug].map { $0.error == nil } ?? false }
 
     static func partDir(_ b: CatalogBook) -> URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(b.folder + ".part", isDirectory: true)
+        AppPaths.inboxRoot.appendingPathComponent(b.folder + ".part", isDirectory: true)
     }
 
     func download(_ b: CatalogBook) {
@@ -143,7 +147,7 @@ final class CatalogDownloader {
                 return
             }
             // Must move before returning; the system deletes `location` afterwards.
-            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let docs = AppPaths.inboxRoot
             let folder = CatalogBook.bundled().first { $0.slug == slug }?.folder ?? slug
             let dir = docs.appendingPathComponent(folder + ".part", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -170,6 +174,7 @@ final class CatalogDownloader {
     }
 }
 
+#if os(iOS)
 /// Delivers background download events when iOS relaunches the app for them.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var pendingBackgroundCompletion: (() -> Void)?
@@ -177,3 +182,4 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         AppDelegate.pendingBackgroundCompletion = completionHandler
     }
 }
+#endif

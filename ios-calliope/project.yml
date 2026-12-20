@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.lot23
   deploymentTarget:
     iOS: "18.0"
+    macOS: "15.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -47,7 +48,51 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.tests
         GENERATE_INFOPLIST_FILE: YES
+  CalliopeMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: CalliopeMac
+      - path: Calliope/App/AppModel.swift
+      - path: Calliope/App/ReaderSession.swift
+      - path: Calliope/Core
+      - path: Calliope/Services
+      - path: Calliope/Resources/catalog.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Calliope
+        PRODUCT_MODULE_NAME: Calliope
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.mac
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Calliope
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.books
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+  CalliopeMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: CalliopeTests
+    dependencies:
+      - target: CalliopeMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Calliope.app/Contents/MacOS/Calliope"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
+  CalliopeMac:
+    build:
+      targets:
+        CalliopeMac: all
+        CalliopeMacTests: [test]
+    test:
+      targets: [CalliopeMacTests]
   Calliope:
     build:
       targets:

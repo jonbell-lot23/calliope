@@ -1,7 +1,6 @@
 import AVFoundation
 import MediaPlayer
 import Observation
-import UIKit
 
 enum RemoteCommand: Equatable { case play, pause, toggle, skip(Double), seek(Double), rate(Double) }
 
@@ -38,7 +37,7 @@ final class PlaybackController {
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var failObserver: NSObjectProtocol?
-    @ObservationIgnored private var info: (title: String, author: String, artwork: UIImage?) = ("", "", nil)
+    @ObservationIgnored private var info: (title: String, author: String, artwork: PlatformImage?) = ("", "", nil)
     @ObservationIgnored private var tokens: [NSObjectProtocol] = []
 
     init() {
@@ -54,7 +53,7 @@ final class PlaybackController {
 
     // MARK: loading
 
-    func load(urls: [URL], durations: [Double], at t: Double, rate: Float, title: String, author: String, artwork: UIImage?) {
+    func load(urls: [URL], durations: [Double], at t: Double, rate: Float, title: String, author: String, artwork: PlatformImage?) {
         unload()
         self.urls = urls
         map = TrackMap(durations: durations)
@@ -210,6 +209,7 @@ final class PlaybackController {
         }
     }
 
+    #if os(iOS)
     private func configureSession() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, policy: .longFormAudio)
     }
@@ -217,8 +217,14 @@ final class PlaybackController {
     private func activateSession() {
         do { try AVAudioSession.sharedInstance().setActive(true) } catch { self.error = "Audio couldn’t start: \(error.localizedDescription)" }
     }
+    #else
+    // The Mac has no audio session to configure; playback just starts.
+    private func configureSession() {}
+    private func activateSession() {}
+    #endif
 
     private func observeSession() {
+        #if os(iOS)
         let nc = NotificationCenter.default
         let s = AVAudioSession.sharedInstance()
         tokens.append(nc.addObserver(forName: AVAudioSession.interruptionNotification, object: s, queue: .main) { [weak self] n in
@@ -237,6 +243,7 @@ final class PlaybackController {
         tokens.append(nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: s, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.mediaServicesReset() }
         })
+        #endif
     }
 
     private func mediaServicesReset() {

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PDFKit
-import UIKit
 
 /// One open book. Main-actor coordinator for visible state and playback commands;
 /// every change goes through `SessionState.reduce` so the state contract holds everywhere.
@@ -22,7 +21,7 @@ final class ReaderSession: Identifiable {
     private(set) var correction: SyncCorrection
     private(set) var narratorWord: Int?
     private(set) var scrollRequest: ScrollRequest?
-    private(set) var cover: UIImage?
+    private(set) var cover: PlatformImage?
     private(set) var speed: Double
     private(set) var recent: [RecentPlace]
     private(set) var sleepDeadline: Date?
@@ -73,7 +72,7 @@ final class ReaderSession: Identifiable {
         var flow: FlowText?
         var map: AlignmentMap?
         var warnings: [String] = []
-        var cover: UIImage?
+        var cover: PlatformImage?
         var error: String?
     }
 
@@ -328,9 +327,9 @@ enum CoverStore {
     }
 
     /// Disposable thumbnail of the first page, rebuilt if the cache is cleared.
-    static func cover(for book: Book, doc: PDFDocument? = nil, paths: AppPaths) -> UIImage? {
+    static func cover(for book: Book, doc: PDFDocument? = nil, paths: AppPaths) -> PlatformImage? {
         let u = url(for: book.id)
-        if let img = UIImage(contentsOfFile: u.path) { return img }
+        if let img = PlatformImage(contentsOfFile: u.path) { return img }
         guard let pdf = book.pdf else { return nil }
         guard let d = doc ?? PDFDocument(url: paths.url(for: pdf, in: book.id)), let page = d.page(at: 0) else { return nil }
         let img = page.thumbnail(of: CGSize(width: 400, height: 600), for: .mediaBox)

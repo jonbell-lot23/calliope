@@ -43,3 +43,27 @@ Calliope copies them into its own storage, so the originals can be deleted.
 Bookmarks, reflowed text view, replacing a book's files after import, multi-anchor sync repair,
 VoiceOver pass, iPad keyboard shortcuts beyond space, and every physical-device check in the spec
 (lock for 30 min, calls, route changes, iCloud Drive imports, storage pressure).
+
+## Calliope for Mac
+
+A second target, `CalliopeMac`, shares the iPhone app's Core, Services, `AppModel` and `ReaderSession`
+(UIKit-only bits are behind `#if os(iOS)`) with its own AppKit/SwiftUI views in `CalliopeMac/`.
+
+```
+xcodegen generate
+xcodebuild -scheme CalliopeMac -destination 'platform=macOS' build
+xcodebuild -scheme CalliopeMac -destination 'platform=macOS' test
+```
+
+Built for focus:
+
+- **Focus mode** (⇧⌘F, or F): full screen, no sidebar or toolbar, controls fade until the pointer moves,
+  and the pointer hides while you read.
+- **Spotlight**: in focus mode every paragraph but the one you're on fades back (Reading › Dim Other Paragraphs).
+- **Typewriter scrolling**: the paragraph being read or narrated stays on the same line of the screen.
+- **Focus sessions** of 15–90 minutes: a quiet countdown in the corner; at the end the narrator pauses,
+  a chime plays and you see how far you got.
+- Keyboard first: Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close or leave focus,
+  B back to narrator, ⌘F search, ⌘1–3 Read/Listen/Both, ⌘= / ⌘- text size, ⌘[ / ⌘] speed.
+- Add books with ⌘O or by dropping the PDF, audio and `.words.json` onto the window. Your hosted books can be
+  downloaded from the sidebar. Everything lives in `~/Library/Application Support/Calliope`.

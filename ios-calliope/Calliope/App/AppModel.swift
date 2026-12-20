@@ -25,7 +25,9 @@ final class AppModel {
         store = LibraryStore(paths: paths)
         readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: paths))
         importer = ImportCoordinator(paths: paths)
+        #if os(iOS)
         catalog.backgroundCompletion = AppDelegate.pendingBackgroundCompletion
+        #endif
         catalog.onBookReady = { [weak self] in Task { await self?.importInbox() } }
         Task { await importInbox() }
     }
@@ -38,7 +40,8 @@ final class AppModel {
         inboxRunning = true
         defer { inboxRunning = false; inboxStatus = nil }
         let fm = FileManager.default
-        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let docs = AppPaths.inboxRoot
+        try? fm.createDirectory(at: docs, withIntermediateDirectories: true)
         let folders = ((try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
                 && $0.lastPathComponent != "Inbox" && !$0.lastPathComponent.hasSuffix(".part") }

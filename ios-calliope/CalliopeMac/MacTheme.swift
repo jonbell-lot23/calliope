@@ -1,0 +1,60 @@
+import AppKit
+import SwiftUI
+
+/// The iPhone app's paper and ink, as dynamic AppKit colours.
+enum Theme {
+    private static func dynamic(light: NSColor, dark: NSColor) -> NSColor {
+        NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light }
+    }
+    static let paperNS = dynamic(light: NSColor(red: 0.965, green: 0.945, blue: 0.905, alpha: 1),
+                                 dark: NSColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1))
+    static let cardNS = dynamic(light: NSColor(red: 0.988, green: 0.976, blue: 0.95, alpha: 1),
+                                dark: NSColor(red: 0.16, green: 0.15, blue: 0.135, alpha: 1))
+    static let accentNS = dynamic(light: NSColor(red: 0.62, green: 0.29, blue: 0.18, alpha: 1),
+                                  dark: NSColor(red: 0.87, green: 0.56, blue: 0.42, alpha: 1))
+    static let paper = Color(nsColor: paperNS)
+    static let card = Color(nsColor: cardNS)
+    static let accent = Color(nsColor: accentNS)
+
+    static let narratorParagraph = dynamic(light: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.26),
+                                           dark: NSColor(red: 0.95, green: 0.70, blue: 0.35, alpha: 0.16))
+    static let previewParagraph = dynamic(light: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18),
+                                          dark: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18))
+    /// Ink for everything except the paragraph in focus, when dimming is on.
+    static let dimmedInk = NSColor.labelColor.withAlphaComponent(0.22)
+    static let ink = NSColor.labelColor
+}
+
+/// A simple typographic cover when there's no PDF to draw one from.
+struct CoverView: View {
+    let book: Book
+    var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    Theme.accent.opacity(0.85)
+                    VStack(spacing: 4) {
+                        Text(book.title).font(.system(.caption, design: .serif).weight(.semibold))
+                            .multilineTextAlignment(.center).lineLimit(4)
+                        if !book.author.isEmpty { Text(book.author).font(.system(.caption2, design: .serif)).lineLimit(2) }
+                    }
+                    .foregroundStyle(.white).padding(6)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08)))
+        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+        .accessibilityHidden(true)
+    }
+}
+
+func formatTime(_ t: Double) -> String {
+    guard t.isFinite, t >= 0 else { return "0:00" }
+    let s = Int(t.rounded(.down))
+    return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+}

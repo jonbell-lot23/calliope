@@ -19,8 +19,12 @@ struct AppPaths: Sendable {
     func prepare() throws {
         let fm = FileManager.default
         for d in [root, books, staging, trash] {
+            #if os(iOS)
             try fm.createDirectory(at: d, withIntermediateDirectories: true,
                                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            #else
+            try fm.createDirectory(at: d, withIntermediateDirectories: true)
+            #endif
         }
     }
 }
@@ -43,7 +47,11 @@ actor LibraryWriter {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         let data = try enc.encode(file)
+        #if os(iOS)
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: url, options: [.atomic])
+        #endif
         written = revision
     }
 }
