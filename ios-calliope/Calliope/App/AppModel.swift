@@ -49,7 +49,7 @@ final class AppModel {
             if let f = r.furthest {
                 var s = store.state(for: id)
                 s.furthest = f
-                store.setState(s, immediately: false)
+                store.setState(s, immediately: false, touch: false)
             }
             if let a = r.adopt {
                 if session?.book.id == id, session?.state.wantsPlay == true {

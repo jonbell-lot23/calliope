@@ -81,10 +81,6 @@ Places (with the furthest place) and reading sessions sync through iCloud Drive 
 `iCloud.com.lot23.calliope`): each device writes only `Sync/places/<device>.json` and
 `Sync/activity/<device>/YYYY-MM.jsonl`, and reads everyone else's. See `Core/CloudPlaces.swift` for the merge rules.
 
-The iPhone copy installed before sync existed was signed with the team's wildcard profile, whose App ID prefix
-is the legacy `77RP6FCMA6`; Xcode's explicit App ID for `com.lot23.calliope` has prefix `P53TP5M578`, and iOS
-won't update an app whose application-identifier changes. Until the explicit App ID uses the old prefix,
-`scripts/install-phone.sh <device>` installs over it with the wildcard profile (data kept, iCloud off on the phone).
-To turn iCloud on for the phone: in the developer portal, remove the `com.lot23.calliope` App ID and register it
-again choosing App ID Prefix `77RP6FCMA6`, with iCloud (CloudKit/Documents) and the `iCloud.com.lot23.calliope`
-container; then build normally with automatic signing.
+The App ID `com.lot23.calliope` uses the team's legacy App ID prefix `77RP6FCMA6` (the prefix the phone's
+first install had), so updates install in place. `scripts/install-phone.sh <device>` backs up the phone's
+library.json and installs over it.

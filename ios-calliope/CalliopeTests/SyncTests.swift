@@ -98,3 +98,21 @@ final class PlaceMergeTests: XCTestCase {
         XCTAssertEqual(out.first?.bookID, book.id)
     }
 }
+
+final class FurthestArrivalTests: XCTestCase {
+    @MainActor
+    func testAFurthestPlaceFromElsewhereDoesNotMakeThisDeviceLookNewer() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("touch-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore(paths: AppPaths(root: root))
+        let id = UUID()
+        var s = ReadingState(bookID: id); s.narratorTime = 100
+        store.setState(s, immediately: true)
+        let when = store.states[id]!.updatedAt
+        var raised = store.state(for: id)
+        raised.furthest = .init(narratorTime: 9_000, reading: .start)
+        store.setState(raised, immediately: true, touch: false)
+        XCTAssertEqual(store.states[id]?.updatedAt, when)
+        XCTAssertEqual(store.states[id]?.furthest?.narratorTime, 9_000)
+    }
+}

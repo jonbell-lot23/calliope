@@ -6,7 +6,7 @@ import Observation
 /// else's; PlaceMerge decides what to do with them. Watches the folder so changes arrive while the app is open.
 @MainActor @Observable
 final class CloudSync {
-    static let containerID = "iCloud.com.lot23.calliope"
+    nonisolated static let containerID = "iCloud.com.lot23.calliope"
 
     /// Nil until iCloud answers; stays nil when iCloud Drive is off or the user isn't signed in.
     private(set) var root: URL?

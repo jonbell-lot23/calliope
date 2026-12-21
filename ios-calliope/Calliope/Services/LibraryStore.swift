@@ -148,7 +148,9 @@ final class LibraryStore {
         scheduleSave()
     }
 
-    func setState(_ s: ReadingState, immediately: Bool) {
+    /// `touch: false` keeps the place's own date: for changes that aren't you reading (a furthest place
+    /// arriving from another device), so this device doesn't look as if it read just now.
+    func setState(_ s: ReadingState, immediately: Bool, touch: Bool = true) {
         var s = s
         // Whatever this save says, the furthest place never goes back; a furthest place passed in (from
         // another device) can only raise it.
@@ -156,7 +158,7 @@ final class LibraryStore {
         s.furthest = states[s.bookID]?.furthest ?? incoming
         if let incoming { var o = ReadingState(bookID: s.bookID); o.furthest = incoming; s.raiseFurthest(with: o) }
         s.raiseFurthest()
-        s.updatedAt = .now
+        if touch { s.updatedAt = .now } else { s.updatedAt = states[s.bookID]?.updatedAt ?? s.updatedAt }
         s.revision = (states[s.bookID]?.revision ?? 0) + 1
         states[s.bookID] = s
         immediately ? saveNow() : scheduleSave()
