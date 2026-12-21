@@ -65,7 +65,7 @@ struct CalliopeCommands: Commands {
             Button("Home") { ui.goHome(model: model) }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
                 .disabled(ui.showingHome)
-            Button("Library") { ui.showingLibrary = true }
+            Button("Library") { ui.showingLibrary ? ui.closeLibrary() : ui.openLibrary() }
                 .keyboardShortcut("l")
             Button("Get Places from iPhone") {
                 ui.notice = "Reading places from your iPhone…"

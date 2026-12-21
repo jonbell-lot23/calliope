@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Your books, laid out like a shelf rather than a list: what you're reading now, what's next, everything
-/// in Calliope, and what you've already read. Opened from Home with ⌘L.
-struct LibrarySheet: View {
+/// Your books, full window: recent books first, then what you're reading now, what's next, everything else
+/// in Calliope, and what you've already read. Slides in from Home (the Library button, ⌘L); Back or Esc returns.
+struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
-    @Environment(\.dismiss) private var dismiss
+    @Environment(ActivityStore.self) private var activity
 
     var body: some View {
         GeometryReader { g in
@@ -14,6 +14,7 @@ struct LibrarySheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 header
+                if !recent.isEmpty { RecentGrid(books: recent) }
                 if let plan = model.readingPlan, !plan.now.isEmpty { ReadingNow(plan: plan) }
                 if let plan = model.readingPlan, !plan.next.isEmpty { UpNext(items: plan.next) }
                 if !otherBooks.isEmpty { InCalliope(books: otherBooks) }
@@ -21,20 +22,28 @@ struct LibrarySheet: View {
                 if !model.downloadableBooks.isEmpty { hosted }
             }
             .padding(.horizontal, grid.margin)
-            .padding(.vertical, grid.margin)
+            .padding(.top, grid.margin + 28)
+            .padding(.bottom, grid.margin)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
-        .frame(minWidth: 900, idealWidth: 1060, minHeight: 640, idealHeight: 780)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
+    }
+
+    /// Recently read or opened, newest first: this Mac's reading, the iPhone's places, and opens.
+    private var recent: [Book] {
+        func when(_ b: Book) -> Date {
+            [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, b.lastOpenedAt].compactMap { $0 }.max() ?? .distantPast
         }
+        return Array(model.store.books.filter { when($0) > .distantPast }.sorted { when($0) > when($1) }.prefix(12))
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Button { ui.closeLibrary() } label: { Label("Back", systemImage: "chevron.left") }
+                .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
+                .help("Back (Esc)")
             Text("Your books").font(.system(size: 30, weight: .semibold, design: .serif))
             Spacer()
             Menu {
@@ -345,5 +354,57 @@ enum HumanTime {
         let whole = Int(halves) / 2, half = Int(halves) % 2 == 1
         let words = NumberFormatter.localizedString(from: NSNumber(value: whole), number: .spellOut)
         return "about \(words)\(half ? " and a half" : "") hours to go"
+    }
+}
+
+/// Recent books as large covers across the grid (two columns each), each with a hairline and time left.
+private struct RecentGrid: View {
+    let books: [Book]
+    @Environment(\.macGrid) private var grid
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SectionTitle("Recent")
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.width(1, 2)), spacing: grid.gutter, alignment: .top),
+                                     count: grid.columns / 2),
+                      alignment: .leading, spacing: grid.gutter * 1.5) {
+                ForEach(books) { RecentCover(book: $0) }
+            }
+        }
+    }
+}
+
+private struct RecentCover: View {
+    let book: Book
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @Environment(\.macGrid) private var grid
+    @State private var hover = false
+
+    var body: some View {
+        let state = model.store.states[book.id]
+        let p = Progress(book: book, state: state)
+        let w = grid.width(1, 2)
+        Button { ui.open(book.id, model: model) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                CoverView(book: book, image: CoverStore.cachedCover(for: book.id))
+                    .frame(width: w, height: w * 1.5)
+                    .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 10 : 4, y: hover ? 6 : 2)
+                    .scaleEffect(hover ? 1.02 : 1)
+                ThinBar(value: p.fraction).frame(width: w)
+                Text(timeLeft(p)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+        .help(book.title)
+    }
+
+    private func timeLeft(_ p: Progress) -> String {
+        if p.fraction > 0.995 { return "Finished" }
+        guard let t = p.timeLeft else { return p.fraction < 0.005 ? "Not started" : "\(Int((p.fraction * 100).rounded()))%" }
+        let m = Int((t / 60).rounded())
+        return m >= 90 ? String(format: "%.1f h left", Double(m) / 60) : "\(max(1, m)) min left"
     }
 }

@@ -18,7 +18,13 @@ struct HomeLayout {
     var homeTextX: CGFloat { grid.x(homeFirst) }
     var shift: CGFloat { homeTextX - readerTextX }
     /// Home's cover fills columns 1 up to the gap before the text, as tall as a 2:3 cover allows.
-    var homeCover: CGRect { cover(in: 1, homeFirst - 2, maxHeight: contentHeight) }
+    /// Top-aligned, leaving the bottom row for the Library button (level with Keep reading).
+    var homeCover: CGRect {
+        var r = cover(in: 1, homeFirst - 2, maxHeight: contentHeight - Self.buttonRow)
+        if r != .zero { r.origin.y = margin }
+        return r
+    }
+    static let buttonRow: CGFloat = 34 + 20
 
     // MARK: Listen
 
@@ -99,9 +105,6 @@ struct HomeView: View {
                 empty.frame(width: layout.size.width, height: layout.size.height)
             }
             // ⌘L, with no visible link.
-            Button("Other Books") { ui.showingLibrary = true }
-                .keyboardShortcut("l").opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
-                .disabled(!ui.showingHome)
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .onAppear(perform: choose)
@@ -184,8 +187,18 @@ private struct HomeChrome: View {
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
             .keyboardShortcut(.defaultAction)
-            .disabled(!home)
+            .disabled(!home || ui.showingLibrary)
             .offset(x: layout.homeTextX, y: layout.size.height - layout.margin - 34)
+            .opacity(home ? 1 : 0)
+
+            // Under the cover, level with Keep reading: the same size, secondary.
+            Button { ui.openLibrary() } label: {
+                Text("Library").font(Self.uiFont.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 3)
+            }
+            .buttonStyle(.bordered).controlSize(.large)
+            .keyboardShortcut("l")
+            .disabled(!home || ui.showingLibrary)
+            .offset(x: layout.homeCover == .zero ? layout.margin : layout.homeCover.minX, y: layout.size.height - layout.margin - 34)
             .opacity(home ? 1 : 0)
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)

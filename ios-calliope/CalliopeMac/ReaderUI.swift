@@ -52,12 +52,16 @@ final class ReaderUI {
     /// Where and when each book was last read on another device.
     var elsewhere: [UUID: (source: String, date: Date)] = [:]
 
+    func openLibrary() { withAnimation(Self.libraryAnimation) { showingLibrary = true } }
+    func closeLibrary() { withAnimation(Self.libraryAnimation) { showingLibrary = false } }
+    static let libraryAnimation = Animation.spring(response: 0.5, dampingFraction: 0.9)
+
     /// Opens a book from Home, the library or the plan, at its place, in its saved mode.
     func open(_ id: UUID, model: AppModel, start: Start = .keepReading) {
         movedAway = false
         pendingStart = start
         if model.selectedBook != id { model.selectedBook = id }
-        showingLibrary = false
+        withAnimation(Self.libraryAnimation) { showingLibrary = false }
         #if DEBUG
         TransitionRecorder.captureIfEnabled()
         #endif

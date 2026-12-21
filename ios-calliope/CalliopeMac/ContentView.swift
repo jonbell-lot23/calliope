@@ -42,6 +42,13 @@ struct ContentView: View {
                 }
                 HomeView(layout: layout)
                     .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
+                if ui.showingLibrary {
+                    // Slides in over Home or the reader; Back or Esc slides it away.
+                    LibraryView()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .zIndex(2)
+                }
                 GridDebugOverlay(grid: layout.grid)
             }
         }
@@ -74,9 +81,6 @@ struct ContentView: View {
             if let urls = n.object as? [URL] { add(urls) } else { chooseLibraryFolder() }
         }
         .onAppear { keys.install(model: model, ui: ui) }
-        .sheet(isPresented: Binding(get: { ui.showingLibrary }, set: { ui.showingLibrary = $0 })) {
-            LibrarySheet()
-        }
     }
 
     /// "Import Books from a Folder…": every book folder inside the chosen folder, copied in one go.
