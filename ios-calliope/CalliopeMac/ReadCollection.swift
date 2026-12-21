@@ -1,0 +1,154 @@
+import AppKit
+import SwiftUI
+
+/// Books Jon has already read, with their covers, read at runtime from his book-collection site's folder
+/// (titles, authors, ratings and cover images only). Nothing of it is in this app or its repository; with no
+/// folder there is no shelf. The folder defaults to ~/cmd/the-grand-collection and can be changed with
+/// `defaults write com.lot23.calliope.mac collectionFolder <path>`.
+struct ReadBook: Identifiable, Hashable, Sendable {
+    var title: String
+    var author: String
+    var rating: Int
+    var cover: URL?
+    var id: String { title + "|" + author }
+}
+
+enum ReadCollection {
+    static var folder: URL {
+        if let p = UserDefaults.standard.string(forKey: "collectionFolder") { return URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("cmd/the-grand-collection")
+    }
+
+    /// The site's slug rule: lowercase, ' → -, drop anything not a word character, space or hyphen,
+    /// spaces → -, squeeze hyphens.
+    static func slug(_ s: String) -> String {
+        var out = ""
+        for ch in s.lowercased().replacingOccurrences(of: "'", with: "-") {
+            if ch.isASCII && (ch.isLetter || ch.isNumber || ch == "_" || ch == "-") { out.append(ch) }
+            else if ch.isWhitespace { out.append("-") }
+        }
+        while out.contains("--") { out = out.replacingOccurrences(of: "--", with: "-") }
+        return out
+    }
+
+    static func coverURL(title: String, author: String) -> URL? {
+        let covers = folder.appendingPathComponent("public/covers")
+        let candidates = [
+            covers.appendingPathComponent("reading/\(slug(title)).jpg"),
+            covers.appendingPathComponent("\(slug(title))-\(slug(author))-cover.jpg"),
+        ]
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Every `status: "read"` line in src/data/books.ts, best rated first.
+    static func load() -> [ReadBook] {
+        guard let src = try? String(contentsOf: folder.appendingPathComponent("src/data/books.ts"), encoding: .utf8) else { return [] }
+        func field(_ name: String, in line: String) -> String? {
+            guard let r = line.range(of: name + #": "((?:[^"\\]|\\.)*)""#, options: .regularExpression) else { return nil }
+            let m = String(line[r])
+            return String(m.dropFirst(name.count + 3).dropLast()).replacingOccurrences(of: "\\\"", with: "\"")
+        }
+        var out: [ReadBook] = []
+        for line in src.split(separator: "\n").map(String.init) where line.contains(#"status: "read""#) {
+            guard let t = field("title", in: line), let a = field("author", in: line) else { continue }
+            var rating = 0
+            if let r = line.range(of: #"rating: (\d)"#, options: .regularExpression) { rating = Int(line[r].last.map(String.init) ?? "") ?? 0 }
+            out.append(ReadBook(title: t, author: a, rating: rating, cover: coverURL(title: t, author: a)))
+        }
+        return out
+    }
+}
+
+/// The shelf of books already read. The site keeps no dates, so it's grouped by how much he liked them.
+struct ReadShelf: View {
+    @State private var books: [ReadBook] = []
+
+    var body: some View {
+        if !books.isEmpty {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Read").font(.system(.title2, design: .serif).weight(.semibold))
+                    Text("\(books.count)").foregroundStyle(.secondary)
+                }
+                ForEach(groups, id: \.0) { name, list in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(name).font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 78, maximum: 92), spacing: 12)], alignment: .leading, spacing: 14) {
+                            ForEach(list) { ReadCover(book: $0) }
+                        }
+                    }
+                }
+            }
+        }
+        EmptyView()
+            .task { if books.isEmpty { books = await Task.detached { ReadCollection.load() }.value } }
+    }
+
+    private var groups: [(String, [ReadBook])] {
+        let loved = books.filter { $0.rating >= 5 }, liked = books.filter { $0.rating == 4 }, rest = books.filter { $0.rating < 4 }
+        return [("LOVED", loved), ("LIKED", liked), ("ALSO READ", rest)].filter { !$0.1.isEmpty }
+    }
+}
+
+private struct ReadCover: View {
+    let book: ReadBook
+    @State private var image: NSImage?
+    @State private var hover = false
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+                else {
+                    ZStack {
+                        Color.primary.opacity(0.08)
+                        Text(book.title).font(.system(size: 10, design: .serif).weight(.semibold))
+                            .multilineTextAlignment(.center).padding(5).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .aspectRatio(2 / 3, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .shadow(color: .black.opacity(hover ? 0.25 : 0.1), radius: hover ? 6 : 2, y: hover ? 3 : 1)
+            if hover {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(book.title).font(.system(size: 10, weight: .semibold)).lineLimit(3)
+                    Text(book.author).font(.system(size: 9)).lineLimit(1).opacity(0.85)
+                }
+                .foregroundStyle(.white).padding(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.black.opacity(0.65))
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .transition(.opacity)
+            }
+        }
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .help("\(book.title) — \(book.author)")
+        .task {
+            guard image == nil, let u = book.cover else { return }
+            image = await Task.detached { NSImage(contentsOf: u) }.value
+        }
+    }
+}
+
+/// A cover for a reading-plan book: the copy in Calliope if there is one, else the collection's.
+struct PlanCover: View {
+    let title: String
+    let author: String
+    var book: Book?
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+            else { Color.primary.opacity(0.07) }
+        }
+        .frame(width: 34, height: 51)
+        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+        .task(id: title) {
+            if let b = book, let img = CoverStore.cachedCover(for: b.id) { image = img; return }
+            let t = title, a = author
+            image = await Task.detached { ReadCollection.coverURL(title: t, author: a).flatMap { NSImage(contentsOf: $0) } }.value
+        }
+    }
+}

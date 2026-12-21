@@ -5,23 +5,17 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
-    @State private var columns: NavigationSplitViewVisibility = .automatic
     @State private var importing = false
-    @State private var importStatus: String?
     @State private var dropTargeted = false
     @State private var keys = KeyMonitor()
 
     var body: some View {
-        @Bindable var model = model
-        NavigationSplitView(columnVisibility: $columns) {
-            LibrarySidebar(importStatus: importStatus, importing: $importing)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
-        } detail: {
-            ReaderPane()
-        }
-        .toolbar(ui.focusMode ? .hidden : .automatic, for: .windowToolbar)
-        .onChange(of: ui.focusMode) { _, on in
-            withAnimation(.easeInOut(duration: 0.3)) { columns = on ? .detailOnly : .automatic }
+        Group {
+            if ui.showingHome || model.session == nil {
+                HomeView()
+            } else if let s = model.session {
+                ReaderShell(session: s)
+            }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
@@ -51,6 +45,9 @@ struct ContentView: View {
         .sheet(item: Binding(get: { ui.summary }, set: { ui.summary = $0 })) { s in
             SessionSummaryView(summary: s)
         }
+        .sheet(isPresented: Binding(get: { ui.showingLibrary }, set: { ui.showingLibrary = $0 })) {
+            LibrarySheet()
+        }
     }
 
     /// "Import Books from a Folder…": every book folder inside the chosen folder, copied in one go.
@@ -73,83 +70,56 @@ struct ContentView: View {
                 let report = await model.importFolders(folders)
                 let added = report.filter { $0.hasPrefix("Added ") }.count
                 let other = report.filter { !$0.hasPrefix("Added ") }
-                importStatus = report.isEmpty ? "No books found in that folder."
+                ui.notice = report.isEmpty ? "No books found in that folder."
                     : ([added > 0 ? "Added \(added) book\(added == 1 ? "" : "s")." : nil].compactMap { $0 } + other).joined(separator: "\n")
             }
             return
         }
         let urls = urls.filter { ImportCoordinator.role(of: $0) != nil }
-        guard !urls.isEmpty else { importStatus = "Drop a PDF, its MP3 or M4A audio, and its .words.json together."; return }
+        guard !urls.isEmpty else { ui.notice = "Drop a book folder, or a PDF with its MP3 or M4A audio and its .words.json."; return }
         Task { @MainActor in
             do {
-                var d = try await model.importer.stage(urls) { msg in Task { @MainActor in importStatus = msg } }
-                if let dup = d.duplicateOf, model.store.book(dup) != nil {
+                var d = try await model.importer.stage(urls) { msg in Task { @MainActor in ui.notice = msg } }
+                if let dup = model.store.duplicate(ofHashes: Set(([d.pdf].compactMap { $0 } + d.audio).map(\.sha256))) {
                     model.importer.discard(d)
-                    importStatus = "That book is already in your library."
-                    model.selectedBook = dup
+                    ui.notice = "That book is already in your library."
+                    ui.open(dup.id, model: model)
                     return
                 }
                 if d.title.isEmpty, let first = urls.first { d.title = ImportCoordinator.titleFromFilename(first.deletingPathExtension().lastPathComponent) }
                 let book = try model.importer.commit(d)
                 model.store.add(book)
-                importStatus = d.errors.first ?? d.warnings.first
-                model.selectedBook = book.id
+                ui.notice = d.errors.first ?? d.warnings.first
+                ui.open(book.id, model: model)
             } catch {
-                importStatus = error.localizedDescription
+                ui.notice = error.localizedDescription
             }
         }
     }
 }
 
-// MARK: library
-
-struct LibrarySidebar: View {
+/// The reader with its chapter rail laid over the left edge (so opening the rail never reflows the text).
+struct ReaderShell: View {
+    let session: ReaderSession
     @Environment(AppModel.self) private var model
-    var importStatus: String?
-    @Binding var importing: Bool
+    @Environment(ReaderUI.self) private var ui
 
     var body: some View {
-        @Bindable var model = model
-        List(selection: $model.selectedBook) {
-            if let plan = model.readingPlan { MacReadingPlanSection(plan: plan) }
-            Section("Library") {
-                ForEach(model.store.books.sorted { ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt) }) { b in
-                    BookRow(book: b).tag(b.id)
-                        .contextMenu {
-                            Button("Show Files in Finder") {
-                                NSWorkspace.shared.activateFileViewerSelecting([model.store.paths.folder(for: b.id)])
-                            }
-                            Divider()
-                            Button("Remove from Library", role: .destructive) { model.remove(b.id) }
-                        }
-                }
-            }
-            if !model.downloadableBooks.isEmpty {
-                Section("Your hosted books") {
-                    ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
-                }
+        ZStack(alignment: .leading) {
+            ReaderPane()
+                .padding(.leading, ui.focusMode ? 0 : 18)
+            if !ui.focusMode, !session.isLoading { ChapterRail(session: session) }
+        }
+        .background(Theme.paper)
+        .toolbar(ui.focusMode ? .hidden : .automatic, for: .windowToolbar)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button { ui.goHome(model: model) } label: { Label("Home", systemImage: "house") }
+                    .help("Home (⇧⌘H)")
             }
         }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
-                if let s = model.inboxStatus ?? importStatus {
-                    Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(4)
-                }
-                Button { importing = true } label: { Label("Add Book…", systemImage: "plus") }
-                    .buttonStyle(.borderless)
-                Text("Or drop a book folder, or a PDF with its audio and transcript, here.").font(.caption2).foregroundStyle(.tertiary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(.bar)
-        }
-        .overlay {
-            if model.store.books.isEmpty && model.downloadableBooks.isEmpty {
-                ContentUnavailableView("No books yet", systemImage: "books.vertical",
-                                       description: Text("Add a PDF and its audiobook to read and listen together."))
-            }
-        }
+        .onAppear { ui.applyPendingStart(session) }
+        .onChange(of: session.isLoading) { _, _ in ui.applyPendingStart(session) }
     }
 }
 

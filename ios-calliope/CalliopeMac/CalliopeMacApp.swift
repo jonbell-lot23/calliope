@@ -6,6 +6,8 @@ struct CalliopeMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var ui = ReaderUI()
+    @State private var activity = ActivityStore(paths: .live)
+    @State private var tracker: ActivityTracker?
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -13,13 +15,21 @@ struct CalliopeMacApp: App {
             ContentView()
                 .environment(model)
                 .environment(ui)
+                .environment(activity)
+                .onAppear {
+                    if tracker == nil { tracker = ActivityTracker(store: activity) }
+                    tracker?.start(model: model, ui: ui)
+                    PlaceSyncer.apply(model: model, ui: ui)
+                }
                 .tint(Theme.accent)
                 .frame(minWidth: 640, minHeight: 480)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.session?.save(now: true)
+                    activity.save()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     model.sceneChanged(.inactive)
+                    activity.save()
                 }
         }
         .defaultSize(width: 1100, height: 760)
@@ -40,6 +50,23 @@ struct CalliopeCommands: Commands {
                 .keyboardShortcut("o")
             Button("Import Books from a Folder…") { NotificationCenter.default.post(name: .calliopeImportFolders, object: nil) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
+        }
+        CommandGroup(before: .sidebar) {
+            Button("Home") { ui.goHome(model: model) }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .disabled(ui.showingHome)
+            Button("Library") { ui.showingLibrary = true }
+                .keyboardShortcut("l")
+            Button("Get Places from iPhone") {
+                ui.notice = "Reading places from your iPhone…"
+                let dir = PlaceSyncer.folder(model.store.paths)
+                Task { @MainActor in
+                    let msg = await Task.detached { await PlaceSyncer.fetchFromPhones(into: dir) }.value
+                    let changes = PlaceSyncer.apply(model: model, ui: ui)
+                    ui.notice = ([msg] + changes).joined(separator: "\n")
+                }
+            }
+            Divider()
         }
         CommandGroup(after: .textEditing) {
             Button("Find in Book…") { ui.searching = true }

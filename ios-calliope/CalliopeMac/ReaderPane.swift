@@ -100,7 +100,7 @@ struct ReaderContent: View {
     @ViewBuilder private var floating: some View {
         if session.state.preview != nil {
             PreviewBar(session: session)
-        } else if session.state.mode == .both, !session.state.follow, session.narratorWord != nil {
+        } else if session.state.mode == .both, !session.state.follow, ui.movedAway, session.narratorWord != nil {
             HStack(spacing: 8) {
                 Button { session.send(.returnToNarration) } label: { Label("Back to narrator", systemImage: "arrow.uturn.backward") }
                 Button { listenFromReadingPlace() } label: { Label("Listen from here", systemImage: "play.fill") }

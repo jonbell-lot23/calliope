@@ -8,7 +8,7 @@ struct FlowReaderView: NSViewRepresentable {
     let session: ReaderSession
     let ui: ReaderUI
 
-    func makeCoordinator() -> Coordinator { Coordinator(session: session) }
+    func makeCoordinator() -> Coordinator { Coordinator(session: session, ui: ui) }
 
     func makeNSView(context: Context) -> ReaderScrollView {
         let sv = ReaderScrollView(frame: .zero)
@@ -75,6 +75,7 @@ struct FlowReaderView: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject {
         let session: ReaderSession
+        weak var ui: ReaderUI?
         weak var sv: ReaderScrollView?
         weak var tv: ReaderTextView?
         var lastRequest: UUID?
@@ -91,7 +92,7 @@ struct FlowReaderView: NSViewRepresentable {
         private var settleWork: DispatchWorkItem?
         private var observer: NSObjectProtocol?
 
-        init(session: ReaderSession) { self.session = session }
+        init(session: ReaderSession, ui: ReaderUI) { self.session = session; self.ui = ui }
 
         func attach(_ sv: ReaderScrollView, _ tv: ReaderTextView) {
             self.sv = sv; self.tv = tv
@@ -257,6 +258,7 @@ struct FlowReaderView: NSViewRepresentable {
 
         func userScrolled() {
             userInteracting = true
+            ui?.movedAway = true
             settleWork?.cancel()
             let w = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {

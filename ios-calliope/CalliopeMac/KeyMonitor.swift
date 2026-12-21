@@ -24,6 +24,8 @@ final class KeyMonitor {
         // Leave typing, sheets and menus alone.
         if let r = NSApp.keyWindow?.firstResponder as? NSText, r.isEditable { return false }
         if NSApp.keyWindow?.sheetParent != nil || ui.searching || ui.summary != nil { return false }
+        // Home and the library have their own keys (Return keeps reading).
+        if ui.showingHome || ui.showingLibrary || NSApp.keyWindow?.attachedSheet != nil { return false }
         guard let s = model.session, !s.isLoading else { return false }
         ui.pokeIfNeeded()
         switch e.keyCode {

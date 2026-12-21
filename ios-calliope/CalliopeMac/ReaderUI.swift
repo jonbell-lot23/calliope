@@ -45,6 +45,66 @@ final class ReaderUI {
 
     static let sessionLengths = [15, 25, 45, 60, 90]
 
+    // MARK: home and navigation
+
+    /// Launch lands on Home ("Welcome back"), not on the library.
+    var showingHome = true
+    var showingLibrary = false
+    /// Import progress and results, shown on Home and in the library.
+    var notice: String?
+    /// The person scrolled or stepped away from the narrator during this session, so "Back to narrator"
+    /// means something. A freshly opened book never shows it.
+    var movedAway = false
+    enum Start: Equatable { case keepReading, listen, session(Int) }
+    /// What to do once the book being opened has loaded.
+    var pendingStart: Start?
+    @ObservationIgnored private var chapterCache: (UUID, [Chapter])?
+    /// Places on another device that are further on than this Mac's own progress.
+    var pickUp: [UUID: OutsidePlace] = [:]
+    /// Where and when each book was last read on another device.
+    var elsewhere: [UUID: (source: String, date: Date)] = [:]
+
+    /// Opens a book from Home, the library or the plan, at its place, in its saved mode.
+    func open(_ id: UUID, model: AppModel, start: Start = .keepReading) {
+        movedAway = false
+        pendingStart = start
+        if model.selectedBook != id { model.selectedBook = id }
+        showingLibrary = false
+        showingHome = false
+    }
+
+    /// Back to Home: the place is saved and the narrator paused.
+    func goHome(model: AppModel) {
+        if let s = model.session { s.send(.pause); s.save(now: true) }
+        cancelSession()
+        setFocus(false)
+        showingHome = true
+    }
+
+    /// Runs the start action once the opened book is ready.
+    func applyPendingStart(_ s: ReaderSession) {
+        guard let start = pendingStart, !s.isLoading else { return }
+        pendingStart = nil
+        switch start {
+        case .keepReading: break
+        case .listen:
+            guard s.book.hasAudio else { return }
+            if s.state.mode == .read { s.send(.selectMode(.both)) }
+            s.send(.returnToNarration)
+            s.send(.play)
+        case .session(let m):
+            startSession(minutes: m, reader: s)
+        }
+    }
+
+    func chapters(for s: ReaderSession) -> [Chapter] {
+        if let c = chapterCache, c.0 == s.id { return c.1 }
+        guard !s.isLoading else { return [] }
+        let c = Chapters.build(doc: s.doc, text: s.text, flow: s.flow)
+        chapterCache = (s.id, c)
+        return c
+    }
+
     // MARK: focus mode
 
     func toggleFocus() { setFocus(!focusMode) }
@@ -75,7 +135,7 @@ final class ReaderUI {
         }
     }
 
-    func stepParagraph(_ d: Int) { step = Step(delta: d) }
+    func stepParagraph(_ d: Int) { movedAway = true; step = Step(delta: d) }
 
     func changeTextSize(by d: Double) { textScale = min(2.0, max(0.8, ((textScale + d) * 10).rounded() / 10)) }
 

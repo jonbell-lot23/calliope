@@ -33,10 +33,13 @@ struct MacReadingPlanSection: View {
 private struct MacPlanNowRow: View {
     let item: ReadingPlan.Item
     @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
 
     var body: some View {
         let book = ReadingPlan.book(for: item, in: model.store)
         let state = book.flatMap { model.store.states[$0.id] }
+        HStack(alignment: .top, spacing: 10) {
+        PlanCover(title: item.title, author: item.author, book: book)
         VStack(alignment: .leading, spacing: 3) {
             if let role = item.role {
                 Text(role.uppercased()).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(Theme.accent)
@@ -55,9 +58,10 @@ private struct MacPlanNowRow: View {
                     .help(seed.source ?? "")
             }
         }
+        }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onTapGesture { if let book { model.selectedBook = book.id } }
+        .onTapGesture { if let book { ui.open(book.id, model: model) } }
         .opacity(book == nil ? 0.7 : 1)
         .help(book == nil ? "Not on this Mac yet" : "Open \(item.title)")
     }
@@ -82,7 +86,7 @@ private struct MacPlanNowRow: View {
         s.narratorTime = seed.seconds
         if let sp = seed.speed { s.speed = sp }
         model.store.setState(s, immediately: true)
-        model.selectedBook = book.id
+        ui.open(book.id, model: model)
     }
 
     static func left(_ seconds: Double) -> String {
@@ -95,12 +99,14 @@ private struct MacPlanNextRow: View {
     let n: Int
     let item: ReadingPlan.Item
     @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
 
     var body: some View {
         let book = ReadingPlan.book(for: item, in: model.store)
         HStack(alignment: .top, spacing: 8) {
             Text("\(n)").font(.caption2.weight(.semibold)).foregroundStyle(.white)
                 .frame(width: 18, height: 18).background(Circle().fill(book == nil ? Color.secondary : Theme.accent))
+            PlanCover(title: item.title, author: item.author, book: book)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
                 Text(item.author).font(.caption).foregroundStyle(.secondary)
@@ -121,6 +127,6 @@ private struct MacPlanNextRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onTapGesture { if let book { model.selectedBook = book.id } }
+        .onTapGesture { if let book { ui.open(book.id, model: model) } }
     }
 }

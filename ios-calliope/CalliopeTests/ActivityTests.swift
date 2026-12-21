@@ -1,0 +1,110 @@
+import XCTest
+@testable import Calliope
+
+final class StreakTests: XCTestCase {
+    var cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        return c
+    }()
+
+    func day(_ y: Int, _ m: Int, _ d: Int, hour: Int = 20) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: hour))!
+    }
+
+    func log(_ days: [(Date, Double)]) -> ActivityLog {
+        var l = ActivityLog()
+        for (d, s) in days { l.days[Streaks.key(d, calendar: cal)] = .init(readSeconds: s) }
+        return l
+    }
+
+    func testConsecutiveDaysEndingToday() {
+        let l = log([(day(2026, 12, 18), 600), (day(2026, 12, 19), 400), (day(2026, 12, 20), 300)])
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 20), calendar: cal), 3)
+        XCTAssertTrue(Streaks.todayCounts(l, today: day(2026, 12, 20), calendar: cal))
+    }
+
+    func testGapBreaksTheStreak() {
+        let l = log([(day(2026, 12, 15), 900), (day(2026, 12, 16), 900), (day(2026, 12, 18), 900), (day(2026, 12, 19), 900)])
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 19), calendar: cal), 2)
+        // Two days missed: no streak at all.
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 21), calendar: cal), 0)
+    }
+
+    func testTodayNotYetCountedKeepsYesterdaysStreakAlive() {
+        let l = log([(day(2026, 12, 18), 900), (day(2026, 12, 19), 900), (day(2026, 12, 20), 120)])
+        XCTAssertFalse(Streaks.todayCounts(l, today: day(2026, 12, 20), calendar: cal))
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 20, hour: 9), calendar: cal), 2)
+        XCTAssertEqual(Streaks.todayLine(streak: 2, todayCounts: false), "Read today to make it 3.")
+    }
+
+    func testUnderFiveMinutesDoesNotCount() {
+        let l = log([(day(2026, 12, 20), 299)])
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 20), calendar: cal), 0)
+        XCTAssertEqual(Streaks.todayLine(streak: 0, todayCounts: false), "Read 5 minutes today to start a streak.")
+    }
+
+    func testListeningCountsToo() {
+        var l = ActivityLog()
+        l.days[Streaks.key(day(2026, 12, 20), calendar: cal)] = .init(readSeconds: 100, listenSeconds: 200)
+        XCTAssertEqual(Streaks.current(l, today: day(2026, 12, 20), calendar: cal), 1)
+    }
+
+    func testLongestStreak() {
+        let l = log([(day(2026, 11, 1), 900), (day(2026, 11, 2), 900), (day(2026, 11, 3), 900), (day(2026, 11, 4), 900),
+                     (day(2026, 11, 10), 900), (day(2026, 11, 30), 900), (day(2026, 12, 1), 900), (day(2026, 12, 2), 60)])
+        XCTAssertEqual(Streaks.longest(l, calendar: cal), 4)
+        XCTAssertEqual(Streaks.longest(ActivityLog(), calendar: cal), 0)
+    }
+
+    func testMilestonesAndNextGoal() {
+        XCTAssertEqual(Streaks.nextMilestone(after: 0), 3)
+        XCTAssertEqual(Streaks.nextMilestone(after: 3), 7)
+        XCTAssertEqual(Streaks.nextMilestone(after: 99), 100)
+        XCTAssertNil(Streaks.nextMilestone(after: 100))
+        XCTAssertEqual(Streaks.nextGoal(streak: 4, longest: 4), "3 more days to your first 7-day streak")
+        XCTAssertEqual(Streaks.nextGoal(streak: 2, longest: 9), "1 more day to a 3-day streak again")
+        XCTAssertNil(Streaks.nextGoal(streak: 120, longest: 120))
+    }
+
+    func testDayKeysUseTheLocalCalendar() {
+        XCTAssertEqual(Streaks.key(day(2026, 1, 5, hour: 23), calendar: cal), "2026-01-05")
+        XCTAssertEqual(Streaks.date("2026-01-05", calendar: cal), cal.startOfDay(for: day(2026, 1, 5)))
+    }
+}
+
+final class PlaceSyncTests: XCTestCase {
+    func asset(_ role: AssetRole, _ sha: String, duration: Double? = nil, pages: Int? = nil) -> Asset {
+        Asset(id: UUID(), role: role, relativePath: "x", originalFilename: "x", byteCount: 1, sha256: sha, duration: duration, pageCount: pages)
+    }
+    func book(pdf: String, audio: String) -> Book {
+        Book(id: UUID(), title: "T", author: "A", createdAt: .now, lastOpenedAt: nil,
+             pdf: asset(.pdf, pdf, pages: 100), audio: [asset(.audio, audio, duration: 1000)], alignment: nil)
+    }
+
+    func testFurthestPlaceMatchesBySHAAndSkipsUnstarted() {
+        let mac = book(pdf: "p1", audio: "a1")
+        let phoneBook = book(pdf: "p1", audio: "a1")
+        var s = ReadingState(bookID: phoneBook.id); s.narratorTime = 940; s.reading = TextAnchor(word: 9000, page: 90, quote: "q")
+        let other = book(pdf: "zz", audio: "a1")
+        var s2 = ReadingState(bookID: other.id); s2.narratorTime = 200
+        var f = LibraryFile(); f.books = [phoneBook, other]; f.states = [phoneBook.id: s, other.id: s2]
+        let r = PlaceSync.furthest(for: [mac], in: [("iPhone", f)])
+        XCTAssertEqual(r[mac.id]?.state.narratorTime, 940)
+        XCTAssertEqual(r[mac.id]?.state.reading.word, 9000)
+        XCTAssertEqual(r[mac.id]?.state.bookID, mac.id)
+        XCTAssertEqual(r[mac.id]?.fraction ?? 0, 0.94, accuracy: 0.001)
+        XCTAssertFalse(PlaceSync.hasRealProgress(ReadingState(bookID: mac.id)))
+        XCTAssertTrue(PlaceSync.hasRealProgress(s))
+    }
+
+    func testDifferentPDFDropsTheWordPlace() {
+        let mac = book(pdf: "p1", audio: "a1")
+        let phoneBook = book(pdf: "p2", audio: "a1")
+        var s = ReadingState(bookID: phoneBook.id); s.narratorTime = 500; s.reading = TextAnchor(word: 9000, page: 90, quote: "q")
+        var f = LibraryFile(); f.books = [phoneBook]; f.states = [phoneBook.id: s]
+        let r = PlaceSync.furthest(for: [mac], in: [("iPhone", f)])
+        XCTAssertEqual(r[mac.id]?.state.reading, .start)
+        XCTAssertEqual(r[mac.id]?.state.narratorTime, 500)
+    }
+}
