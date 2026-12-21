@@ -9,7 +9,7 @@ final class ChapterTimes {
     @ObservationIgnored private let url: URL
 
     init(paths: AppPaths) {
-        url = paths.root.appendingPathComponent("chapter-times-v2.json")
+        url = paths.root.appendingPathComponent("chapter-times-v3.json")
         if let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode([UUID: [Double]].self, from: d) { starts = s }
     }
 

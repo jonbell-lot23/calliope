@@ -114,6 +114,7 @@ struct CalliopeCommands: Commands {
             Button("Activity…") { openWindow(id: "activity") }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
+            Button("Text Check…") { TextCheckReport.show(model) }
             Divider()
             ForEach(Array([ReaderMode.read, .listen].enumerated()), id: \.offset) { i, m in
                 Button(m.title) { session?.send(.selectMode(m)) }
@@ -162,5 +163,27 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             NotificationCenter.default.post(name: .calliopeImportFolders, object: folders)
         }
+    }
+}
+
+/// Reading › Text Check…: how cleanly each book's text came out of its PDF, with examples of anything odd.
+@MainActor enum TextCheckReport {
+    static func show(_ model: AppModel) {
+        let a = NSAlert()
+        a.messageText = "Text Check"
+        let checks = model.store.books.compactMap { b in model.textChecks[b.id.uuidString].map { (b.title, $0.quality) } }
+        if checks.isEmpty {
+            a.informativeText = "Checking your books now. Try again in a minute."
+            model.checkText()
+        } else {
+            a.informativeText = checks.map { title, q in
+                var s = "\(title): \(q.paragraphs) paragraphs, \(q.chapters) chapters. \(q.summary)"
+                for i in q.issues { for e in i.examples.prefix(2) { s += "\n   \(i.kind.rawValue): \(e.replacingOccurrences(of: "\n", with: " "))" } }
+                return s
+            }.joined(separator: "\n\n")
+        }
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Check Again")
+        if a.runModal() == .alertSecondButtonReturn { model.checkText(force: true) }
     }
 }

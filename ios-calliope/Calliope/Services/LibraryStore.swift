@@ -69,6 +69,8 @@ final class LibraryStore {
     @ObservationIgnored private var pending: Task<Void, Never>?
     /// Called after every save, so places can be published to other devices.
     @ObservationIgnored var onSave: (() -> Void)?
+    /// Called when a book is added (an import), so its text can be checked.
+    @ObservationIgnored var onAdd: ((Book) -> Void)?
 
     init(paths: AppPaths) {
         self.paths = paths
@@ -134,6 +136,7 @@ final class LibraryStore {
     func add(_ book: Book) {
         books.append(book)
         saveNow()
+        onAdd?(book)
     }
 
     func update(_ book: Book) {

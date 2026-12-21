@@ -28,16 +28,26 @@ enum Chapters {
             if cleaned.count >= 2 { return cleaned }
         }
         guard let flow else { return [] }
+        // The book's own numbered chapter openings, however many.
+        let opened = flow.paragraphs.compactMap { p -> Chapter? in
+            guard let n = p.chapterNumber else { return nil }
+            let title = ChapterTitle.clean((flow.string as NSString).substring(with: p.range))
+            return Chapter(title: "\(n). \(title)", firstWord: p.firstWord)
+        }
+        if opened.count >= 2 { return opened }
         let heads = flow.paragraphs.filter(\.isHeading).map { p in
             Chapter(title: (flow.string as NSString).substring(with: p.range).trimmingCharacters(in: .whitespacesAndNewlines),
                     firstWord: p.firstWord)
-        }.filter { $0.title.count >= 3 && $0.title.contains { $0.isLetter } }
+        }.filter { $0.title.count >= 3 && $0.title.contains { $0.isLetter } && !TextQuality.isFragmentHeading($0.title) }
         let cleaned = dedupe(heads)
         // When the book numbers its chapters ("CHAPTER 8"), those are the chapters; the other headings are
         // sections within them.
         let numbered = cleaned.filter { number(in: $0.title) != nil && $0.title.range(of: #"\bchapter\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
         if numbered.count >= 2 { return numbered }
-        if cleaned.count <= 80 { return cleaned }
+        // The same title three times over is a running head, not a chapter: no rail beats a fake one.
+        if Dictionary(grouping: heads, by: { $0.title.lowercased() }).values.contains(where: { $0.count >= 3 }) { return [] }
+        // Fragments that slipped through mean the guess is wrong: no rail rather than a fake one.
+        if cleaned.count <= 80 { return TextQuality.implausible(cleaned) ? [] : cleaned }
         // Dozens of "headings" means the guess is picking up running heads and captions: keep only the
         // ones that name themselves as chapters or parts, or none.
         let named = cleaned.filter {

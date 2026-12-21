@@ -41,6 +41,7 @@ final class AppModel {
         cloud = c
         c.start()
         checkFinishes()
+        checkText()
     }
 
     /// Takes places from other devices: furthest always raised; newer-and-not-behind adopted (unless that
@@ -181,7 +182,54 @@ final class AppModel {
         catalog.backgroundCompletion = AppDelegate.pendingBackgroundCompletion
         #endif
         catalog.onBookReady = { [weak self] in Task { await self?.importInbox() } }
+        store.onAdd = { [weak self] _ in self?.checkText() }
+        textChecksURL = paths.root.appendingPathComponent("text-check.json")
+        textChecks = (try? Data(contentsOf: textChecksURL)).flatMap { try? JSONDecoder().decode([String: TextCheck].self, from: $0) } ?? [:]
         Task { await importInbox() }
+    }
+
+    /// The last text check of each book (keyed by book id), redone when its PDF or the checker changes.
+    struct TextCheck: Codable, Sendable {
+        var title: String
+        var pdf: String
+        var version: Int
+        var quality: TextQuality
+    }
+    static let textCheckVersion = 1
+    private(set) var textChecks: [String: TextCheck] = [:]
+    @ObservationIgnored private var textChecksURL = URL(fileURLWithPath: "/dev/null")
+    @ObservationIgnored private var checkingText = false
+
+    /// Checks every book's reflowed text that hasn't been checked (on launch and after an import), in the
+    /// background one at a time, and logs any book that scores badly. Text Check… on the Mac shows them.
+    func checkText(force: Bool = false) {
+        guard !checkingText else { return }
+        let todo = store.books.filter { b in
+            guard let sha = b.pdf?.sha256 else { return false }
+            let c = textChecks[b.id.uuidString]
+            return force || c?.pdf != sha || c?.version != Self.textCheckVersion
+        }
+        guard !todo.isEmpty else { return }
+        checkingText = true
+        let paths = store.paths, url = textChecksURL
+        Task.detached(priority: .background) { [weak self] in
+            var results: [(Book, TextQuality)] = []
+            for b in todo {
+                let r = await ReaderSession.prepare(book: b, paths: paths)
+                guard let text = r.text, let flow = r.flow else { continue }
+                let q = TextQuality.check(flow: flow, chapters: Chapters.build(doc: r.doc, text: text, flow: flow))
+                if q.isBad { print("Calliope text check: \(b.title) — \(q.summary)") }
+                results.append((b, q))
+            }
+            await MainActor.run {
+                guard let self else { return }
+                for (b, q) in results {
+                    self.textChecks[b.id.uuidString] = TextCheck(title: b.title, pdf: b.pdf?.sha256 ?? "", version: Self.textCheckVersion, quality: q)
+                }
+                try? JSONEncoder().encode(self.textChecks).write(to: url, options: .atomic)
+                self.checkingText = false
+            }
+        }
     }
 
     /// Books put in On My iPhone › Calliope (or copied there from the Mac) are added automatically:

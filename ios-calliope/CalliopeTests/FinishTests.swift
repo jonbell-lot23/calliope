@@ -155,3 +155,28 @@ final class CollectionEntryTests: XCTestCase {
         XCTAssertFalse(CollectionEntry.sameTitle("Together", "Togetherness"))
     }
 }
+
+final class FlowJoinTests: XCTestCase {
+    func testAContractionSplitAfterItsApostropheIsJoined() {
+        XCTAssertTrue(FlowText.isSplitContraction(previous: "would’", "ve"))
+        XCTAssertTrue(FlowText.isSplitContraction(previous: "they'", "ll"))
+        XCTAssertTrue(FlowText.isSplitContraction(previous: "don’", "t"))
+        XCTAssertFalse(FlowText.isSplitContraction(previous: "would’", "very"))
+        XCTAssertFalse(FlowText.isSplitContraction(previous: "said.”", "ve"))
+        // A word ending in an apostrophe doesn't end a sentence.
+        XCTAssertFalse(FlowText.endsSentence("would’"))
+        XCTAssertFalse(FlowText.endsSentence("dogs'"))
+    }
+
+    func testALowercaseContinuationIsNeverANewParagraph() {
+        XCTAssertTrue(FlowText.continuesSentence("she"))
+        XCTAssertTrue(FlowText.continuesSentence("“and"))
+        XCTAssertFalse(FlowText.continuesSentence("She"))
+        XCTAssertFalse(FlowText.continuesSentence("“Hey,"))
+        // A quoted comma or a dialogue question doesn't end the sentence; a full stop inside a quote does.
+        XCTAssertFalse(FlowText.endsSentence("Sam,”"))
+        XCTAssertTrue(FlowText.endsSentence("up.”"))
+        XCTAssertTrue(FlowText.endsSentence("game?”"))
+        XCTAssertFalse(FlowText.endsSentence("note:", colon: false))
+    }
+}
