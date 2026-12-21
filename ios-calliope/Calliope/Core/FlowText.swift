@@ -15,6 +15,21 @@ struct FlowText: @unchecked Sendable {
     }
     var string: String = ""
     var paragraphs: [Paragraph] = []
+    /// Where each native word starts in `string` (UTF-16), or -1 for words left out (headers, page numbers).
+    var wordStarts: [Int] = []
+
+    /// The range of a word in `string`, for highlighting it.
+    func range(ofWord w: Int) -> NSRange? {
+        guard wordStarts.indices.contains(w), wordStarts[w] >= 0 else { return nil }
+        var end = (string as NSString).length
+        var k = w + 1
+        while k < wordStarts.count { if wordStarts[k] >= 0 { end = wordStarts[k]; break }; k += 1 }
+        let ns = string as NSString
+        var len = max(0, end - wordStarts[w])
+        // Stop at the space or line break before the next word.
+        while len > 0, let c = Unicode.Scalar(ns.character(at: wordStarts[w] + len - 1)), CharacterSet.whitespacesAndNewlines.contains(c) { len -= 1 }
+        return NSRange(location: wordStarts[w], length: len)
+    }
 
     var isEmpty: Bool { paragraphs.isEmpty }
 
@@ -47,17 +62,24 @@ struct FlowText: @unchecked Sendable {
 
     static func build(text: BookText, doc: PDFDocument, isCancelled: () -> Bool = { false }) -> FlowText? {
         var out = FlowText()
+        out.wordStarts = [Int](repeating: -1, count: text.words.count)
         var s = ""
         var paraFirst = -1, paraPage = 0, lastWord = -1
         var pieces: [String] = []
         var utf16Count = 0
+        /// Words in the open paragraph and their UTF-16 offsets within it.
+        var pending: [(word: Int, offset: Int)] = []
+        var paraLen = 0
 
         func closeParagraph() {
-            guard paraFirst >= 0, !pieces.isEmpty else { paraFirst = -1; pieces = []; return }
+            guard paraFirst >= 0, !pieces.isEmpty else { paraFirst = -1; pieces = []; pending = []; paraLen = 0; return }
+            defer { pending = []; paraLen = 0 }
             let body = pieces.joined()
             // A paragraph that is only punctuation belongs to the one before it.
             if !out.paragraphs.isEmpty, body.trimmingCharacters(in: .whitespaces).allSatisfy({ !$0.isLetter && !$0.isNumber }) {
                 let add = body.trimmingCharacters(in: .whitespaces)
+                let lead = (body as NSString).length - (body.drop { $0 == " " } as Substring).utf16.count
+                for p in pending { out.wordStarts[p.word] = utf16Count + max(0, p.offset - lead) }
                 s += add
                 let n = (add as NSString).length
                 out.paragraphs[out.paragraphs.count - 1].range.length += n
@@ -67,6 +89,7 @@ struct FlowText: @unchecked Sendable {
                 return
             }
             if !s.isEmpty { s += "\n"; utf16Count += 1 }
+            for p in pending { out.wordStarts[p.word] = utf16Count + p.offset }
             let len = (body as NSString).length
             let wordsIn = lastWord - paraFirst + 1
             let heading = wordsIn <= 8 && !(body.last.map { ".!?:;,\"”’)".contains($0) } ?? false)
@@ -153,11 +176,14 @@ struct FlowText: @unchecked Sendable {
                 if let last = pieces.last, last.hasSuffix("-"), last.count > 2, t.first?.isLowercase == true,
                    lastWord >= 0, lineOf(lastWord) != li {
                     pieces[pieces.count - 1] = String(last.dropLast())
+                    paraLen -= 1
                 } else if !pieces.isEmpty, !closingOnly, !glueNext {
                     t = " " + t
                 }
                 glueNext = Self.isOpeningOnly(raw)
+                pending.append((w, paraLen + (t.hasPrefix(" ") ? 1 : 0)))
                 pieces.append(t)
+                paraLen += (t as NSString).length
                 lastWord = w
             }
         }

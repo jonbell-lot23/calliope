@@ -35,14 +35,8 @@ struct ReaderContent: View {
             } else {
                 page
                 VStack(spacing: 10) {
-                    floating
-                    // Read mode is just the text: nothing about audio until you ask for it.
-                    if session.book.hasAudio, session.state.mode != .read {
-                        TransportBar(session: session)
-                            .transition(.opacity.combined(with: .offset(y: 12)))
-                    }
+                    if session.state.preview != nil { PreviewBar(session: session) }
                 }
-                .animation(.easeInOut(duration: 0.25), value: session.state.mode)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 14)
                 .opacity(ui.showingHome ? 0 : 1)
@@ -74,42 +68,22 @@ struct ReaderContent: View {
     }
 
     @ViewBuilder private var page: some View {
-        // Home always shows the text, so Keep reading can slide it into place.
-        let mode = ui.showingHome && session.flow != nil ? .read : session.state.mode
+        // Home and Listen show the flowing text too, so moving between them is a slide, not a swap.
+        let mode = session.flow != nil && (ui.showingHome || session.state.mode == .listen) ? .read : session.state.mode
         switch mode {
         case .listen:
             ListenView(session: session)
         case .read, .both:
             if session.flow != nil {
                 FlowReaderView(session: session, ui: ui)
+                    .opacity(session.state.mode == .listen && ui.hideListenText && !ui.showingHome ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.35), value: ui.hideListenText)
             } else if let doc = session.doc {
                 PDFPageView(doc: doc)
             } else {
                 ListenView(session: session)
             }
         }
-    }
-
-    /// Preview actions and "Back to narrator", just above the controls.
-    @ViewBuilder private var floating: some View {
-        if session.state.preview != nil {
-            PreviewBar(session: session)
-        } else if session.state.mode == .both, !session.state.follow, ui.movedAway, session.narratorWord != nil {
-            HStack(spacing: 8) {
-                Button { session.send(.returnToNarration) } label: { Label("Back to narrator", systemImage: "arrow.uturn.backward") }
-                Button { listenFromReadingPlace() } label: { Label("Listen from here", systemImage: "play.fill") }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .padding(6)
-            .background(.regularMaterial, in: Capsule())
-        }
-    }
-
-    private func listenFromReadingPlace() {
-        guard let text = session.text else { return }
-        session.preview(word: text.resolve(session.state.reading))
-        session.listenHere()
     }
 }
 

@@ -10,6 +10,17 @@ struct ContentView: View {
     @State private var keys = KeyMonitor()
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
+    /// Where the reader's text sits: beside the cover on Home and in Listen, centred in Read and Both.
+    private func textShift(_ s: ReaderSession, _ layout: HomeLayout) -> CGFloat {
+        if reduceMotion && !ui.showingHome { return 0 }
+        if ui.showingHome { return layout.shift }
+        switch s.state.mode {
+        case .read: return 0
+        case .both: return layout.bothShift
+        case .listen: return layout.listenTextX - layout.readerTextX
+        }
+    }
+
     var body: some View {
         GeometryReader { g in
             let layout = HomeLayout(size: g.size)
@@ -20,14 +31,24 @@ struct ContentView: View {
                 if let s = model.session {
                     ReaderShell(session: s)
                         .frame(width: g.size.width, height: g.size.height)
-                        .offset(x: ui.showingHome && !reduceMotion ? layout.shift : 0)
+                        .offset(x: textShift(s, layout))
                         .allowsHitTesting(!ui.showingHome)
+                    CoverLayer(session: s, layout: layout)
+                    if !s.isLoading, s.loadError == nil, s.book.hasAudio {
+                        PlayerColumn(session: s)
+                            .offset(x: layout.playerX, y: layout.margin + 40)
+                            .opacity(!ui.showingHome && s.state.mode != .read ? 1 : 0)
+                            .allowsHitTesting(!ui.showingHome && s.state.mode != .read)
+                            .animation(ui.chromeAnimation, value: ui.showingHome)
+                            .animation(.easeInOut(duration: 0.3), value: s.state.mode)
+                    }
                 }
                 HomeView(layout: layout)
                     .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
             }
         }
         .ignoresSafeArea(.container, edges: .top)
+        .animation(.timingCurve(0.45, 0, 0.2, 1, duration: 0.5), value: model.session?.state.mode)
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
         }
@@ -116,7 +137,7 @@ struct ReaderShell: View {
         ZStack(alignment: .leading) {
             ReaderPane()
                 .padding(.leading, HomeLayout.railInset)
-            if !session.isLoading {
+            if !session.isLoading, session.state.mode != .listen {
                 ChapterRail(session: session)
                     .opacity(ui.showingHome ? 0 : 1)
                     .allowsHitTesting(!ui.showingHome)
@@ -211,4 +232,27 @@ func trimmedCover(_ img: NSImage) -> NSImage {
     guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return img }
     let t = CoverTrim.trim(cg)
     return t === cg ? img : NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
+}
+
+/// The book's cover, on Home and in Listen. It slides in from and out to the left edge.
+struct CoverLayer: View {
+    let session: ReaderSession
+    let layout: HomeLayout
+    @Environment(ReaderUI.self) private var ui
+
+    var body: some View {
+        let listen = !ui.showingHome && session.state.mode == .listen
+        let bare = listen && ui.hideListenText
+        let size: CGSize = ui.showingHome ? layout.coverSize(textX: layout.homeTextX)
+            : bare ? layout.bareCover : layout.coverSize(textX: layout.listenTextX)
+        let shown = (ui.showingHome || listen) && size != .zero
+        let x: CGFloat = bare ? (layout.playerX - 40 - size.width + layout.margin) / 2 : layout.margin
+        CoverView(book: session.book, image: CoverStore.cachedCover(for: session.book.id) ?? session.cover.map(trimmedCover))
+            .frame(width: max(size.width, 1), height: max(size.height, 1))
+            .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
+            .offset(x: shown ? x : -(max(size.width, 300) + 80), y: layout.margin + (layout.contentHeight - size.height) / 2)
+            .opacity(size == .zero ? 0 : 1)
+            .allowsHitTesting(false)
+            .animation(.easeInOut(duration: 0.35), value: ui.hideListenText)
+    }
 }

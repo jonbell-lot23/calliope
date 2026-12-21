@@ -16,11 +16,22 @@ struct HomeLayout {
     var homeTextX: CGFloat { max(readerTextX, size.width - margin - Self.measure) }
     var shift: CGFloat { homeTextX - readerTextX }
     var contentHeight: CGFloat { size.height - 2 * margin }
+    /// The player column's left edge, against the right margin.
+    var playerX: CGFloat { size.width - margin - PlayerColumn.width }
+    /// Listen: cover | text | player, the text just left of the player.
+    var listenTextX: CGFloat { playerX - 40 - Self.measure }
+    /// Both: the centred text, nudged left only if the window is too narrow to clear the player.
+    var bothShift: CGFloat { min(0, playerX - 40 - Self.measure - readerTextX) }
     /// The cover fills the height between the margins, as far as the room left of the text allows.
-    var coverSize: CGSize {
-        let room = homeTextX - margin - 56
+    func coverSize(textX: CGFloat) -> CGSize {
+        let room = textX - margin - 56
         let h = min(contentHeight, room * 3 / 2)
-        return h < 180 ? .zero : CGSize(width: h * 2 / 3, height: h)
+        return h < 160 ? .zero : CGSize(width: h * 2 / 3, height: h)
+    }
+    /// Listen with the text hidden: the cover as large as Home's, centred left of the player.
+    var bareCover: CGSize {
+        let h = min(contentHeight, (playerX - margin - 56) * 3 / 2)
+        return CGSize(width: h * 2 / 3, height: h)
     }
 }
 
@@ -96,7 +107,6 @@ private struct HomeChrome: View {
         let book = session.book
         let home = ui.showingHome
         let place = HomePlace(book: book, state: model.store.state(for: book.id), session: session, ui: ui)
-        let cover = layout.coverSize
         ZStack(alignment: .topLeading) {
             // Quiet bands so the facts line and the button sit on paper, not over text.
             VStack(spacing: 0) {
@@ -111,13 +121,6 @@ private struct HomeChrome: View {
             .frame(width: layout.size.width, height: layout.size.height)
             .opacity(home ? 1 : 0)
             .allowsHitTesting(false)
-
-            if cover != .zero {
-                CoverView(book: book, image: CoverStore.cachedCover(for: book.id) ?? session.cover.map(trimmedCover))
-                    .frame(width: cover.width, height: cover.height)
-                    .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
-                    .offset(x: home ? layout.margin : -(cover.width + 80), y: layout.margin + (layout.contentHeight - cover.height) / 2)
-            }
 
             HStack(spacing: 8) {
                 Text(place.facts.joined(separator: "  ·  "))

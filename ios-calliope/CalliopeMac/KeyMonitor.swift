@@ -43,7 +43,8 @@ final class KeyMonitor {
         default: break
         }
         switch e.charactersIgnoringModifiers?.lowercased() {
-        case "b": if s.state.mode == .both { s.send(.returnToNarration) }; return true
+        case "b": if s.state.mode == .both { ui.movedAway = false; s.send(.returnToNarration) }; return true
+        case "t": guard s.state.mode == .listen else { return false }; ui.toggleListenText(); return true
         default: return false
         }
     }

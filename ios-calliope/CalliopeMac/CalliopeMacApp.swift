@@ -74,6 +74,9 @@ struct CalliopeCommands: Commands {
                 .disabled(session?.hasText != true)
         }
         CommandMenu("Reading") {
+            Button(ui.hideListenText ? "Show Text While Listening" : "Hide Text While Listening") { ui.toggleListenText() }
+                .disabled(session?.state.mode != .listen)
+            Divider()
             Button("Bigger Text") { ui.changeTextSize(by: 0.1) }.keyboardShortcut("=")
             Button("Smaller Text") { ui.changeTextSize(by: -0.1) }.keyboardShortcut("-")
             Button("Actual Size") { ui.textScale = 1 }.keyboardShortcut("0")

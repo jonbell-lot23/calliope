@@ -11,6 +11,11 @@ final class ReaderUI {
         didSet { UserDefaults.standard.set(textScale, forKey: "textScale") }
     }
     var searching = false
+    /// Listen mode without the text: just the cover and the player.
+    var hideListenText = UserDefaults.standard.bool(forKey: "hideListenText") {
+        didSet { UserDefaults.standard.set(hideListenText, forKey: "hideListenText") }
+    }
+    func toggleListenText() { withAnimation(.easeInOut(duration: 0.35)) { hideListenText.toggle() } }
     private(set) var step: Step?
     // MARK: home and navigation
 

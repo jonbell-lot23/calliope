@@ -50,10 +50,14 @@ struct FlowReaderView: NSViewRepresentable {
         let s = session
         let narrator = s.state.mode != .read ? s.narratorWord.flatMap { s.flow?.paragraph(forWord: $0) } : nil
         let preview = s.state.preview.flatMap { s.text?.resolve($0) }.flatMap { s.flow?.paragraph(forWord: $0) }
-        let following = s.state.mode == .both && s.state.follow
+        let karaoke = s.state.mode == .listen
+        // Listening always follows the narrator; Both follows until you scroll away.
+        let following = karaoke || (s.state.mode == .both && s.state.follow)
         c.narrator = narrator
         c.following = following
+        c.setKaraoke(karaoke)
         c.paint(preview: preview)
+        c.highlight(word: karaoke ? s.narratorWord : nil)
         if let r = s.scrollRequest, r.id != c.lastRequest {
             c.lastRequest = r.id
             if let p = s.flow?.paragraph(forWord: r.word) {
@@ -64,7 +68,8 @@ struct FlowReaderView: NSViewRepresentable {
             }
         } else if following, let n = narrator, n != c.lastFollowed, !c.userInteracting {
             c.lastFollowed = n
-            c.scroll(to: n, animated: true, force: false)
+            // Listening keeps the spoken paragraph on the same line of the screen.
+            c.scroll(to: n, animated: true, force: karaoke)
         }
         if let p = preview, p != c.lastPreview {
             c.lastPreview = p
@@ -181,10 +186,64 @@ struct FlowReaderView: NSViewRepresentable {
             guard painted != (narrator, preview) else { return }
             storage.beginEditing()
             setBackground(painted.narrator, nil); setBackground(painted.preview, nil)
-            setBackground(narrator, Theme.narratorParagraph)
+            // Karaoke marks the spoken paragraph with ink, not a wash.
+            if !karaoke { setBackground(narrator, Theme.narratorParagraph) }
             if preview != narrator { setBackground(preview, Theme.previewParagraph) }
+            if karaoke, painted.narrator != narrator { inkKaraoke(from: painted.narrator, to: narrator) }
             storage.endEditing()
             painted = (narrator, preview)
+        }
+
+        // MARK: karaoke (Listen)
+
+        private(set) var karaoke = false
+        private var litWord: NSRange?
+
+        /// Listen mode: what's been read is softer, what's to come softer still, the spoken paragraph in full ink.
+        func setKaraoke(_ on: Bool) {
+            guard on != karaoke, let storage = tv?.textStorage, storage.length > 0 else { return }
+            karaoke = on
+            storage.beginEditing()
+            let all = NSRange(location: 0, length: storage.length)
+            if on {
+                storage.addAttribute(.foregroundColor, value: Theme.inkUpcoming, range: all)
+                if let r = range(narrator) {
+                    storage.addAttribute(.foregroundColor, value: Theme.inkSpoken, range: NSRange(location: 0, length: r.location))
+                    storage.addAttribute(.foregroundColor, value: Theme.ink, range: r)
+                    storage.removeAttribute(.backgroundColor, range: r)
+                }
+            } else {
+                storage.addAttribute(.foregroundColor, value: Theme.ink, range: all)
+                if let w = litWord { storage.removeAttribute(.backgroundColor, range: w); litWord = nil }
+                painted = (nil, painted.preview)
+            }
+            storage.endEditing()
+        }
+
+        /// Moves the full ink from one paragraph to the next, touching only those two (and any skipped between).
+        private func inkKaraoke(from old: Int?, to new: Int?) {
+            guard let storage = tv?.textStorage, let flow = session.flow else { return }
+            if let o = old, let n = new, n > o, n - o < 40 {
+                let a = flow.paragraphs[o].range.location, b = flow.paragraphs[n].range.location
+                storage.addAttribute(.foregroundColor, value: Theme.inkSpoken, range: NSRange(location: a, length: b - a))
+            } else if let n = new, let r = range(n) {
+                // A jump: repaint before and after.
+                storage.addAttribute(.foregroundColor, value: Theme.inkSpoken, range: NSRange(location: 0, length: r.location))
+                storage.addAttribute(.foregroundColor, value: Theme.inkUpcoming, range: NSRange(location: NSMaxRange(r), length: storage.length - NSMaxRange(r)))
+            }
+            if let r = range(new) { storage.addAttribute(.foregroundColor, value: Theme.ink, range: r) }
+        }
+
+        /// The word being spoken, softly marked; only the old and new word ranges change.
+        func highlight(word: Int?) {
+            guard let storage = tv?.textStorage, storage.length > 0 else { return }
+            let r = word.flatMap { session.flow?.range(ofWord: $0) }
+            guard r != litWord else { return }
+            storage.beginEditing()
+            if let old = litWord, NSMaxRange(old) <= storage.length { storage.removeAttribute(.backgroundColor, range: old) }
+            if let r, NSMaxRange(r) <= storage.length { storage.addAttribute(.backgroundColor, value: Theme.spokenWord, range: r) }
+            storage.endEditing()
+            litWord = r
         }
 
         // MARK: geometry

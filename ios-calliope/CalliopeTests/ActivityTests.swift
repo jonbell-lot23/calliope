@@ -217,3 +217,16 @@ final class FlowPunctuationTests: XCTestCase {
         XCTAssertFalse(FlowText.isOpeningOnly("“Hello"))
     }
 }
+
+final class FlowWordRangeTests: XCTestCase {
+    func testWordRangesPointAtTheirWords() {
+        var f = FlowText()
+        f.string = "Hello there,\nnext line"
+        f.wordStarts = [0, 6, 13, 18]
+        let ns = f.string as NSString
+        XCTAssertEqual(ns.substring(with: f.range(ofWord: 0)!), "Hello")
+        XCTAssertEqual(ns.substring(with: f.range(ofWord: 1)!), "there,")
+        XCTAssertEqual(ns.substring(with: f.range(ofWord: 3)!), "line")
+        XCTAssertNil(f.range(ofWord: 9))
+    }
+}

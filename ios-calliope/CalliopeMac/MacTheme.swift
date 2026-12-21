@@ -21,6 +21,11 @@ enum Theme {
     static let previewParagraph = dynamic(light: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18),
                                           dark: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18))
     static let ink = NSColor.labelColor
+    /// Listen mode: text already spoken, text still to come, and the word being spoken.
+    static let inkSpoken = NSColor.labelColor.withAlphaComponent(0.5)
+    static let inkUpcoming = NSColor.labelColor.withAlphaComponent(0.32)
+    static let spokenWord = dynamic(light: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.45),
+                                    dark: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.3))
 }
 
 /// A simple typographic cover when there's no PDF to draw one from.
