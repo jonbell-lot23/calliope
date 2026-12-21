@@ -65,5 +65,11 @@ Built for focus:
   a chime plays and you see how far you got.
 - Keyboard first: Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close or leave focus,
   B back to narrator, ⌘F search, ⌘1–3 Read/Listen/Both, ⌘= / ⌘- text size, ⌘[ / ⌘] speed.
-- Add books with ⌘O or by dropping the PDF, audio and `.words.json` onto the window. Your hosted books can be
-  downloaded from the sidebar. Everything lives in `~/Library/Application Support/Calliope`.
+- Add books with ⌘O or by dropping the PDF, audio and `.words.json` onto the window, or drop a whole book
+  folder (also onto the Dock icon). **Import Books from a Folder…** (⇧⌘O) takes a folder of book folders, such
+  as this repo's `books/`, and adds every book in it; files are copied, never moved, and books already in the
+  library are skipped. Title and author come from the folder's `calliope.json`, else the web reader's
+  `books.json`, else the folder name. Your hosted books can be downloaded from the sidebar. Everything lives in
+  `~/Library/Application Support/Calliope`.
+- The optional private `reading-plan.json` (see `ReadingPlan.swift`) shows at the top of the sidebar when it is
+  in that folder, as on the iPhone; it is never part of this repository.

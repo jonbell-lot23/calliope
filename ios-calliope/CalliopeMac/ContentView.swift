@@ -23,7 +23,7 @@ struct ContentView: View {
         .onChange(of: ui.focusMode) { _, on in
             withAnimation(.easeInOut(duration: 0.3)) { columns = on ? .detailOnly : .automatic }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes, allowsMultipleSelection: true) { r in
+        .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
         }
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
@@ -44,14 +44,40 @@ struct ContentView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .calliopeImport)) { _ in importing = true }
+        .onReceive(NotificationCenter.default.publisher(for: .calliopeImportFolders)) { n in
+            if let urls = n.object as? [URL] { add(urls) } else { chooseLibraryFolder() }
+        }
         .onAppear { keys.install(model: model, ui: ui) }
         .sheet(item: Binding(get: { ui.summary }, set: { ui.summary = $0 })) { s in
             SessionSummaryView(summary: s)
         }
     }
 
-    /// A PDF, its audio and its .words.json, chosen or dropped together, become one book.
+    /// "Import Books from a Folder…": every book folder inside the chosen folder, copied in one go.
+    private func chooseLibraryFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Import"
+        panel.message = "Choose a book folder, or a folder of book folders. Files are copied; the originals stay put."
+        if panel.runModal() == .OK { add(panel.urls) }
+    }
+
+    /// Folders are imported whole (copied). Otherwise a PDF, its audio and its .words.json,
+    /// chosen or dropped together, become one book.
     private func add(_ urls: [URL]) {
+        let folders = urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+        if !folders.isEmpty {
+            Task { @MainActor in
+                let report = await model.importFolders(folders)
+                let added = report.filter { $0.hasPrefix("Added ") }.count
+                let other = report.filter { !$0.hasPrefix("Added ") }
+                importStatus = report.isEmpty ? "No books found in that folder."
+                    : ([added > 0 ? "Added \(added) book\(added == 1 ? "" : "s")." : nil].compactMap { $0 } + other).joined(separator: "\n")
+            }
+            return
+        }
         let urls = urls.filter { ImportCoordinator.role(of: $0) != nil }
         guard !urls.isEmpty else { importStatus = "Drop a PDF, its MP3 or M4A audio, and its .words.json together."; return }
         Task { @MainActor in
@@ -85,6 +111,7 @@ struct LibrarySidebar: View {
     var body: some View {
         @Bindable var model = model
         List(selection: $model.selectedBook) {
+            if let plan = model.readingPlan { MacReadingPlanSection(plan: plan) }
             Section("Library") {
                 ForEach(model.store.books.sorted { ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt) }) { b in
                     BookRow(book: b).tag(b.id)
@@ -107,14 +134,15 @@ struct LibrarySidebar: View {
         .safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 6) {
                 if let s = model.inboxStatus ?? importStatus {
-                    Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(4)
                 }
                 Button { importing = true } label: { Label("Add Book…", systemImage: "plus") }
                     .buttonStyle(.borderless)
-                Text("Or drop a PDF with its audio and transcript here.").font(.caption2).foregroundStyle(.tertiary)
+                Text("Or drop a book folder, or a PDF with its audio and transcript, here.").font(.caption2).foregroundStyle(.tertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
+            .background(.bar)
         }
         .overlay {
             if model.store.books.isEmpty && model.downloadableBooks.isEmpty {

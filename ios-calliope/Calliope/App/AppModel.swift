@@ -58,28 +58,112 @@ final class AppModel {
             }
             // A half-copied audiobook is shorter than its transcript says. Leave it until it's whole.
             if await Self.audioLooksIncomplete(media) { continue }
-            struct Meta: Decodable { var title: String?; var author: String? }
-            let meta = (try? Data(contentsOf: folder.appendingPathComponent("calliope.json"))).flatMap { try? JSONDecoder().decode(Meta.self, from: $0) }
-            let name = meta?.title ?? ImportCoordinator.titleFromFilename(folder.lastPathComponent)
+            let name = Self.folderMeta(folder).title
             inboxStatus = "Adding \(name)…"
             do {
-                var d = try await importer.stage(media, move: true) { _ in }
-                d.title = name
-                if let a = meta?.author { d.author = a }
-                let book = try importer.commit(d)
-                store.add(book)
-                replaceShorterCopies(of: book)
-                let cover = folder.appendingPathComponent("cover.jpg")
-                if fm.fileExists(atPath: cover.path) {
-                    try? fm.createDirectory(at: CoverStore.url(for: book.id).deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try? fm.copyItem(at: cover, to: CoverStore.url(for: book.id))
-                }
+                _ = try await importBookFolder(folder, move: true)
                 try? fm.removeItem(at: folder)
             } catch {
                 inboxStatus = "“\(name)” couldn’t be added: \(error.localizedDescription)"
                 try? await Task.sleep(for: .seconds(4))
             }
         }
+    }
+
+    enum FolderImportResult: Sendable { case added(Book), alreadyInLibrary(String), noMedia }
+
+    /// One book folder (PDF, audio, optional .words.json, cover.jpg, calliope.json) becomes one book.
+    /// `move` is for Calliope's own inbox; anything the person chose is copied and left where it was.
+    @discardableResult
+    func importBookFolder(_ folder: URL, move: Bool) async throws -> FolderImportResult {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        let media = files.filter {
+            (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
+                && ImportCoordinator.role(of: $0) != nil && $0.lastPathComponent != "calliope.json"
+        }
+        guard media.contains(where: { ImportCoordinator.role(of: $0) != .alignment }) else { return .noMedia }
+        let meta = Self.folderMeta(folder)
+        if !move, let existing = store.books.first(where: { ReadingPlan.normalize($0.title) == ReadingPlan.normalize(meta.title) && $0.hasAudio }) {
+            return .alreadyInLibrary(existing.title)
+        }
+        var d = try await importer.stage(media, move: move) { _ in }
+        if !move, let dup = store.duplicate(ofHashes: Set(([d.pdf].compactMap { $0 } + d.audio).map(\.sha256))) {
+            importer.discard(d)
+            return .alreadyInLibrary(dup.title)
+        }
+        d.title = meta.title
+        if let a = meta.author { d.author = a }
+        let book = try importer.commit(d)
+        store.add(book)
+        replaceShorterCopies(of: book)
+        let cover = folder.appendingPathComponent("cover.jpg")
+        if fm.fileExists(atPath: cover.path) {
+            try? fm.createDirectory(at: CoverStore.url(for: book.id).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? fm.copyItem(at: cover, to: CoverStore.url(for: book.id))
+        }
+        return .added(book)
+    }
+
+    /// Imports chosen folders, copying: a folder holding a book is one book; a folder of book folders is all of them.
+    /// Returns one line per book for the person to read.
+    func importFolders(_ urls: [URL]) async -> [String] {
+        let fm = FileManager.default
+        var books: [URL] = []
+        for u in urls {
+            let scoped = u.startAccessingSecurityScopedResource()
+            defer { if scoped { u.stopAccessingSecurityScopedResource() } }
+            let kids = (try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+            if kids.contains(where: { ImportCoordinator.role(of: $0) == .pdf || ImportCoordinator.role(of: $0) == .audio }) {
+                books.append(u)
+            } else {
+                books += kids.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            }
+        }
+        var report: [String] = []
+        for f in books {
+            let name = Self.folderMeta(f).title
+            inboxStatus = "Adding \(name)…"
+            do {
+                switch try await importBookFolder(f, move: false) {
+                case .added(let b): report.append("Added \(b.title)")
+                case .alreadyInLibrary(let t): report.append("\(t) is already in your library")
+                case .noMedia: report.append("\(f.lastPathComponent): no PDF or audio inside")
+                }
+            } catch {
+                report.append("\(name) couldn’t be added: \(error.localizedDescription)")
+            }
+        }
+        inboxStatus = nil
+        cancelRedundantDownloads()
+        return report
+    }
+
+    /// A hosted book that is now in the library needn't keep downloading.
+    func cancelRedundantDownloads() {
+        let offered = Set(downloadableBooks.map(\.slug))
+        for c in catalog.books where catalog.status[c.slug] != nil && !offered.contains(c.slug) {
+            catalog.cancel(c)
+            try? FileManager.default.removeItem(at: CatalogDownloader.partDir(c))
+        }
+    }
+
+    /// Title and author from the folder's calliope.json, else from a books.json beside the folder's parent
+    /// (the web reader's list), else from the folder name.
+    nonisolated static func folderMeta(_ folder: URL) -> (title: String, author: String?) {
+        struct Meta: Decodable { var title: String?; var author: String?; var pdf: String? }
+        if let m = (try? Data(contentsOf: folder.appendingPathComponent("calliope.json"))).flatMap({ try? JSONDecoder().decode(Meta.self, from: $0) }),
+           let t = m.title { return (t, m.author) }
+        var dir = folder.deletingLastPathComponent()
+        for _ in 0..<2 {
+            let list = dir.appendingPathComponent("books.json")
+            if let all = (try? Data(contentsOf: list)).flatMap({ try? JSONDecoder().decode([Meta].self, from: $0) }),
+               let m = all.first(where: { ($0.pdf as NSString?)?.deletingLastPathComponent.hasSuffix("/" + folder.lastPathComponent) == true }),
+               let t = m.title { return (t, m.author) }
+            dir = dir.deletingLastPathComponent()
+        }
+        return (ImportCoordinator.titleFromFilename(folder.lastPathComponent), nil)
     }
 
     /// Opening always restores a paused session; a newer open cancels an older one.

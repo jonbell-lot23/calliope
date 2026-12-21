@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct CalliopeMacApp: App {
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var ui = ReaderUI()
     @Environment(\.scenePhase) private var phase
@@ -37,6 +38,8 @@ struct CalliopeCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Add Book…") { NotificationCenter.default.post(name: .calliopeImport, object: nil) }
                 .keyboardShortcut("o")
+            Button("Import Books from a Folder…") { NotificationCenter.default.post(name: .calliopeImportFolders, object: nil) }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
         }
         CommandGroup(after: .textEditing) {
             Button("Find in Book…") { ui.searching = true }
@@ -97,4 +100,18 @@ struct CalliopeCommands: Commands {
 
 extension Notification.Name {
     static let calliopeImport = Notification.Name("calliopeImport")
+    /// object: [URL] to import those folders, or nil to ask for one.
+    static let calliopeImportFolders = Notification.Name("calliopeImportFolders")
+}
+
+/// Folders dropped on the Dock icon (or `open -a Calliope <folder>`) are imported like a dropped folder.
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let folders = urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+        guard !folders.isEmpty else { return }
+        // The window may still be opening on a cold launch; give it a moment to start listening.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            NotificationCenter.default.post(name: .calliopeImportFolders, object: folders)
+        }
+    }
 }

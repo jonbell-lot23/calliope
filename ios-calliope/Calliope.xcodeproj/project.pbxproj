@@ -39,6 +39,7 @@
 		69A4DFB2A189467A9E41D6CB /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9973647B48010F03D7F0E7 /* CoreTests.swift */; };
 		6AC7B22838412B636A66DACD /* ImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25821A90E63915776BA8BA6 /* ImportTests.swift */; };
 		6E93139F12D784C9C27E6C3F /* MacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48F2144E424196AF87178C18 /* MacTheme.swift */; };
+		6EE4629A53E9BD90B5A38AB6 /* ReadingPlanSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5719C1693B004F8BFA213D /* ReadingPlanSidebar.swift */; };
 		7016774ECA1C99ED6FBC4FC1 /* sample.words.json in Resources */ = {isa = PBXBuildFile; fileRef = 96C0C3080140CA679DA0F867 /* sample.words.json */; };
 		7AB7C445591FC4E22B7CD610 /* BookText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7299387F3FC0974083379AC8 /* BookText.swift */; };
 		7C834EFAA0CC856FA14A5DF0 /* sample.words.json in Resources */ = {isa = PBXBuildFile; fileRef = F78983CE3D7CAC03DFB032EB /* sample.words.json */; };
@@ -127,6 +128,7 @@
 		96C0C3080140CA679DA0F867 /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
 		996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = sample.mp3; sourceTree = "<group>"; };
 		9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9E5719C1693B004F8BFA213D /* ReadingPlanSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPlanSidebar.swift; sourceTree = "<group>"; };
 		A63222A0C0DCBF32EE81B9F8 /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
 		B3E3D3BCA06C95237CA1B2A9 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		C08E554E899D25C11DB061D5 /* PDFReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFReaderView.swift; sourceTree = "<group>"; };
@@ -243,6 +245,7 @@
 				48F2144E424196AF87178C18 /* MacTheme.swift */,
 				8323622BB378C54A19954962 /* ReaderPane.swift */,
 				6EB8C7429030381908D0D136 /* ReaderUI.swift */,
+				9E5719C1693B004F8BFA213D /* ReadingPlanSidebar.swift */,
 				C1038C543236B4DA7B2E5DDE /* SearchView.swift */,
 				D40A23880793BA73387BE739 /* TransportBar.swift */,
 			);
@@ -487,6 +490,7 @@
 				C49A1131C294961960C6EEC4 /* ReaderSession.swift in Sources */,
 				D15D8B90D2559E8133B30DD3 /* ReaderUI.swift in Sources */,
 				42068C42F421915587DE5172 /* ReadingPlan.swift in Sources */,
+				6EE4629A53E9BD90B5A38AB6 /* ReadingPlanSidebar.swift in Sources */,
 				A61B646B2F7B0775F455F794 /* SearchView.swift in Sources */,
 				5B06F983FC3CF8F8A6218E8C /* SessionState.swift in Sources */,
 				58B14580DF102485AA4A1687 /* Transcript.swift in Sources */,
