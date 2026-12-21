@@ -108,3 +108,18 @@ final class PlaceSyncTests: XCTestCase {
         XCTAssertEqual(r[mac.id]?.state.narratorTime, 500)
     }
 }
+
+final class ChapterNumberTests: XCTestCase {
+    func testChaptersUseTheirOwnNumbers() {
+        XCTAssertEqual(Chapters.number(in: "CHAPTER 8"), 8)
+        XCTAssertEqual(Chapters.number(in: "Chapter Eight"), 8)
+        XCTAssertEqual(Chapters.number(in: "3. The Gathering"), 3)
+        XCTAssertNil(Chapters.number(in: "Introduction"))
+        let cs = [Chapter(title: "Introduction", firstWord: 0), Chapter(title: "CHAPTER 7", firstWord: 10),
+                  Chapter(title: "CHAPTER 8", firstWord: 20), Chapter(title: "CHAPTER 9", firstWord: 30)]
+        XCTAssertEqual(Chapters.position(2, in: cs).number, 8)
+        XCTAssertEqual(Chapters.position(2, in: cs).of, 9)
+        XCTAssertEqual(Chapters.position(0, in: cs).number, 1)
+        XCTAssertEqual(Chapters.position(0, in: cs).of, 4)
+    }
+}

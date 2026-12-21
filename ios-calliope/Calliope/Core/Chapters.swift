@@ -63,6 +63,27 @@ enum Chapters {
         return out
     }
 
+    /// The number a chapter calls itself ("CHAPTER 8", "Chapter Eight", "8. Home"), if it does.
+    static func number(in title: String) -> Int? {
+        let t = title.lowercased().trimmingCharacters(in: .whitespaces)
+        let words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+                     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+        var rest = Substring(t)
+        if rest.hasPrefix("chapter") { rest = rest.dropFirst(7).drop { $0 == " " } }
+        else if !(rest.first?.isNumber ?? false) { return nil }
+        let token = rest.prefix { $0.isLetter || $0.isNumber }
+        if let n = Int(token) { return n }
+        if let i = words.firstIndex(of: String(token)) { return i + 1 }
+        return nil
+    }
+
+    /// "Chapter 8 of 12": the book's own numbering when its chapters name themselves, else their order.
+    static func position(_ index: Int, in chapters: [Chapter]) -> (number: Int, of: Int) {
+        let nums = chapters.map { number(in: $0.title) }
+        if let n = nums[index], let most = nums.compactMap({ $0 }).max(), most >= n { return (n, most) }
+        return (index + 1, chapters.count)
+    }
+
     /// The chapter holding a word, and how far through it (0–1) the word is.
     static func locate(_ word: Int, in chapters: [Chapter], wordCount: Int) -> (index: Int, progress: Double)? {
         guard let i = chapters.lastIndex(where: { $0.firstWord <= word }) else { return nil }
