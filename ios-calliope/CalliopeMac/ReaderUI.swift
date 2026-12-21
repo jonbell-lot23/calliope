@@ -77,6 +77,33 @@ final class ReaderUI {
         }
     }
 
+    /// Where you are now, saved so the next launch comes straight back here.
+    func route(model: AppModel) -> AppRoute {
+        if showingActivity { return .activity }
+        if showingLibrary { return .library }
+        if !showingHome, let id = model.session?.book.id { return .reader(book: id) }
+        return .home
+    }
+
+    /// Launch: back where you were, with no Home first and no transition. A book you were reading opens at
+    /// your place in its mode, paused.
+    func restore(_ r: AppRoute, model: AppModel) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            switch r {
+            case .home: break
+            case .library: showingLibrary = true
+            case .activity: showingActivity = true
+            case .reader(let id):
+                pendingStart = .keepReading
+                if model.selectedBook != id { model.selectedBook = id }
+                showingHome = false
+                toolbarShown = true
+            }
+        }
+    }
+
     /// Home ⇄ reader: one eased motion, or a short cross-fade with Reduce Motion on.
     static var homeAnimation: Animation {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : .timingCurve(0.45, 0, 0.2, 1, duration: 0.55)

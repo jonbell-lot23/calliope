@@ -127,6 +127,8 @@ struct HomeView: View {
     private func choose() {
         guard model.session == nil else { return }
         let store = model.store
+        // The book you were in when Calliope last closed comes first.
+        if let id = AppRoute.load()?.bookID, store.book(id) != nil { model.selectedBook = id; return }
         var book: Book?
         var newest = Date.distantPast
         for b in store.books {

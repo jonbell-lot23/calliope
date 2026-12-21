@@ -41,7 +41,8 @@ struct ReaderView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                SyncOfferBanner(bookID: session.book.id)
                 if session.state.preview != nil {
                     PreviewCard(session: session)
                         .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))

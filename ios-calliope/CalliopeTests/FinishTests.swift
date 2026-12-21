@@ -221,3 +221,27 @@ final class ReadingRecordsTests: XCTestCase {
         XCTAssertFalse(empty.records.contains { $0.broken })
     }
 }
+
+final class AppRouteTests: XCTestCase {
+    func testRoutesSaveAndLoad() {
+        let d = UserDefaults(suiteName: "route-\(UUID().uuidString)")!
+        XCTAssertNil(AppRoute.load(from: d))
+        let id = UUID()
+        for r in [AppRoute.home, .library, .activity, .reader(book: id)] {
+            r.save(to: d)
+            XCTAssertEqual(AppRoute.load(from: d), r)
+        }
+    }
+
+    func testAMissingBookGoesHome() {
+        let d = UserDefaults(suiteName: "route-\(UUID().uuidString)")!
+        let id = UUID()
+        AppRoute.reader(book: id).save(to: d)
+        XCTAssertEqual(AppRoute.launch(books: [], defaults: d), .home)
+        let b = Book(id: id, title: "T", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: d), .reader(book: id))
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: UserDefaults(suiteName: "route-\(UUID().uuidString)")!), .home)
+        d.set(Data("nonsense".utf8), forKey: AppRoute.key)
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: d), .home)
+    }
+}

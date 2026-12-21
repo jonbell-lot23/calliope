@@ -6,11 +6,23 @@ struct PhoneRoot: View {
     @Environment(AppModel.self) private var model
     @State private var reading = false
     @State private var library = false
+    @State private var activity = false
+    @State private var restored = false
     @Namespace private var zoom
+    @Environment(\.scenePhase) private var phase
+
+    /// Where you are, saved on every change and whenever the app goes to the background, so a launch (even
+    /// after the system closed Calliope) comes straight back here.
+    private var route: AppRoute {
+        if activity { return .activity }
+        if library { return .library }
+        if reading, let id = model.session?.book.id { return .reader(book: id) }
+        return .home
+    }
 
     var body: some View {
         NavigationStack {
-            PhoneHome(reading: $reading, library: $library, zoom: zoom)
+            PhoneHome(reading: $reading, library: $library, showingActivity: $activity, zoom: zoom)
                 .navigationDestination(isPresented: $reading) {
                     if let s = model.session {
                         ReaderView(session: s)
@@ -19,9 +31,28 @@ struct PhoneRoot: View {
                     }
                 }
         }
-        #if DEBUG
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("-showLibrary") { library = true } }
-        #endif
+        .onAppear {
+            guard !restored else { return }
+            restored = true
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-showLibrary") { library = true; return }
+            #endif
+            // No Home first and no zoom: straight into the book (paused, at your place), the library or Activity.
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) {
+                switch AppRoute.launch(books: model.store.books) {
+                case .home: break
+                case .library: library = true
+                case .activity: activity = true
+                case .reader(let id):
+                    if model.selectedBook != id { model.selectedBook = id }
+                    reading = true
+                }
+            }
+        }
+        .onChange(of: route) { _, r in if restored { r.save() } }
+        .onChange(of: phase) { _, _ in if restored { route.save() } }
         .fullScreenCover(isPresented: $library) {
             LibraryView(onOpen: { id in
                 library = false
@@ -36,11 +67,11 @@ struct PhoneRoot: View {
 struct PhoneHome: View {
     @Binding var reading: Bool
     @Binding var library: Bool
+    @Binding var showingActivity: Bool
     let zoom: Namespace.ID
     @Environment(AppModel.self) private var model
     @Environment(ActivityStore.self) private var activity
     @State private var chapters: (UUID, [Chapter])?
-    @State private var showingActivity = false
 
     var body: some View {
         ZStack {
@@ -174,6 +205,8 @@ struct PhoneHome: View {
     private func choose() {
         guard model.session == nil else { return }
         let store = model.store
+        // The book you were in when Calliope last closed comes first.
+        if let id = AppRoute.load()?.bookID, store.book(id) != nil { model.selectedBook = id; return }
         var book: Book?, newest = Date.distantPast
         for b in store.books {
             let d = [activity.lastRead(b.id), model.syncSeen[b.id]?.date, store.states[b.id]?.updatedAt].compactMap { $0 }.max()
