@@ -21,6 +21,32 @@ enum CoverTrim {
         return image.cropping(to: rect) ?? image
     }
 
+    /// A cover laid out on a page with a pale margin all round (an EPUB's cover page): crops to the picture.
+    /// Only when every side has the margin and what's left is book-shaped, so a cover that is itself pale
+    /// at the edges is left alone.
+    static func trimMatte(_ image: CGImage) -> CGImage {
+        guard let px = Pixels(image) else { return image }
+        let w = px.width, h = px.height
+        func pale(_ line: [Double]) -> Bool {
+            guard !line.isEmpty else { return false }
+            let mean = line.reduce(0, +) / Double(line.count)
+            let sd = (line.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(line.count)).squareRoot()
+            return mean > 0.85 && sd < 0.03
+        }
+        let maxX = Int(Double(w) * 0.35), maxY = Int(Double(h) * 0.35)
+        var top = 0, bottom = 0, left = 0, right = 0
+        while top < maxY, pale(px.row(top)) { top += 1 }
+        while bottom < maxY, pale(px.row(h - 1 - bottom)) { bottom += 1 }
+        while left < maxX, pale(px.column(left)) { left += 1 }
+        while right < maxX, pale(px.column(w - 1 - right)) { right += 1 }
+        let minEdge = 3
+        guard top >= minEdge, bottom >= minEdge, left >= minEdge, right >= minEdge else { return image }
+        let cw = w - left - right, ch = h - top - bottom
+        let aspect = Double(cw) / Double(max(ch, 1))
+        guard (0.5...0.85).contains(aspect), cw > w / 3 else { return image }
+        return image.cropping(to: CGRect(x: left, y: top, width: cw, height: ch)) ?? image
+    }
+
     /// A line is border when it is dark and even, unlike the picture a little further in.
     static func isBorder(_ line: [Double], interior: [Double]) -> Bool {
         guard !line.isEmpty else { return false }

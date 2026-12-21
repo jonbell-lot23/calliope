@@ -16,7 +16,9 @@ struct MotivationView<Export: View>: View {
     static var calendar: Calendar { ActivityView.calendar }
 
     var body: some View {
-        let r = ReadingRecords.build(summary: activity.summary, log: activity.log, calendar: Self.calendar)
+        let sittings = SittingSnapshot.build(activity.sessions).sittings
+        let r = ReadingRecords.build(summary: activity.summary, log: activity.log, sittings: sittings, calendar: Self.calendar)
+        let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
             Hero(r: r)
             VStack(alignment: .leading, spacing: 14) {
@@ -42,6 +44,7 @@ struct MotivationView<Export: View>: View {
                 if columns >= 3 { PagesChart(r: r).frame(maxWidth: .infinity, alignment: .leading) }
             }
             if columns < 3 { PagesChart(r: r) }
+            SessionChart(stats: stats)
             HStack {
                 Spacer()
                 export()
@@ -296,6 +299,68 @@ private struct Swatch: View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
             Text(text).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// How long your sessions last, week by week: the average per week as bars, this week in the accent, with a
+/// dashed line for your overall average. Named by numbers in the heading, not a legend.
+private struct SessionChart: View {
+    let stats: SittingStats
+
+    struct Week: Identifiable { var id: Int; var minutes: Double; var current: Bool }
+
+    var body: some View {
+        let weekly = stats.weekly(12)
+        let weeks = weekly.enumerated().map { Week(id: $0.offset, minutes: $0.element ?? 0, current: $0.offset == weekly.count - 1) }
+        let overall = SittingStats.mean(stats.all)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Average session").font(.system(.title2, design: .serif).weight(.semibold))
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+            }
+            if stats.isEmpty {
+                Text("Each time you sit down to read becomes a session here. Longer sessions, week by week, are the trend to grow.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Chart {
+                    ForEach(weeks) { w in
+                        BarMark(x: .value("Week", w.id), y: .value("Minutes", w.minutes), width: .ratio(0.7))
+                            .foregroundStyle(w.current ? Theme.accent : Theme.accent.opacity(0.35))
+                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                    }
+                    if let overall {
+                        RuleMark(y: .value("Average", overall))
+                            .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                            .annotation(position: .top, alignment: .leading, spacing: 2) {
+                                Text("Your average \(HomeFacts.sitting(overall))").font(.caption).foregroundStyle(.secondary)
+                            }
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: [0, 11]) { v in
+                        AxisValueLabel { Text((v.as(Int.self) ?? 0) == 11 ? "This week" : "12 weeks ago").font(.caption) }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { v in
+                        AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+                        AxisValueLabel { if let m = v.as(Double.self) { Text(Minutes.short(m)).font(.caption2) } }
+                    }
+                }
+                .frame(height: 160)
+                .accessibilityLabel("Average session length for each of the last twelve weeks")
+            }
+        }
+    }
+
+    private var detail: String {
+        let now = stats.weekAverage, before = stats.priorWeekAverage
+        switch (now, before) {
+        case let (n?, b?): return "\(HomeFacts.sitting(n)) this week · \(HomeFacts.sitting(b)) last week"
+        case let (n?, nil): return "\(HomeFacts.sitting(n)) this week"
+        case let (nil, b?): return "\(HomeFacts.sitting(b)) last week. Sit down today to start this week’s."
+        default: return "Sessions of 20 seconds or more count; pauses under two minutes join them."
         }
     }
 }

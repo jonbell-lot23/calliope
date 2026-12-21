@@ -159,7 +159,8 @@ private struct HomeChrome: View {
     var body: some View {
         let book = session.book
         let home = ui.showingHome
-        let place = HomePlace(book: book, state: model.store.state(for: book.id), session: session, ui: ui)
+        let place = HomePlace(book: book, state: model.store.state(for: book.id), session: session, ui: ui,
+                              averageSitting: activity.averageSitting(book: book.id))
         ZStack(alignment: .topLeading) {
             // Quiet bands so the facts line and the button sit on paper, not over text.
             VStack(spacing: 0) {
@@ -175,9 +176,9 @@ private struct HomeChrome: View {
             .opacity(home ? 1 : 0)
             .allowsHitTesting(false)
 
-            HStack(spacing: 8) {
-                Text(place.facts.joined(separator: "  ·  "))
-                if let r = recency(book) { Image(systemName: r.icon).help(r.text) }
+            HStack(spacing: 10) {
+                HomeFactsBlock(facts: place.facts, inline: true)
+                if let r = recency(book) { Image(systemName: r.icon).foregroundStyle(.secondary).help(r.text) }
             }
             .font(Self.uiFont)
             .foregroundStyle(.secondary)
@@ -243,14 +244,15 @@ private struct HomeChrome: View {
 /// The facts line: chapter, and minutes left in it and in the book, at your speed.
 @MainActor
 struct HomePlace {
-    var facts: [String] = []
+    var facts = HomeFacts()
 
-    init(book: Book, state: ReadingState, session: ReaderSession?, ui: ReaderUI) {
+    init(book: Book, state: ReadingState, session: ReaderSession?, ui: ReaderUI, averageSitting: Double? = nil) {
+        facts.averageSitting = averageSitting
         let audioPlace = book.hasAudio && state.mode != .read
         let speed = max(state.speed, 0.5)
         guard let s = session, !s.isLoading, let text = s.text, !text.isEmpty else {
             if book.hasAudio, book.totalDuration > 0 {
-                facts = [Self.minutes((book.totalDuration - state.narratorTime) / speed) + " left in the book"]
+                facts.bookLeft = (book.totalDuration - state.narratorTime) / speed
             }
             return
         }
@@ -269,13 +271,15 @@ struct HomePlace {
         let chapters = ui.chapters(for: s)
         if let (i, _) = Chapters.locate(word, in: chapters, wordCount: text.words.count) {
             let pos = Chapters.position(i, in: chapters)
-            facts.append("Chapter \(pos.number) of \(pos.of)")
+            facts.chapter = pos.number; facts.chapters = pos.of
+            let start = chapters[i].firstWord
             let end = i + 1 < chapters.count ? chapters[i + 1].firstWord : text.words.count
+            facts.chapterProgress = Double(word - start) / Double(max(1, end - start))
             let chapterEnd = i + 1 < chapters.count ? time(end) : book.totalDuration
-            facts.append(Self.minutes(left(from: book.hasAudio ? now : nil, to: chapterEnd, words: end - word)) + " left in this chapter")
+            facts.chapterLeft = left(from: book.hasAudio ? now : nil, to: chapterEnd, words: end - word)
         }
-        facts.append(Self.minutes(left(from: book.hasAudio ? now : nil, to: book.hasAudio ? book.totalDuration : nil,
-                                        words: text.words.count - word)) + " left in the book")
+        facts.bookLeft = left(from: book.hasAudio ? now : nil, to: book.hasAudio ? book.totalDuration : nil,
+                              words: text.words.count - word)
     }
 
     static func minutes(_ seconds: Double) -> String {

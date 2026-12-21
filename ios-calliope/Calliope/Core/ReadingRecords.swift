@@ -39,7 +39,8 @@ struct ReadingRecords: Equatable, Sendable {
     var dayOfYear = 1
     var hasAnyReading = false
 
-    static func build(summary: ActivitySummary, log: ActivityLog, today now: Date = .now, calendar c: Calendar) -> ReadingRecords {
+    static func build(summary: ActivitySummary, log: ActivityLog, sittings: [Sitting] = [], today now: Date = .now,
+                      calendar c: Calendar) -> ReadingRecords {
         var r = ReadingRecords()
         let todayKey = Streaks.key(now, calendar: c)
         let days = summary.days
@@ -54,6 +55,14 @@ struct ReadingRecords: Equatable, Sendable {
             r.bestDay = best.value.seconds / 60; r.bestDayOn = label(best.key)
         }
         r.records.append(Record(id: "day", title: "Longest day", best: r.bestDay, current: r.today, unit: .minutes, bestOn: r.bestDayOn))
+
+        // Longest session: today's longest sitting against every one before today.
+        let startOfToday = c.startOfDay(for: now)
+        let earlier = sittings.filter { $0.start < startOfToday }
+        let longest = earlier.max { $0.seconds < $1.seconds }
+        r.records.append(Record(id: "sitting", title: "Longest session", best: (longest?.seconds ?? 0) / 60,
+                                current: (sittings.filter { $0.start >= startOfToday }.map(\.seconds).max() ?? 0) / 60,
+                                unit: .minutes, bestOn: longest.map { df.string(from: $0.start) }))
 
         let streak = Double(Streaks.current(log, today: now, calendar: c))
         // The longest run that isn't the one going on now.

@@ -72,6 +72,7 @@ struct PhoneHome: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityStore.self) private var activity
     @State private var chapters: (UUID, [Chapter])?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ZStack {
@@ -89,44 +90,64 @@ struct PhoneHome: View {
 
     private func content(_ s: ReaderSession) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 18) {
-                CoverView(book: s.book, image: s.cover)
-                    .frame(width: 132, height: 198)
-                    .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
-                    .matchedTransitionSource(id: "cover", in: zoom)
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(facts(s), id: \.self) { Text($0) }
-                    if let o = model.syncOffers[s.book.id] {
-                        Button {
-                            model.adoptPlace(o.state)
-                            model.syncOffers[s.book.id] = nil
-                        } label: { Text("Pick up where you left off on \(o.source)") }
-                        .padding(.top, 4)
-                    }
-                }
-                .font(.footnote).foregroundStyle(.secondary)
+            // Cover and facts side by side; at the largest text sizes the facts go under the cover.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 14) { cover(s); facts(of: s) }
+            } else {
+                HStack(alignment: .top, spacing: 18) { cover(s); facts(of: s) }
             }
             page(s)
-            HStack(spacing: 12) {
-                Button { reading = true } label: {
-                    Text("Keep reading").font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-                Button { library = true } label: {
-                    Text("Library").font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
-                Button { showingActivity = true } label: {
-                    Image(systemName: "chart.bar.xaxis").font(.body.weight(.semibold)).padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Activity & Motivation")
-            }
-            .controlSize(.large)
-            .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
+            buttons
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
+    }
+
+    /// The trimmed cover at its own shape, no matte, a soft shadow.
+    private func cover(_ s: ReaderSession) -> some View {
+        let aspect = s.cover.map { $0.size.width / max($0.size.height, 1) } ?? 2 / 3
+        return CoverView(book: s.book, image: s.cover)
+            .aspectRatio(aspect, contentMode: .fit)
+            .frame(width: typeSize.isAccessibilitySize ? 110 : 124)
+            .shadow(color: .black.opacity(0.16), radius: 12, y: 6)
+            .matchedTransitionSource(id: "cover", in: zoom)
+    }
+
+    private func facts(of s: ReaderSession) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HomeFactsBlock(facts: homeFacts(s))
+            if let o = model.syncOffers[s.book.id] {
+                Button {
+                    model.adoptPlace(o.state)
+                    model.syncOffers[s.book.id] = nil
+                } label: { Text("Pick up where you left off on \(o.source)") }
+                .padding(.top, 4)
+            }
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Keep reading on its own row; Library and Activity beneath, equal. One height, one radius, and no
+    /// label ever wraps: where two don't fit side by side they stack.
+    private var buttons: some View {
+        VStack(spacing: 10) {
+            Button { reading = true } label: { HomeButtonLabel(text: "Keep reading", symbol: nil) }
+                .buttonStyle(HomeButtonStyle(primary: true))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { secondaryButtons }
+                VStack(spacing: 10) { secondaryButtons }
+            }
+        }
+    }
+
+    @ViewBuilder private var secondaryButtons: some View {
+        Button { library = true } label: { HomeButtonLabel(text: "Library", symbol: "books.vertical") }
+            .buttonStyle(HomeButtonStyle(primary: false))
+        Button { showingActivity = true } label: { HomeButtonLabel(text: "Activity", symbol: "chart.bar.xaxis") }
+            .buttonStyle(HomeButtonStyle(primary: false))
+            .accessibilityLabel("Activity & Motivation")
+            .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
     }
 
     /// The page you stopped on, in the reader's serif, your paragraph in full ink.
@@ -167,11 +188,14 @@ struct PhoneHome: View {
         return ((lo...hi).map { (flow.string as NSString).substring(with: flow.paragraphs[$0].range) }, pi - lo)
     }
 
-    /// "Chapter 8 of 8", "11 minutes left in this chapter", "21 minutes left in the book".
-    private func facts(_ s: ReaderSession) -> [String] {
+    /// Chapter, time left in it and in the book (at your speed), and your average sitting with this book.
+    private func homeFacts(_ s: ReaderSession) -> HomeFacts {
         let b = s.book, st = model.store.state(for: b.id), speed = max(st.speed, 0.5)
+        var f = HomeFacts()
+        f.averageSitting = activity.averageSitting(book: b.id)
         guard !s.isLoading, let text = s.text, !text.isEmpty else {
-            return b.hasAudio ? [Self.minutes((b.totalDuration - st.narratorTime) / speed) + " left in the book"] : []
+            if b.hasAudio { f.bookLeft = (b.totalDuration - st.narratorTime) / speed }
+            return f
         }
         let w = word(s)
         let now = b.hasAudio ? (st.mode != .read ? st.narratorTime : (s.time(forWord: w) ?? st.narratorTime)) : 0
@@ -180,18 +204,17 @@ struct PhoneHome: View {
             cs = Chapters.build(doc: s.doc, text: text, flow: s.flow)
             DispatchQueue.main.async { chapters = (s.id, cs) }
         }
-        var out: [String] = []
         if let (i, _) = Chapters.locate(w, in: cs, wordCount: text.words.count) {
             let pos = Chapters.position(i, in: cs)
-            out.append("Chapter \(pos.number) of \(pos.of)")
+            f.chapter = pos.number; f.chapters = pos.of
+            let startWord = cs[i].firstWord
             let endWord = i + 1 < cs.count ? cs[i + 1].firstWord : text.words.count
+            f.chapterProgress = Double(w - startWord) / Double(max(1, endWord - startWord))
             let end = b.hasAudio ? (i + 1 < cs.count ? s.time(forWord: endWord) : b.totalDuration) : nil
-            let left = end.map { max(0, $0 - now) / speed } ?? Double(endWord - w) / 250 * 60
-            out.append(Self.minutes(left) + " left in this chapter")
+            f.chapterLeft = end.map { max(0, $0 - now) / speed } ?? Double(endWord - w) / 250 * 60
         }
-        let bookLeft = b.hasAudio ? max(0, b.totalDuration - now) / speed : Double(text.words.count - w) / 250 * 60
-        out.append(Self.minutes(bookLeft) + " left in the book")
-        return out
+        f.bookLeft = b.hasAudio ? max(0, b.totalDuration - now) / speed : Double(text.words.count - w) / 250 * 60
+        return f
     }
 
     static func minutes(_ seconds: Double) -> String {
@@ -275,5 +298,35 @@ final class PhoneActivityTracker {
     func closeSession() {
         if let s = recorder.close() { store.record(s) }
         store.save()
+    }
+}
+
+/// A Home button's label: one line, never wrapped; shrinks a little before it would.
+private struct HomeButtonLabel: View {
+    let text: String
+    let symbol: String?
+    var body: some View {
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol) }
+            Text(text)
+        }
+        .font(.body.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+private struct HomeButtonStyle: ButtonStyle {
+    let primary: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(primary ? Color.white : Theme.accent)
+            .background(primary ? Theme.accent : Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(primary ? Color.clear : Theme.accent.opacity(0.18)))
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
