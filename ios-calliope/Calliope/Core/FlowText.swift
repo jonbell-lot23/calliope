@@ -32,6 +32,19 @@ struct FlowText: @unchecked Sendable {
 
     private struct Line { var start: Int; var end: Int; var minX: CGFloat; var maxX: CGFloat; var top: CGFloat }
 
+    /// Punctuation that belongs to the word before it: a closing quote or bracket, or a stray comma.
+    static func isClosingOnly(_ t: String) -> Bool {
+        !t.isEmpty && t.allSatisfy { "’”\"')]},.;:!?…—–".contains($0) }
+    }
+    /// The tail of a contraction split off by the PDF ("’s", "’re", "’d"): it belongs to the word before it.
+    static func isContractionTail(_ t: String) -> Bool {
+        t.range(of: #"^[’'](s|re|d|ll|ve|m|t)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    /// An opening quote or bracket on its own, which belongs to the word after it.
+    static func isOpeningOnly(_ t: String) -> Bool {
+        !t.isEmpty && t.allSatisfy { "“‘([{".contains($0) }
+    }
+
     static func build(text: BookText, doc: PDFDocument, isCancelled: () -> Bool = { false }) -> FlowText? {
         var out = FlowText()
         var s = ""
@@ -41,8 +54,19 @@ struct FlowText: @unchecked Sendable {
 
         func closeParagraph() {
             guard paraFirst >= 0, !pieces.isEmpty else { paraFirst = -1; pieces = []; return }
-            if !s.isEmpty { s += "\n"; utf16Count += 1 }
             let body = pieces.joined()
+            // A paragraph that is only punctuation belongs to the one before it.
+            if !out.paragraphs.isEmpty, body.trimmingCharacters(in: .whitespaces).allSatisfy({ !$0.isLetter && !$0.isNumber }) {
+                let add = body.trimmingCharacters(in: .whitespaces)
+                s += add
+                let n = (add as NSString).length
+                out.paragraphs[out.paragraphs.count - 1].range.length += n
+                out.paragraphs[out.paragraphs.count - 1].lastWord = lastWord
+                utf16Count += n
+                paraFirst = -1; pieces = []
+                return
+            }
+            if !s.isEmpty { s += "\n"; utf16Count += 1 }
             let len = (body as NSString).length
             let wordsIn = lastWord - paraFirst + 1
             let heading = wordsIn <= 8 && !(body.last.map { ".!?:;,\"”’)".contains($0) } ?? false)
@@ -98,11 +122,16 @@ struct FlowText: @unchecked Sendable {
             }
 
             var prevLine: Int? = nil
+            var glueNext = false
             for w in a..<b {
                 let li = lineOf(w)
                 if let li, dropped.contains(li) { continue }
+                let raw = text.text(of: w)
+                // Closing punctuation never starts a line or a paragraph: it stays with the word before it,
+                // and its own "line" (PDFKit often reports a quote glyph separately) isn't judged as one.
+                let closingOnly = (Self.isClosingOnly(raw) || Self.isContractionTail(raw)) && paraFirst >= 0
                 var newPara = paraFirst < 0
-                if let li, li != prevLine {
+                if let li, li != prevLine, !closingOnly {
                     let L = lines[li]
                     let indented = L.minX > left + box.width * 0.015
                     if let pl = prevLine {
@@ -119,14 +148,15 @@ struct FlowText: @unchecked Sendable {
                     prevLine = li
                 }
                 if newPara { closeParagraph(); paraFirst = w; paraPage = p }
-                var t = text.text(of: w).replacingOccurrences(of: "\u{00AD}", with: "")
+                var t = raw.replacingOccurrences(of: "\u{00AD}", with: "")
                 // Join a word hyphenated across a line break.
                 if let last = pieces.last, last.hasSuffix("-"), last.count > 2, t.first?.isLowercase == true,
                    lastWord >= 0, lineOf(lastWord) != li {
                     pieces[pieces.count - 1] = String(last.dropLast())
-                } else if !pieces.isEmpty {
+                } else if !pieces.isEmpty, !closingOnly, !glueNext {
                     t = " " + t
                 }
+                glueNext = Self.isOpeningOnly(raw)
                 pieces.append(t)
                 lastWord = w
             }

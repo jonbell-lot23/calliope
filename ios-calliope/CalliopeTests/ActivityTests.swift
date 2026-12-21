@@ -204,3 +204,16 @@ final class FurthestTests: XCTestCase {
         XCTAssertEqual(ChapterTitle.clean("Introduction ....... 12"), "Introduction")
     }
 }
+
+final class FlowPunctuationTests: XCTestCase {
+    func testClosingPunctuationAndContractionTailsStayWithTheWordBefore() {
+        for t in ["’", "”", ",", "’,", ".”", ")", "…"] { XCTAssertTrue(FlowText.isClosingOnly(t), t) }
+        for t in ["’s", "’re", "’d", "’ll", "’ve", "'s"] { XCTAssertTrue(FlowText.isContractionTail(t), t) }
+        for t in ["walk", "’Tis", "—H.", "“Hello"] {
+            XCTAssertFalse(FlowText.isClosingOnly(t), t)
+        }
+        XCTAssertFalse(FlowText.isContractionTail("’Tis"))
+        XCTAssertTrue(FlowText.isOpeningOnly("“"))
+        XCTAssertFalse(FlowText.isOpeningOnly("“Hello"))
+    }
+}
