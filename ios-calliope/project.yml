@@ -38,6 +38,9 @@ targets:
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.lot23.calliope]
         # Talk about your taste runs on Private Cloud Compute. Granted to the team (Kiwi, Parlando).
         com.apple.developer.private-cloud-compute: true
+        com.apple.security.application-groups: [group.com.lot23.calliope]
+    dependencies:
+      - target: CalliopeWidgets
     info:
       path: Calliope/Info.plist
       properties:
@@ -50,6 +53,54 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
         CFBundleDisplayName: Calliope
+  CalliopeWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CalliopeWidgets
+      - path: Calliope/Core/Sittings.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.widgets
+        INFOPLIST_KEY_CFBundleDisplayName: Calliope
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+    entitlements:
+      path: CalliopeWidgets/CalliopeWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.lot23.calliope]
+    info:
+      path: CalliopeWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Calliope
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  CalliopeMacWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: CalliopeWidgets
+      - path: Calliope/Core/Sittings.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.mac.widgets
+        INFOPLIST_KEY_CFBundleDisplayName: Calliope
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        SKIP_INSTALL: YES
+    entitlements:
+      path: CalliopeMacWidgets/CalliopeMacWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [P53TP5M578.com.lot23.calliope]
+    info:
+      path: CalliopeMacWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Calliope
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   CalliopeTests:
     type: bundle.unit-test
     platform: iOS
@@ -73,6 +124,8 @@ targets:
       - path: Calliope/SharedUI
       - path: Calliope/Resources/catalog.json
         buildPhase: resources
+    dependencies:
+      - target: CalliopeMacWidgets
     settings:
       base:
         PRODUCT_NAME: Calliope
@@ -93,6 +146,7 @@ targets:
         com.apple.developer.icloud-services: [CloudDocuments]
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.lot23.calliope]
         com.apple.developer.private-cloud-compute: true
+        com.apple.security.application-groups: [P53TP5M578.com.lot23.calliope]
   CalliopeMacTests:
     type: bundle.unit-test
     platform: macOS

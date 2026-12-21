@@ -226,7 +226,10 @@ final class ActivityStore {
         return all
     }
 
-    private func rebuild() { summary = ActivitySummary.build(Array(merged().values), device: device) }
+    private func rebuild() {
+        summary = ActivitySummary.build(Array(merged().values), device: device)
+        SittingShare.schedule { [weak self] in self?.sessions ?? [] }
+    }
 
     /// Recounts every day, after the day boundary changed (Settings › Day ends at).
     func recountDays() {

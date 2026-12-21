@@ -16,5 +16,9 @@
 	<array>
 		<string>iCloud.com.lot23.calliope</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>P53TP5M578.com.lot23.calliope</string>
+	</array>
 </dict>
 </plist>

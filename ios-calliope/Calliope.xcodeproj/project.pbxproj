@@ -13,6 +13,7 @@
 		06351089FBFFA2ABB2174969 /* ChapterTimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57356D0529266DBCB58609AF /* ChapterTimes.swift */; };
 		08383220A3743EF89563BADE /* TasteMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C47A726475FD921C00D6B10 /* TasteMemoryTests.swift */; };
 		086E580E3BAAD85218CA3F91 /* ReadingDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293AA450616D868907F6067 /* ReadingDay.swift */; };
+		0CD332108E6F95DB03DB1CF9 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 2319D2E8F01D46F0E3DC288A /* Info.plist */; };
 		1479516C3DD98897872DFDCA /* ReadingSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66DA9B3D9164C7A72AC7888A /* ReadingSessionTests.swift */; };
 		149662BAF7623CBEE9D067F1 /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = E51A395D2B1D76CF148C25A8 /* AppRoute.swift */; };
 		15A861861CBA1C10355A3386 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A63222A0C0DCBF32EE81B9F8 /* catalog.json */; };
@@ -25,6 +26,7 @@
 		1EF2EBCF9C657CDD91B10158 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
 		1FB3FD051DCFCE8EA48B6FD1 /* TextRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7916695A2267ED9B3A63CD /* TextRegressionTests.swift */; };
 		20E9C5137302F4D652848F10 /* ReaderChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */; };
+		227F539D518D6B295BC552B8 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7755894A674121D681A4B619 /* Provider.swift */; };
 		22CB18405BA8AFDAECCBDEC1 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
 		24A263D1F57BF95F8D12E92B /* TasteSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */; };
 		25F55A2C7C245F11E037ADA7 /* TastePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F956CE1680E8303AB2304CB0 /* TastePage.swift */; };
@@ -77,6 +79,7 @@
 		5B8189356CA3C9B8157DBC81 /* ReadingDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8293AA450616D868907F6067 /* ReadingDay.swift */; };
 		5D23BBEE809B83160891B0D5 /* ActivityExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2A5DB4E8732D392F31B2AD /* ActivityExporter.swift */; };
 		5FC3DF80EB30E3CA81080EA6 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F879265AAB9AF624BBBF4C50 /* LibraryView.swift */; };
+		60DD03DC1C2A76EA98C7E69E /* Widgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CA6CAB2EFD52FA061C9E14 /* Widgets.swift */; };
 		620F57D387F7166E7D5AC36E /* TasteProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771DAFCD23B960C66290A544 /* TasteProfileTests.swift */; };
 		63FB50456686B1A447BA29D0 /* ReadingRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77305C73D83DB8E76A35C887 /* ReadingRecords.swift */; };
 		66DDF93578F5117A54880988 /* TasteMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C1F439187604927A6064A7 /* TasteMemory.swift */; };
@@ -131,12 +134,15 @@
 		A983FFBABA12ABCA6BFD378F /* FlowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A4F29850E380D6C00FB39D /* FlowText.swift */; };
 		AA745E885BED008E20ECEC01 /* SessionRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72E5AC940DDA8BC6F4F19574 /* SessionRing.swift */; };
 		B098E5363022AC9B69EC2EF0 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B3DFAEBBD5BB552A50DADB9 /* LyricsView.swift */; };
+		B619C63CA54D5195CDC01DF2 /* CalliopeWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 86DF72385B197BD7E4D6F0BF /* CalliopeWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B80D29C63AECD240003BFA00 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87A815A05FF7D9D8688C319 /* Palette.swift */; };
 		B8C02E7FE2AE9B3ABC18A3C8 /* HomeFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5ED5034502AF90DCBAF6533 /* HomeFacts.swift */; };
 		B90D91FB113DC40208930871 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEDB484A6C7F21402304C0A5 /* Platform.swift */; };
 		BA68D14F7BB338B7B764E8AB /* CollectionEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97008C81416238B4722CE92F /* CollectionEntry.swift */; };
 		BC56DCBE1C472AB7A3A322BC /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A63222A0C0DCBF32EE81B9F8 /* catalog.json */; };
 		BCA96ACB29FED2E67B77713C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2615DC2D1A7C320C19FA78F9 /* HomeView.swift */; };
 		BE0847C42C05A86B233A6D92 /* BookText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7299387F3FC0974083379AC8 /* BookText.swift */; };
+		BF67C5BF5C366907CE332713 /* Sittings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39290372CFCFF7D3B4A9601F /* Sittings.swift */; };
 		C17113378FFC7ED12443739A /* PlaceSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF6B644CF051A3AEF305E92A /* PlaceSync.swift */; };
 		C2CACE8768E3BB597471F53E /* Alignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D014D42D33CC98802E98B544 /* Alignment.swift */; };
 		C2FFB57860CD8D70AC930B35 /* TodayTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46A32EDD47FB54A633E99E0A /* TodayTimeline.swift */; };
@@ -160,8 +166,10 @@
 		D5DA0448EF3E66849EA5D186 /* CoverFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE666C3B520B09FA0063F25B /* CoverFetcher.swift */; };
 		D7FDADA95BA404FD834F1807 /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9973647B48010F03D7F0E7 /* CoreTests.swift */; };
 		D8115223E5A37A82FF96E437 /* ReaderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E568DD9F238F6CF72849C818 /* ReaderSession.swift */; };
+		DA0C1E8AE1CF110FA46DEBC1 /* Widgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CA6CAB2EFD52FA061C9E14 /* Widgets.swift */; };
 		DB39E41C3EC0C9C0C059D56C /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
 		DC597FEF7917F1A7710C8679 /* TextQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718F60594C9A8C98F244D7F2 /* TextQuality.swift */; };
+		DDF333D736AECCD1DEFA3086 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7755894A674121D681A4B619 /* Provider.swift */; };
 		DE08B3C9ECEFE71673AE6211 /* TasteSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */; };
 		E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0969F9CDFDB1B895736B107B /* Transcript.swift */; };
 		E2C398735CAB7BC0A7A1D575 /* ChapterTimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57356D0529266DBCB58609AF /* ChapterTimes.swift */; };
@@ -170,8 +178,11 @@
 		EB00B1C3AB971582350E18B1 /* FlowReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6858BF19AB9CDD414289CCD /* FlowReaderView.swift */; };
 		EB5AC08369183330E6ADCB09 /* PlayerColumn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879C49C17B35CC55EBEF2871 /* PlayerColumn.swift */; };
 		ED2094454AED71E39A02FC89 /* TodayTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46A32EDD47FB54A633E99E0A /* TodayTimeline.swift */; };
+		EDF8DB289888AD17DC2230BA /* Sittings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39290372CFCFF7D3B4A9601F /* Sittings.swift */; };
+		EED24CF8B48757CD357CE291 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87A815A05FF7D9D8688C319 /* Palette.swift */; };
 		F050EBB5C616FB5B325AA9C8 /* TasteChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3973CD2716AAA5A848E9945C /* TasteChat.swift */; };
 		F061F8B2819F00BF84EE6E9D /* SessionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */; };
+		F0FC9C71D2F147A8476535CC /* CalliopeMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2F10FE401F6F2774CFD4B58C /* CalliopeMacWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F282B758A52D53E99E29BC9C /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64D0995D0C46DE05E041903 /* ActivityTests.swift */; };
 		F28EEDD03496D87362A678D2 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEC1E1FCDC0A58755B0C8C8 /* ActivityView.swift */; };
 		F360DF39CAA24D8AED479943 /* SectionSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0801EEC35926A9358497C250 /* SectionSwipe.swift */; };
@@ -187,6 +198,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4A8B833A6D1897C0093A272B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 52CBD996ECA9BF47CA313E23 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 634038C6DD31BF0470E54AFA;
+			remoteInfo = CalliopeWidgets;
+		};
 		62C576299A36DAAD216C1134 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 52CBD996ECA9BF47CA313E23 /* Project object */;
@@ -201,7 +219,39 @@
 			remoteGlobalIDString = 7BE2795880F3FCB02994E822;
 			remoteInfo = Calliope;
 		};
+		93D053CD2DD9C8B41CF6BC32 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 52CBD996ECA9BF47CA313E23 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 95067C3B50AB76D1B08A60FC;
+			remoteInfo = CalliopeMacWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		04ED2DF76708833F729BABB3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F0FC9C71D2F147A8476535CC /* CalliopeMacWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		99E7C306E1A9ACB6599923BD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B619C63CA54D5195CDC01DF2 /* CalliopeWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalliopeApp.swift; sourceTree = "<group>"; };
@@ -220,6 +270,7 @@
 		20DDA4EE62B5F73C5E449A13 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		21FDDAE5D173260D138CC872 /* ReadShelfSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadShelfSync.swift; sourceTree = "<group>"; };
 		223AC70B711A4482A2513F9E /* CalliopeMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalliopeMac.entitlements; sourceTree = "<group>"; };
+		2319D2E8F01D46F0E3DC288A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2395C6C3CAD7E5CC6308B741 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2615DC2D1A7C320C19FA78F9 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		264C6D4F234DAC380C21138F /* TransitionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionRecorder.swift; sourceTree = "<group>"; };
@@ -227,6 +278,7 @@
 		280D252A169E599705AEF1FA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		283BC8F80D19F912608F02FB /* sample.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = sample.pdf; sourceTree = "<group>"; };
 		2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionState.swift; sourceTree = "<group>"; };
+		2F10FE401F6F2774CFD4B58C /* CalliopeMacWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CalliopeMacWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3210F5B912F794E2F9A1630F /* CalliopeMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CalliopeMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		38A39EC04F354DE2727694B5 /* ReadCollection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadCollection.swift; sourceTree = "<group>"; };
 		39290372CFCFF7D3B4A9601F /* Sittings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sittings.swift; sourceTree = "<group>"; };
@@ -257,12 +309,15 @@
 		73EF0622F0AB813036ACBCCD /* TodayTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTrack.swift; sourceTree = "<group>"; };
 		771DAFCD23B960C66290A544 /* TasteProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteProfileTests.swift; sourceTree = "<group>"; };
 		77305C73D83DB8E76A35C887 /* ReadingRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingRecords.swift; sourceTree = "<group>"; };
+		7755894A674121D681A4B619 /* Provider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Provider.swift; sourceTree = "<group>"; };
+		790AD098A0FEEA8838F26401 /* CalliopeWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalliopeWidgets.entitlements; sourceTree = "<group>"; };
 		7C47A726475FD921C00D6B10 /* TasteMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteMemoryTests.swift; sourceTree = "<group>"; };
 		7C645D3C5458DDDD8002FCD6 /* TasteProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteProfile.swift; sourceTree = "<group>"; };
 		7D24458231B56DD6F7931F30 /* ReadingPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPlan.swift; sourceTree = "<group>"; };
 		7D7C31E8A6322D57C8A68C17 /* ActivityJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityJournal.swift; sourceTree = "<group>"; };
 		8293AA450616D868907F6067 /* ReadingDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingDay.swift; sourceTree = "<group>"; };
 		8323622BB378C54A19954962 /* ReaderPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPane.swift; sourceTree = "<group>"; };
+		86DF72385B197BD7E4D6F0BF /* CalliopeWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CalliopeWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		879C49C17B35CC55EBEF2871 /* PlayerColumn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerColumn.swift; sourceTree = "<group>"; };
 		8855BECE418CF0FD706F1EF2 /* PlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackController.swift; sourceTree = "<group>"; };
 		89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStateTests.swift; sourceTree = "<group>"; };
@@ -306,6 +361,7 @@
 		E51A395D2B1D76CF148C25A8 /* AppRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRoute.swift; sourceTree = "<group>"; };
 		E568DD9F238F6CF72849C818 /* ReaderSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSession.swift; sourceTree = "<group>"; };
 		E6589E2DA51163FD640255FD /* SessionCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCountdown.swift; sourceTree = "<group>"; };
+		E6CA6CAB2EFD52FA061C9E14 /* Widgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
 		E7CAF3085F36C72792AE99B3 /* Calliope.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Calliope.entitlements; sourceTree = "<group>"; };
 		E7DC66052499EC3F4D29C56C /* CalliopeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalliopeMacApp.swift; sourceTree = "<group>"; };
 		E94EB37217B9992A5DB325E4 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
@@ -317,6 +373,7 @@
 		F78983CE3D7CAC03DFB032EB /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
 		F7E9F7EA084AF70C71BDC8AD /* CoverLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverLookup.swift; sourceTree = "<group>"; };
 		F879265AAB9AF624BBBF4C50 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		F87A815A05FF7D9D8688C319 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		F956CE1680E8303AB2304CB0 /* TastePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TastePage.swift; sourceTree = "<group>"; };
 		FA3C9325E59730F5AB6A6665 /* ChapterRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterRail.swift; sourceTree = "<group>"; };
 		FE142368F7156FF40A696383 /* SyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncTests.swift; sourceTree = "<group>"; };
@@ -462,6 +519,18 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		AC95904436647BBCF65CF660 /* CalliopeWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				790AD098A0FEEA8838F26401 /* CalliopeWidgets.entitlements */,
+				2319D2E8F01D46F0E3DC288A /* Info.plist */,
+				F87A815A05FF7D9D8688C319 /* Palette.swift */,
+				7755894A674121D681A4B619 /* Provider.swift */,
+				E6CA6CAB2EFD52FA061C9E14 /* Widgets.swift */,
+			);
+			path = CalliopeWidgets;
+			sourceTree = "<group>";
+		};
 		BEDA75BF61A1CAE3C9A21118 /* CalliopeMac */ = {
 			isa = PBXGroup;
 			children = (
@@ -500,7 +569,9 @@
 				E276E3A75141CF8358846193 /* Calliope.app */,
 				3210F5B912F794E2F9A1630F /* CalliopeMac.app */,
 				3A25D2B6B1E7F221DD7F8BB0 /* CalliopeMacTests.xctest */,
+				2F10FE401F6F2774CFD4B58C /* CalliopeMacWidgets.appex */,
 				CE7C8EEE02245698046D65C8 /* CalliopeTests.xctest */,
+				86DF72385B197BD7E4D6F0BF /* CalliopeWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -521,6 +592,7 @@
 				E77AAB6EB9E21498482726A6 /* Calliope */,
 				BEDA75BF61A1CAE3C9A21118 /* CalliopeMac */,
 				301EF62B8AB206CE0F30260C /* CalliopeTests */,
+				AC95904436647BBCF65CF660 /* CalliopeWidgets */,
 				C1AA7A0036A09AB0A5D7DC66 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -563,16 +635,35 @@
 			productReference = CE7C8EEE02245698046D65C8 /* CalliopeTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		634038C6DD31BF0470E54AFA /* CalliopeWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0E0D82AEAA017869166BA2F /* Build configuration list for PBXNativeTarget "CalliopeWidgets" */;
+			buildPhases = (
+				3FA2EC8BECC3B9417D7204BD /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CalliopeWidgets;
+			packageProductDependencies = (
+			);
+			productName = CalliopeWidgets;
+			productReference = 86DF72385B197BD7E4D6F0BF /* CalliopeWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		7BE2795880F3FCB02994E822 /* Calliope */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1097975C9704857CF241F7C9 /* Build configuration list for PBXNativeTarget "Calliope" */;
 			buildPhases = (
 				CAF1E02DA98D48D4078AD2A1 /* Sources */,
 				E3D87783CBC25B601ABE9F24 /* Resources */,
+				99E7C306E1A9ACB6599923BD /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F9E198B20D6EC54E82300C96 /* PBXTargetDependency */,
 			);
 			name = Calliope;
 			packageProductDependencies = (
@@ -587,10 +678,12 @@
 			buildPhases = (
 				0F51F5ECF8F463BAEDC82FFE /* Sources */,
 				225A9243356D9D8455DC29DD /* Resources */,
+				04ED2DF76708833F729BABB3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				6998FFAA9EEFCD89DC86708C /* PBXTargetDependency */,
 			);
 			name = CalliopeMac;
 			packageProductDependencies = (
@@ -598,6 +691,24 @@
 			productName = CalliopeMac;
 			productReference = 3210F5B912F794E2F9A1630F /* CalliopeMac.app */;
 			productType = "com.apple.product-type.application";
+		};
+		95067C3B50AB76D1B08A60FC /* CalliopeMacWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F785AE6C16B59451D5F72134 /* Build configuration list for PBXNativeTarget "CalliopeMacWidgets" */;
+			buildPhases = (
+				D26BF90C4BA139CD1C523FF0 /* Sources */,
+				3FA81A975612847676D33236 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CalliopeMacWidgets;
+			packageProductDependencies = (
+			);
+			productName = CalliopeMacWidgets;
+			productReference = 2F10FE401F6F2774CFD4B58C /* CalliopeMacWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		A0BA5381A3C262051DE55600 /* CalliopeMacTests */ = {
 			isa = PBXNativeTarget;
@@ -630,11 +741,19 @@
 					516FDB33E650FAC0E1D1E1CB = {
 						DevelopmentTeam = P53TP5M578;
 					};
+					634038C6DD31BF0470E54AFA = {
+						DevelopmentTeam = P53TP5M578;
+						ProvisioningStyle = Automatic;
+					};
 					7BE2795880F3FCB02994E822 = {
 						DevelopmentTeam = P53TP5M578;
 						ProvisioningStyle = Automatic;
 					};
 					824B66CDDBB620F0A7C742C5 = {
+						DevelopmentTeam = P53TP5M578;
+						ProvisioningStyle = Automatic;
+					};
+					95067C3B50AB76D1B08A60FC = {
 						DevelopmentTeam = P53TP5M578;
 						ProvisioningStyle = Automatic;
 					};
@@ -660,7 +779,9 @@
 				7BE2795880F3FCB02994E822 /* Calliope */,
 				824B66CDDBB620F0A7C742C5 /* CalliopeMac */,
 				A0BA5381A3C262051DE55600 /* CalliopeMacTests */,
+				95067C3B50AB76D1B08A60FC /* CalliopeMacWidgets */,
 				516FDB33E650FAC0E1D1E1CB /* CalliopeTests */,
+				634038C6DD31BF0470E54AFA /* CalliopeWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -672,6 +793,14 @@
 			files = (
 				2D0229A9C4995DD79FF8BECF /* Assets.xcassets in Resources */,
 				BC56DCBE1C472AB7A3A322BC /* catalog.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3FA81A975612847676D33236 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0CD332108E6F95DB03DB1CF9 /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -812,6 +941,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3FA2EC8BECC3B9417D7204BD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B80D29C63AECD240003BFA00 /* Palette.swift in Sources */,
+				227F539D518D6B295BC552B8 /* Provider.swift in Sources */,
+				EDF8DB289888AD17DC2230BA /* Sittings.swift in Sources */,
+				60DD03DC1C2A76EA98C7E69E /* Widgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A5D97B8044F63D3EC9A802FF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -902,6 +1042,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D26BF90C4BA139CD1C523FF0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EED24CF8B48757CD357CE291 /* Palette.swift in Sources */,
+				DDF333D736AECCD1DEFA3086 /* Provider.swift in Sources */,
+				BF67C5BF5C366907CE332713 /* Sittings.swift in Sources */,
+				DA0C1E8AE1CF110FA46DEBC1 /* Widgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -910,10 +1061,20 @@
 			target = 7BE2795880F3FCB02994E822 /* Calliope */;
 			targetProxy = 6EB98B0C3C220BA99A7B3938 /* PBXContainerItemProxy */;
 		};
+		6998FFAA9EEFCD89DC86708C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 95067C3B50AB76D1B08A60FC /* CalliopeMacWidgets */;
+			targetProxy = 93D053CD2DD9C8B41CF6BC32 /* PBXContainerItemProxy */;
+		};
 		C660DEAE3D38FD9720E5F4AA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 824B66CDDBB620F0A7C742C5 /* CalliopeMac */;
 			targetProxy = 62C576299A36DAAD216C1134 /* PBXContainerItemProxy */;
+		};
+		F9E198B20D6EC54E82300C96 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 634038C6DD31BF0470E54AFA /* CalliopeWidgets */;
+			targetProxy = 4A8B833A6D1897C0093A272B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -939,6 +1100,47 @@
 				PRODUCT_MODULE_NAME = Calliope;
 				PRODUCT_NAME = Calliope;
 				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		40F03CBC1669BFB465EB8DB9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CalliopeWidgets/CalliopeWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CalliopeWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		41E67BE1651C69FDA7590749 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CalliopeMacWidgets/CalliopeMacWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CalliopeMacWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.mac.widgets;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Release;
 		};
@@ -1070,6 +1272,27 @@
 			};
 			name = Debug;
 		};
+		82BADE11500FC196A93F4F5A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CalliopeMacWidgets/CalliopeMacWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CalliopeMacWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.mac.widgets;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
 		87FC72BAD31BECB6834A6D47 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1198,6 +1421,26 @@
 			};
 			name = Debug;
 		};
+		E34BCD56D09729C409E3A6FC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CalliopeWidgets/CalliopeWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CalliopeWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Calliope;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lot23.calliope.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		F5F5EEA1336A79B2E32F7A7C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1259,6 +1502,24 @@
 			buildConfigurations = (
 				A0EA1EBE3FE9AD64B6C05954 /* Debug */,
 				31F283340381EC717C0379A4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D0E0D82AEAA017869166BA2F /* Build configuration list for PBXNativeTarget "CalliopeWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E34BCD56D09729C409E3A6FC /* Debug */,
+				40F03CBC1669BFB465EB8DB9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F785AE6C16B59451D5F72134 /* Build configuration list for PBXNativeTarget "CalliopeMacWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				82BADE11500FC196A93F4F5A /* Debug */,
+				41E67BE1651C69FDA7590749 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
