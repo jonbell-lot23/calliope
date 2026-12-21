@@ -1,68 +1,242 @@
 import AppKit
 import SwiftUI
 
-/// Everything that isn't reading: your books as covers, the reading plan, hosted books to download,
-/// and adding more. Opened from Home with ⌘L.
+/// Your books, laid out like a shelf rather than a list: what you're reading now, what's next, everything
+/// in Calliope, and what you've already read. Opened from Home with ⌘L.
 struct LibrarySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
-                    shelf
-                    ReadShelf()
-                }
-                .padding(28)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 44) {
+                header
+                if let plan = model.readingPlan, !plan.now.isEmpty { ReadingNow(plan: plan) }
+                if let plan = model.readingPlan, !plan.next.isEmpty { UpNext(items: plan.next) }
+                if !otherBooks.isEmpty { InCalliope(books: otherBooks) }
+                ReadShelf()
+                if !model.downloadableBooks.isEmpty { hosted }
             }
-            .frame(maxWidth: .infinity)
-            .background(Theme.paper)
-            Divider()
-            List {
-                if let plan = model.readingPlan { MacReadingPlanSection(plan: plan) }
-                if !model.downloadableBooks.isEmpty {
-                    Section("Your hosted books") { ForEach(model.downloadableBooks) { CatalogRow(book: $0) } }
-                }
-            }
-            .listStyle(.sidebar)
-            .frame(width: 300)
+            .padding(.horizontal, 40)
+            .padding(.vertical, 32)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 940, idealWidth: 1080, minHeight: 620, idealHeight: 720)
+        .background(Theme.paper)
+        .frame(minWidth: 900, idealWidth: 1060, minHeight: 640, idealHeight: 780)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Your books").font(.system(size: 30, weight: .semibold, design: .serif))
+            Spacer()
+            Menu {
                 Button("Add Book…") { NotificationCenter.default.post(name: .calliopeImport, object: nil) }
-                Button("Import Folder…") { NotificationCenter.default.post(name: .calliopeImportFolders, object: nil) }
+                Button("Import a Folder of Books…") { NotificationCenter.default.post(name: .calliopeImportFolders, object: nil) }
+                Divider()
+                Button("Get Places from iPhone") { getPlaces() }
+            } label: {
+                Label("Add", systemImage: "plus")
+            }
+            .menuStyle(.button)
+            .fixedSize()
+        }
+        .overlay(alignment: .bottomLeading) {
+            if let n = ui.notice {
+                Text(n).font(.callout).foregroundStyle(.secondary).offset(y: 26)
             }
         }
     }
 
-    private var books: [Book] {
-        model.store.books.sorted {
-            let a = model.store.states[$0.id]?.updatedAt ?? $0.lastOpenedAt ?? $0.createdAt
-            let b = model.store.states[$1.id]?.updatedAt ?? $1.lastOpenedAt ?? $1.createdAt
-            return a > b
+    /// Books in Calliope that aren't already shown under Reading now.
+    private var otherBooks: [Book] {
+        let now = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
+        return model.store.books.filter { !now.contains($0.id) }.sorted { $0.title < $1.title }
+    }
+
+    private var hosted: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Ready to download")
+            ForEach(model.downloadableBooks) { CatalogRow(book: $0).frame(maxWidth: 420) }
         }
     }
 
-    private var shelf: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("In Calliope").font(.system(.title2, design: .serif).weight(.semibold))
-                Text("\(books.count)").foregroundStyle(.secondary)
-                Spacer()
-                if let n = ui.notice { Text(n).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+    private func getPlaces() {
+        ui.notice = "Reading places from your iPhone…"
+        let dir = PlaceSyncer.folder(model.store.paths)
+        Task { @MainActor in
+            let msg = await Task.detached { await PlaceSyncer.fetchFromPhones(into: dir) }.value
+            let changes = PlaceSyncer.apply(model: model, ui: ui)
+            ui.notice = changes.isEmpty ? msg : msg + " " + changes.joined(separator: ". ") + "."
+        }
+    }
+}
+
+private struct SectionTitle: View {
+    let text: String
+    var detail: String?
+    init(_ text: String, detail: String? = nil) { self.text = text; self.detail = detail }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(text).font(.system(.title2, design: .serif).weight(.semibold))
+            if let detail { Text(detail).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+// MARK: Reading now
+
+/// The plan's "now" books as three large covers, each with one plain sentence about where you are.
+private struct ReadingNow: View {
+    let plan: ReadingPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle("Reading now")
+                if let n = plan.note {
+                    Text(n).font(.system(.body, design: .serif)).italic().foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 620, alignment: .leading)
+                }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 150), spacing: 22, alignment: .top)], alignment: .leading, spacing: 26) {
-                ForEach(books) { b in LibraryCover(book: b) }
+            HStack(alignment: .top, spacing: 36) {
+                ForEach(plan.now) { NowCard(item: $0) }
             }
         }
     }
 }
 
-/// A large cover with how far you are, which opens the book.
+private struct NowCard: View {
+    let item: ReadingPlan.Item
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @State private var hover = false
+
+    var body: some View {
+        let book = ReadingPlan.book(for: item, in: model.store)
+        let state = book.flatMap { model.store.states[$0.id] }
+        VStack(alignment: .leading, spacing: 10) {
+            Button { if let book { ui.open(book.id, model: model) } } label: {
+                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: 150, height: 225))
+                    .shadow(color: .black.opacity(hover ? 0.22 : 0.12), radius: hover ? 12 : 5, y: hover ? 6 : 3)
+                    .scaleEffect(hover ? 1.02 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(book == nil)
+            .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+            if let role = item.role {
+                Text(role.uppercased()).font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.accent)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.system(.title3, design: .serif).weight(.semibold)).lineLimit(2)
+                Text(item.author).font(.callout).foregroundStyle(.secondary)
+            }
+            if let book {
+                let p = Progress(book: book, state: state)
+                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: 150) }
+                Text(p.sentence).font(.callout)
+            } else {
+                Text("Not on this Mac yet").font(.callout).foregroundStyle(.secondary)
+            }
+            if let seed = item.seed, let book, (state?.narratorTime ?? 0) + 60 < seed.seconds {
+                Button("Jump to \(formatTime(seed.seconds)), your furthest place") {
+                    var s = model.store.state(for: book.id)
+                    s.narratorTime = seed.seconds
+                    if let sp = seed.speed { s.speed = sp }
+                    model.store.setState(s, immediately: true)
+                    ui.open(book.id, model: model)
+                }
+                .buttonStyle(.link).font(.callout).multilineTextAlignment(.leading)
+                .help(seed.source ?? "")
+            }
+        }
+        .frame(width: 190, alignment: .leading)
+        .help(item.why ?? "")
+    }
+}
+
+// MARK: Up next
+
+/// The rest of the plan, in order, as a row of covers. Why each one is there is a click away.
+private struct UpNext: View {
+    let items: [ReadingPlan.Item]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SectionTitle("Up next")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 22) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, it in NextCover(n: i + 1, item: it) }
+                }
+                .padding(.vertical, 8).padding(.leading, 8)
+            }
+            .padding(.leading, -8)
+        }
+    }
+}
+
+private struct NextCover: View {
+    let n: Int
+    let item: ReadingPlan.Item
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @State private var showingWhy = false
+    @State private var hover = false
+
+    var body: some View {
+        let book = ReadingPlan.book(for: item, in: model.store)
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: 100, height: 150))
+                    .shadow(color: .black.opacity(hover ? 0.2 : 0.1), radius: hover ? 8 : 3, y: 2)
+                    .opacity(book == nil ? 0.85 : 1)
+                Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                    .frame(width: 20, height: 20).background(Circle().fill(Theme.accent)).offset(x: -6, y: -6)
+            }
+            Text(item.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(item.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(book == nil ? (item.suggested == true ? "Suggested" : "Not on this Mac") : "In Calliope")
+                .font(.caption).foregroundStyle(book == nil ? .tertiary : .secondary)
+        }
+        .frame(width: 112, alignment: .leading)
+        .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+        .onTapGesture {
+            if let book { ui.open(book.id, model: model) } else { showingWhy = true }
+        }
+        .popover(isPresented: $showingWhy, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(item.title).font(.system(.title3, design: .serif).weight(.semibold))
+                Text(item.author).foregroundStyle(.secondary)
+                if let w = item.why { Text(w).fixedSize(horizontal: false, vertical: true) }
+                if let h = item.heads { Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(18)
+            .frame(width: 320, alignment: .leading)
+        }
+        .help(book == nil ? "Why this one?" : "Open \(item.title)")
+    }
+}
+
+// MARK: In Calliope
+
+private struct InCalliope: View {
+    let books: [Book]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SectionTitle("Also in Calliope")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 130), spacing: 22, alignment: .top)], alignment: .leading, spacing: 26) {
+                ForEach(books) { LibraryCover(book: $0) }
+            }
+        }
+    }
+}
+
 private struct LibraryCover: View {
     let book: Book
     @Environment(AppModel.self) private var model
@@ -70,28 +244,18 @@ private struct LibraryCover: View {
     @State private var hover = false
 
     var body: some View {
-        let s = model.store.states[book.id]
-        let p: Double? = {
-            guard let s else { return nil }
-            if book.hasAudio, book.totalDuration > 0, s.narratorTime > 1 { return min(1, s.narratorTime / book.totalDuration) }
-            if let pages = book.pdf?.pageCount, pages > 0, s.reading.page > 0 { return min(1, Double(s.reading.page) / Double(pages)) }
-            return nil
-        }()
+        let p = Progress(book: book, state: model.store.states[book.id])
         Button { ui.open(book.id, model: model) } label: {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 8) {
                 CoverView(book: book, image: CoverStore.cachedCover(for: book.id))
-                    .aspectRatio(2 / 3, contentMode: .fit)
-                    .shadow(color: .black.opacity(hover ? 0.25 : 0.12), radius: hover ? 10 : 4, y: hover ? 6 : 2)
+                    .frame(width: 100, height: 150)
+                    .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .scaleEffect(hover ? 1.03 : 1)
-                if let p {
-                    ProgressView(value: p).progressViewStyle(.linear).controlSize(.mini).tint(Theme.accent)
-                    Text("\(Int((p * 100).rounded()))%").font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-                } else {
-                    Text("Not started").font(.caption2).foregroundStyle(.tertiary)
-                }
+                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: 100) }
                 Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
-                if !book.author.isEmpty { Text(book.author).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                Text(p.short).font(.caption).foregroundStyle(.secondary)
             }
+            .frame(width: 112, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -101,5 +265,75 @@ private struct LibraryCover: View {
             Divider()
             Button("Remove from Library", role: .destructive) { model.remove(book.id) }
         }
+    }
+}
+
+// MARK: shared pieces
+
+private struct ThinBar: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(Theme.accent).frame(width: g.size.width * min(1, max(0, value)))
+            }
+        }
+        .frame(height: 3)
+    }
+}
+
+/// How far through a book, in words a person would say.
+struct Progress {
+    var fraction = 0.0
+    var timeLeft: Double?
+
+    init(fraction: Double, timeLeft: Double?) { self.fraction = fraction; self.timeLeft = timeLeft }
+
+    init(book: Book, state: ReadingState?) {
+        guard let s = state else { return }
+        fraction = PlaceSync.fraction(s, book: book)
+        if book.hasAudio, book.totalDuration > 0 { timeLeft = (1 - fraction) * book.totalDuration / max(s.speed, 0.5) }
+    }
+
+    /// "Nearly done, about 20 minutes to go."
+    var sentence: String {
+        if fraction < 0.005 { return "Not started yet" }
+        if fraction > 0.995 { return "Finished" }
+        let start = fraction >= 0.85 ? "Nearly done" : fraction < 0.1 ? "Just started" : Self.fractionWords(fraction)
+        guard let t = timeLeft else { return start }
+        return "\(start), \(HumanTime.toGo(t))"
+    }
+
+    /// "A third of the way" / "Not started" — for small labels.
+    var short: String {
+        if fraction < 0.005 { return "Not started" }
+        if fraction > 0.995 { return "Finished" }
+        return fraction >= 0.85 ? "Nearly done" : fraction < 0.1 ? "Just started" : Self.fractionWords(fraction)
+    }
+
+    static func fractionWords(_ f: Double) -> String {
+        switch f {
+        case ..<0.2: return "A little way in"
+        case ..<0.3: return "A quarter of the way"
+        case ..<0.4: return "A third of the way"
+        case ..<0.6: return "About halfway"
+        case ..<0.7: return "Two thirds of the way"
+        default: return "Three quarters of the way"
+        }
+    }
+}
+
+enum HumanTime {
+    /// "about 20 minutes to go", "about three and a half hours to go".
+    static func toGo(_ seconds: Double) -> String {
+        let m = max(0, seconds) / 60
+        if m < 2 { return "a minute or two to go" }
+        if m < 55 { return "about \(Int((m / 5).rounded()) * 5 == 0 ? Int(m.rounded()) : Int((m / 5).rounded()) * 5) minutes to go" }
+        if m < 80 { return "about an hour to go" }
+        let halves = (m / 30).rounded()
+        let whole = Int(halves) / 2, half = Int(halves) % 2 == 1
+        let words = NumberFormatter.localizedString(from: NSNumber(value: whole), number: .spellOut)
+        return "about \(words)\(half ? " and a half" : "") hours to go"
     }
 }

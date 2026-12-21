@@ -142,7 +142,7 @@ private struct HeroCard: View {
                         PlaceSyncer.adopt(p, model: model)
                         ui.pickUp[book.id] = nil
                     } label: {
-                        Label("Pick up at \(Int((p.fraction * 100).rounded()))%, where you were on \(p.source)", systemImage: "iphone.and.arrow.forward")
+                        Label("Pick up at \(Int((p.fraction * 100).rounded()))%, where you were on your iPhone", systemImage: "iphone.and.arrow.forward")
                     }
                     .buttonStyle(.link)
                 }
@@ -155,7 +155,7 @@ private struct HeroCard: View {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .full
         if let e = ui.elsewhere[book.id], e.date > (lastRead ?? .distantPast) {
-            return "You last read this on \(e.source) \(f.localizedString(for: e.date, relativeTo: .now))."
+            return "You last read this on your iPhone \(f.localizedString(for: e.date, relativeTo: .now))."
         }
         guard let d = lastRead else {
             let s = model.store.states[book.id]
@@ -196,12 +196,7 @@ struct HeroPlace {
         }
         if book.hasAudio, let f = fraction { timeLeft = (1 - f) * total / max(state.speed, 0.5) }
         if let f = fraction {
-            var line = "\(Int((f * 100).rounded()))% through"
-            if let t = timeLeft {
-                line += " · about \(Self.duration(t)) left"
-                if book.hasAudio { line += " at \(String(format: "%g", state.speed))×" }
-            }
-            progressLine = line
+            progressLine = Progress(fraction: f, timeLeft: timeLeft).sentence + "."
         } else if let pages = book.pdf?.pageCount, pages > 0 {
             progressLine = "\(pages) pages"
         }

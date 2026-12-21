@@ -64,6 +64,7 @@ struct ReadShelf: View {
     @State private var books: [ReadBook] = []
 
     var body: some View {
+        Group {
         if !books.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
@@ -79,9 +80,11 @@ struct ReadShelf: View {
                     }
                 }
             }
+        } else {
+            Color.clear.frame(height: 1)
         }
-        EmptyView()
-            .task { if books.isEmpty { books = await Task.detached { ReadCollection.load() }.value } }
+        }
+        .task { if books.isEmpty { books = await Task.detached { ReadCollection.load() }.value } }
     }
 
     private var groups: [(String, [ReadBook])] {
@@ -131,20 +134,32 @@ private struct ReadCover: View {
     }
 }
 
-/// A cover for a reading-plan book: the copy in Calliope if there is one, else the collection's.
+/// A cover for a reading-plan book: the copy in Calliope if there is one, else the collection's,
+/// else a plain typographic one.
 struct PlanCover: View {
     let title: String
     let author: String
     var book: Book?
+    var size = CGSize(width: 34, height: 51)
     @State private var image: NSImage?
 
     var body: some View {
         Group {
             if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
-            else { Color.primary.opacity(0.07) }
+            else {
+                ZStack {
+                    Theme.card
+                    VStack(spacing: 6) {
+                        Text(title).font(.system(size: max(8, size.width / 9), weight: .semibold, design: .serif))
+                        Text(author).font(.system(size: max(7, size.width / 13), design: .serif)).foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center).padding(size.width / 10)
+                }
+            }
         }
-        .frame(width: 34, height: 51)
-        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+        .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08)))
         .task(id: title) {
             if let b = book, let img = CoverStore.cachedCover(for: b.id) { image = img; return }
             let t = title, a = author
