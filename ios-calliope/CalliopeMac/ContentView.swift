@@ -32,7 +32,9 @@ struct ContentView: View {
                         .frame(width: g.size.width, height: g.size.height)
                         .offset(x: textShift(s, layout))
                         .opacity(listening ? 0 : 1)
-                        .allowsHitTesting(!ui.showingHome && !listening)
+                        .allowsHitTesting(!ui.showingHome && !listening && !ui.showingLibrary && !ui.showingActivity)
+                        // Under Library or Activity the book can't be scrolled or read out from behind.
+                        .accessibilityHidden(ui.showingLibrary || ui.showingActivity)
                     if !s.isLoading, s.loadError == nil, s.book.hasAudio {
                         ListenLayer(session: s, layout: layout)
                             .opacity(listening ? 1 : 0)
@@ -42,6 +44,12 @@ struct ContentView: View {
                 }
                 HomeView(layout: layout)
                     .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
+                if ui.showingActivity {
+                    MacMotivation()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .zIndex(2)
+                }
                 if ui.showingLibrary {
                     // Slides in over Home or the reader; Back or Esc slides it away.
                     LibraryView()
@@ -50,7 +58,7 @@ struct ContentView: View {
                         .zIndex(2)
                 }
                 GridDebugOverlay(grid: layout.grid)
-                if let s = model.session, !ui.showingHome, !ui.showingLibrary, !s.isLoading {
+                if let s = model.session, !ui.showingHome, !ui.showingLibrary, !ui.showingActivity, !s.isLoading {
                     ChromeCorner()
                         .frame(width: g.size.width, height: g.size.height, alignment: .topTrailing)
                 }
@@ -328,6 +336,36 @@ private struct ChromeCorner: View {
             w.styleMask.insert(.fullSizeContentView)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
+        }
+    }
+}
+
+/// Activity & Motivation, full window on the 16-column grid. Esc or ⌘[ goes back.
+private struct MacMotivation: View {
+    @Environment(ReaderUI.self) private var ui
+    @Environment(ActivityStore.self) private var activity
+
+    var body: some View {
+        GeometryReader { g in
+            let grid = MacGrid(size: g.size)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 36) {
+                    Text("Activity & Motivation").font(.system(size: 30, weight: .semibold, design: .serif))
+                    MotivationView(columns: grid.columns >= 16 ? 3 : 2, gutter: grid.gutter) {
+                        Button("Export CSV…") { ActivityExporter.run(activity) }.buttonStyle(.link).font(.callout)
+                    }
+                }
+                .padding(.horizontal, grid.margin)
+                .padding(.top, grid.margin + 28)
+                .padding(.bottom, grid.margin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .environment(\.macGrid, grid)
+        }
+        .background(Theme.paper)
+        .background {
+            Button("") { ui.closeActivity() }.keyboardShortcut(.cancelAction).opacity(0)
+            Button("") { ui.closeActivity() }.keyboardShortcut("[", modifiers: .command).opacity(0)
         }
     }
 }

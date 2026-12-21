@@ -85,16 +85,16 @@ struct ActivityView: View {
 struct ActivityHeatmap: View {
     let days: [String: ActivityTotals]
     let calendar: Calendar
-    static let weeks = 26
+    var weeks = 26
     static let cell: CGFloat = 11
     static let gap: CGFloat = 3
 
     var body: some View {
-        let start = Self.firstDay(calendar)
+        let start = Self.firstDay(calendar, weeks: weeks)
         let todayStart = calendar.startOfDay(for: .now)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: Self.gap) {
-                ForEach(0..<Self.weeks, id: \.self) { w in
+                ForEach(0..<weeks, id: \.self) { w in
                     VStack(spacing: Self.gap) {
                         ForEach(0..<7, id: \.self) { d in
                             let date = calendar.date(byAdding: .day, value: w * 7 + d, to: start) ?? start
@@ -117,10 +117,10 @@ struct ActivityHeatmap: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Minutes read each day over the last six months")
+        .accessibilityLabel(weeks > 30 ? "Minutes read each day over the last year" : "Minutes read each day over the last six months")
     }
 
-    static func firstDay(_ c: Calendar) -> Date {
+    static func firstDay(_ c: Calendar, weeks: Int) -> Date {
         let thisWeek = c.dateInterval(of: .weekOfYear, for: .now)?.start ?? c.startOfDay(for: .now)
         return c.date(byAdding: .weekOfYear, value: -(weeks - 1), to: thisWeek) ?? thisWeek
     }

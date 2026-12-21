@@ -1,0 +1,301 @@
+import Charts
+import SwiftUI
+
+/// Activity & Motivation: one page that makes you want to beat your own records. Today against your best day
+/// up top, then your records (each with how close you are), a year of reading days, this week against last,
+/// and pages this year against last year's pace. One accent colour; text in the page's inks; labels on the
+/// marks instead of legends.
+struct MotivationView<Export: View>: View {
+    @Environment(ActivityStore.self) private var activity
+    /// Columns for the records grid: more on a wide Mac window, two on a phone.
+    var columns = 3
+    /// Space between things, from the platform's grid.
+    var gutter: CGFloat = 24
+    @ViewBuilder var export: () -> Export
+
+    static var calendar: Calendar { ActivityView.calendar }
+
+    var body: some View {
+        let r = ReadingRecords.build(summary: activity.summary, log: activity.log, calendar: Self.calendar)
+        VStack(alignment: .leading, spacing: gutter * 2) {
+            Hero(r: r)
+            VStack(alignment: .leading, spacing: 14) {
+                Heading("Your records", detail: r.hasAnyReading ? "Each bar is how close you are today, this week or this year." : nil)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .top), count: columns),
+                          alignment: .leading, spacing: gutter) {
+                    ForEach(r.records) { RecordCard(record: $0) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                Heading("A year of reading", detail: daysReadLine)
+                // The whole year where it fits; on a phone it scrolls, ending at today.
+                ViewThatFits(in: .horizontal) {
+                    ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53)
+                    }
+                    .defaultScrollAnchor(.trailing)
+                }
+            }
+            HStack(alignment: .top, spacing: gutter * 2) {
+                WeekChart(r: r).frame(maxWidth: .infinity, alignment: .leading)
+                if columns >= 3 { PagesChart(r: r).frame(maxWidth: .infinity, alignment: .leading) }
+            }
+            if columns < 3 { PagesChart(r: r) }
+            HStack {
+                Spacer()
+                export()
+            }
+        }
+        .tint(Theme.accent)
+    }
+
+    private var daysReadLine: String {
+        let year = Self.calendar.component(.year, from: .now)
+        let n = activity.summary.days.filter { $0.key.hasPrefix("\(year)-") && $0.value.seconds >= 60 }.count
+        return n == 0 ? "Every day you read lights up a square." : "\(n) \(n == 1 ? "day" : "days") with reading in \(year)."
+    }
+}
+
+// MARK: pieces
+
+private struct Heading: View {
+    let text: String
+    var detail: String?
+    init(_ text: String, detail: String? = nil) { self.text = text; self.detail = detail }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(text).font(.system(.title2, design: .serif).weight(.semibold))
+            if let detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// Today against your best day, as one big number and a bar that fills toward the record.
+private struct Hero: View {
+    let r: ReadingRecords
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Minutes.short(r.today)).font(.system(size: 64, weight: .semibold, design: .serif)).monospacedDigit()
+                Text("today").font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
+                if r.bestDay > 0 {
+                    Text("·  best day \(Minutes.short(r.bestDay))" + (r.bestDayOn.map { ", \($0)" } ?? ""))
+                        .font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
+                }
+            }
+            RecordBar(progress: r.bestDay > 0 ? min(1, r.today / r.bestDay) : (r.today > 0 ? 1 : 0),
+                      broken: r.today > r.bestDay && r.bestDay > 0, height: 10)
+                .frame(maxWidth: 560)
+            Label(r.heroLine, systemImage: r.today > r.bestDay && r.bestDay > 0 ? "sparkles" : "flag.checkered")
+                .font(.headline).foregroundStyle(r.today > r.bestDay && r.bestDay > 0 ? Theme.accent : .primary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A thin track that fills toward a record; past it, solid accent with a soft glow.
+private struct RecordBar: View {
+    let progress: Double
+    let broken: Bool
+    var height: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.08))
+                Capsule().fill(Theme.accent.opacity(broken ? 1 : 0.75))
+                    .frame(width: max(progress > 0 ? height : 0, g.size.width * progress))
+                    .shadow(color: broken ? Theme.accent.opacity(0.45) : .clear, radius: 6)
+            }
+        }
+        .frame(height: height)
+        .animation(.easeOut(duration: 0.6), value: progress)
+    }
+}
+
+/// One record: the best as a big number, what you're on now, and how far to go.
+private struct RecordCard: View {
+    let record: ReadingRecords.Record
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(record.title.uppercased()).font(.caption.weight(.semibold)).tracking(0.8).foregroundStyle(.secondary)
+                if record.broken { Image(systemName: "sparkles").font(.caption).foregroundStyle(Theme.accent) }
+            }
+            Text(record.broken ? value(record.current) : (record.best > 0 ? value(record.best) : "—"))
+                .font(.system(size: 34, weight: .semibold, design: .serif)).monospacedDigit()
+                .contentTransition(.numericText())
+            RecordBar(progress: record.progress, broken: record.broken)
+            Text(caption).font(.callout).foregroundStyle(record.broken ? Theme.accent : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(record.broken ? Theme.accent.opacity(0.5) : Color.primary.opacity(0.06)))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var now: String {
+        switch record.id {
+        case "day", "pages": "today"
+        case "week": "this week"
+        case "books": "this year"
+        default: "now"
+        }
+    }
+
+    private var caption: String {
+        if record.broken {
+            return record.best > 0 ? "New record \(now), past \(value(record.best))." : "Your first. Every one from here beats it."
+        }
+        if record.best > 0, record.current >= record.best {
+            return "Level with your record \(now). A little more beats it."
+        }
+        if record.best == 0 { return record.current > 0 ? "\(value(record.current)) \(now), and counting." : "Set it \(now == "now" ? "today" : now)." }
+        let on = record.bestOn.map { " · \($0)" } ?? ""
+        return "\(value(record.current)) \(now) · \(value(record.toGo, short: true)) to go\(on)"
+    }
+
+    private func value(_ v: Double, short: Bool = false) -> String {
+        switch record.unit {
+        case .minutes: Minutes.short(v)
+        case .days: short ? "\(Int(v.rounded(.up)))d" : "\(Int(v)) \(Int(v) == 1 ? "day" : "days")"
+        case .pages: "\(Int(v.rounded(.up))) \(Int(v) == 1 ? "page" : "pages")"
+        case .books: "\(Int(v.rounded(.up))) \(Int(v) == 1 ? "book" : "books")"
+        }
+    }
+}
+
+enum Minutes {
+    /// 18m, 1h 14m, 6h.
+    static func short(_ m: Double) -> String {
+        let n = Int(m.rounded())
+        if n < 60 { return "\(n)m" }
+        return n % 60 == 0 || n >= 600 ? "\(n / 60)h" : "\(n / 60)h \(n % 60)m"
+    }
+}
+
+/// This week against last, day by day: this week in the accent, last week as a quiet gray beside it, each
+/// named by its total rather than by a legend.
+private struct WeekChart: View {
+    let r: ReadingRecords
+    @State private var picked: String?
+
+    struct Bar: Identifiable { var id: String { "\(week)\(day)" }; var day: String; var week: String; var minutes: Double }
+
+    var body: some View {
+        let bars = r.weekdayLabels.indices.flatMap { i in
+            [Bar(day: r.weekdayLabels[i], week: "Last week", minutes: r.lastWeek[i]),
+             Bar(day: r.weekdayLabels[i], week: "This week", minutes: r.thisWeek[i])]
+        }
+        let this = r.thisWeek.reduce(0, +), last = r.lastWeek.reduce(0, +)
+        VStack(alignment: .leading, spacing: 14) {
+            Heading("This week", detail: this > last && last > 0 ? "Already ahead of last week." :
+                        last > 0 ? "\(Minutes.short(last - this)) to catch last week." : nil)
+            HStack(spacing: 18) {
+                Swatch(color: Theme.accent, text: "This week \(Minutes.short(this))")
+                Swatch(color: Color.secondary.opacity(0.35), text: "Last week \(Minutes.short(last))")
+            }
+            Chart(bars) { b in
+                BarMark(x: .value("Day", b.day), y: .value("Minutes", b.minutes), width: .ratio(0.8))
+                    .position(by: .value("Week", b.week), axis: .horizontal, span: .ratio(0.9))
+                    .foregroundStyle(b.week == "This week" ? Theme.accent : Color.secondary.opacity(0.35))
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                    .annotation(position: .top, spacing: 2) {
+                        if picked == b.day, b.minutes > 0 {
+                            Text(Minutes.short(b.minutes)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+            }
+            .chartXSelection(value: $picked)
+            .chartLegend(.hidden)
+            .chartYAxis {
+                AxisMarks(position: .leading) { v in
+                    AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+                    AxisValueLabel { if let m = v.as(Double.self) { Text(Minutes.short(m)).font(.caption2) } }
+                }
+            }
+            .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption) } }
+            .frame(height: 180)
+            .accessibilityLabel("Minutes read each day this week and last week")
+        }
+    }
+}
+
+/// Pages this year, cumulative, with last year's total as a dashed pace line to beat.
+private struct PagesChart: View {
+    let r: ReadingRecords
+
+    var body: some View {
+        let soFar = r.pagesThisYear.last?.value ?? 0
+        let pace = r.lastYearPages > 0 ? r.lastYearPages * Double(r.dayOfYear) / Double(r.daysInYear) : nil
+        let projected = r.dayOfYear > 0 ? soFar * Double(r.daysInYear) / Double(r.dayOfYear) : 0
+        VStack(alignment: .leading, spacing: 14) {
+            Heading("Pages this year", detail: detail(soFar: soFar, pace: pace, projected: projected))
+            Chart {
+                ForEach(r.pagesThisYear, id: \.day) { p in
+                    AreaMark(x: .value("Day", p.day), y: .value("Pages", p.value))
+                        .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.18), Theme.accent.opacity(0.02)],
+                                                        startPoint: .top, endPoint: .bottom))
+                    LineMark(x: .value("Day", p.day), y: .value("Pages", p.value))
+                        .foregroundStyle(Theme.accent).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                }
+                if let last = r.pagesThisYear.last, last.value > 0 {
+                    PointMark(x: .value("Day", last.day), y: .value("Pages", last.value))
+                        .foregroundStyle(Theme.accent).symbolSize(50)
+                        .annotation(position: .topLeading, spacing: 4) {
+                            Text("\(Int(last.value)) so far").font(.caption).monospacedDigit().foregroundStyle(.primary)
+                        }
+                }
+                if r.lastYearPages > 0 {
+                    LineMark(x: .value("Day", 1), y: .value("Pace", 0), series: .value("S", "pace"))
+                        .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                    LineMark(x: .value("Day", r.daysInYear), y: .value("Pace", r.lastYearPages), series: .value("S", "pace"))
+                        .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                        .annotation(position: .topTrailing, spacing: 2) {
+                            Text("Last year \(Int(r.lastYearPages))").font(.caption).foregroundStyle(.secondary)
+                        }
+                }
+            }
+            .chartXScale(domain: 1...r.daysInYear)
+            .chartXAxis {
+                AxisMarks(values: [1, 91, 182, 274]) { v in
+                    AxisValueLabel { Text(["Jan", "Apr", "Jul", "Oct"][[1, 91, 182, 274].firstIndex(of: v.as(Int.self) ?? 1) ?? 0]).font(.caption) }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading) { _ in
+                    AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+                    AxisValueLabel().font(.caption2)
+                }
+            }
+            .frame(height: 180)
+            .accessibilityLabel("Pages read so far this year")
+        }
+    }
+
+    private func detail(soFar: Double, pace: Double?, projected: Double) -> String {
+        if soFar == 0 { return "Every page you turn in Calliope counts toward the year." }
+        if let pace {
+            return soFar >= pace ? "\(Int(soFar - pace)) pages ahead of last year’s pace."
+                : "\(Int(pace - soFar)) pages behind last year’s pace. A good week closes it."
+        }
+        return "On pace for about \(Int(projected.rounded())) pages this year."
+    }
+}
+
+private struct Swatch: View {
+    let color: Color
+    let text: String
+    var body: some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
+            Text(text).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+}

@@ -206,12 +206,19 @@ private struct HomeChrome: View {
             .opacity(home ? 1 : 0)
 
             // Under the cover, level with Keep reading: the same size, secondary.
-            Button { ui.openLibrary() } label: {
-                Text("Library").font(Self.uiFont.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 3)
+            HStack(spacing: 10) {
+                Button { ui.openLibrary() } label: {
+                    Text("Library").font(Self.uiFont.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 3)
+                }
+                .keyboardShortcut("l")
+                Button { ui.openActivity() } label: {
+                    Label("Activity", systemImage: "chart.bar.xaxis").labelStyle(.iconOnly)
+                        .font(Self.uiFont.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 3)
+                }
+                .help("Activity & Motivation (⇧⌘Y)")
             }
             .buttonStyle(.bordered).controlSize(.large)
-            .keyboardShortcut("l")
-            .disabled(!home || ui.showingLibrary)
+            .disabled(!home || ui.showingLibrary || ui.showingActivity)
             .offset(x: layout.homeCover == .zero ? layout.margin : layout.homeCover.minX, y: layout.size.height - layout.margin - 34)
             .opacity(home ? 1 : 0)
         }

@@ -41,19 +41,7 @@ struct LibraryView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $details) { b in BookDetailsView(book: b) }
-        .sheet(isPresented: $showingActivity) {
-            NavigationStack {
-                ActivityView()
-                    .navigationTitle("Activity").navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingActivity = false } }
-                        ToolbarItem(placement: .primaryAction) {
-                            ShareLink(item: ActivityCSV(text: model.activity?.csv() ?? ""),
-                                      preview: SharePreview("Calliope Activity.csv")) { Label("Export", systemImage: "square.and.arrow.up") }
-                        }
-                    }
-            }
-        }
+        .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
         .sheet(isPresented: $showPlan) {
             if let plan = model.readingPlan { ReadingPlanSheet(plan: plan) }
         }
@@ -70,7 +58,7 @@ struct LibraryView: View {
     private var sidebar: some View {
         @Bindable var store = model.store
         return list
-            .navigationTitle("Calliope")
+            .navigationTitle("Library")
             .searchable(text: $store.lastQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title or author")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -78,7 +66,7 @@ struct LibraryView: View {
                         .disabled(flow.isBusy)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingActivity = true } label: { Label("Activity", systemImage: "chart.bar") }
+                    Button { showingActivity = true } label: { Label("Activity & Motivation", systemImage: "chart.bar.xaxis") }
                 }
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) { Button("Done", action: onClose) }
@@ -546,6 +534,29 @@ private struct ReadCoverTile: View {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
                 try? await Task.sleep(for: .seconds(3))
             }
+        }
+    }
+}
+
+/// Activity & Motivation on the phone: the same page as the Mac's, scrolling, two records across.
+struct PhoneMotivation: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                MotivationView(columns: 2, gutter: 14) {
+                    ShareLink(item: ActivityCSV(text: model.activity?.csv() ?? ""),
+                              preview: SharePreview("Calliope Activity.csv")) { Label("Export CSV", systemImage: "square.and.arrow.up") }
+                        .font(.callout)
+                }
+                .padding(20)
+            }
+            .background(Theme.paper)
+            .navigationTitle("Activity & Motivation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

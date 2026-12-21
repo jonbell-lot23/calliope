@@ -40,6 +40,7 @@ struct PhoneHome: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityStore.self) private var activity
     @State private var chapters: (UUID, [Chapter])?
+    @State private var showingActivity = false
 
     var body: some View {
         ZStack {
@@ -84,8 +85,14 @@ struct PhoneHome: View {
                     Text("Library").font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.bordered)
+                Button { showingActivity = true } label: {
+                    Image(systemName: "chart.bar.xaxis").font(.body.weight(.semibold)).padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Activity & Motivation")
             }
             .controlSize(.large)
+            .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)

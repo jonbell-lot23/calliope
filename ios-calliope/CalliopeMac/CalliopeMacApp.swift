@@ -50,10 +50,7 @@ struct CalliopeMacApp: App {
         .onChange(of: phase) { _, p in model.sceneChanged(p) }
         .commands { CalliopeCommands(model: model, ui: ui, activity: activity) }
 
-        Window("Activity", id: "activity") {
-            ActivityView()
-                .environment(activity)
-        }
+
         .defaultSize(width: 640, height: 720)
     }
 }
@@ -111,7 +108,7 @@ struct CalliopeCommands: Commands {
             }
             .disabled(session == nil)
             Divider()
-            Button("Activity…") { openWindow(id: "activity") }
+            Button("Activity & Motivation") { ui.showingActivity ? ui.closeActivity() : ui.openActivity() }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
             Button("Text Check…") { TextCheckReport.show(model) }

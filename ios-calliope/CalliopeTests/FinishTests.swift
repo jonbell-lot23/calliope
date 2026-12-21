@@ -180,3 +180,44 @@ final class FlowJoinTests: XCTestCase {
         XCTAssertFalse(FlowText.endsSentence("note:", colon: false))
     }
 }
+
+final class ReadingRecordsTests: XCTestCase {
+    var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; c.firstWeekday = 2; return c }()
+
+    func summary(_ minutes: [String: Double], pages: [String: Int] = [:]) -> ActivitySummary {
+        var s = ActivitySummary()
+        for (k, m) in minutes { var t = ActivityTotals(); t.seconds = m * 60; t.readSeconds = m * 60; t.pages = pages[k] ?? 0; s.days[k] = t }
+        return s
+    }
+
+    func testTodayAgainstTheBestDayBefore() {
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 12))!
+        let s = summary(["2026-12-10": 74, "2026-12-19": 20, "2026-12-20": 18], pages: ["2026-12-10": 30, "2026-12-20": 12])
+        let r = ReadingRecords.build(summary: s, log: s.log(startedOn: nil), today: now, calendar: cal)
+        XCTAssertEqual(r.today, 18, accuracy: 0.01)
+        XCTAssertEqual(r.bestDay, 74, accuracy: 0.01)
+        XCTAssertEqual(r.heroLine, "56 min to beat your best day.")
+        let day = r.records.first { $0.id == "day" }!
+        XCTAssertFalse(day.broken)
+        XCTAssertEqual(day.toGo, 56, accuracy: 0.01)
+        XCTAssertEqual(r.records.first { $0.id == "pages" }?.best, 30)
+        // Two days in a row (19th and 20th): the current run isn't its own record to beat.
+        let streak = r.records.first { $0.id == "streak" }!
+        XCTAssertEqual(streak.current, 2)
+        XCTAssertEqual(streak.best, 1)
+        XCTAssertTrue(streak.broken)
+        XCTAssertEqual(r.pagesThisYear.last?.value, 42)
+    }
+
+    func testBeatingTheRecordAndEmptyStates() {
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 12))!
+        let s = summary(["2026-12-01": 30, "2026-12-20": 45])
+        let r = ReadingRecords.build(summary: s, log: s.log(startedOn: nil), today: now, calendar: cal)
+        XCTAssertTrue(r.records.first { $0.id == "day" }!.broken)
+        XCTAssertEqual(r.heroLine, "A new record. Every minute from here adds to it.")
+        let empty = ReadingRecords.build(summary: ActivitySummary(), log: ActivityLog(), today: now, calendar: cal)
+        XCTAssertFalse(empty.hasAnyReading)
+        XCTAssertEqual(empty.heroLine, "Read for 5 minutes to set your first record.")
+        XCTAssertFalse(empty.records.contains { $0.broken })
+    }
+}
