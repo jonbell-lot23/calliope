@@ -8,13 +8,25 @@ struct ContentView: View {
     @State private var importing = false
     @State private var dropTargeted = false
     @State private var keys = KeyMonitor()
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     var body: some View {
-        Group {
+        ZStack {
+            // The reader is already laid out at your place underneath Home (the book is opened quietly
+            // while Home shows), so Keep reading reveals it instead of loading it: no spinner, no jump.
+            if let s = model.session {
+                ReaderShell(session: s)
+                    .opacity(ui.showingHome ? 0 : 1)
+                    .scaleEffect(ui.showingHome && !reduceMotion ? 0.98 : 1)
+                    .allowsHitTesting(!ui.showingHome)
+                    .accessibilityHidden(ui.showingHome)
+            }
             if ui.showingHome || model.session == nil {
                 HomeView()
-            } else if let s = model.session {
-                ReaderShell(session: s)
+                    .transition(reduceMotion ? .opacity : .asymmetric(
+                        insertion: .opacity.combined(with: .offset(x: -24)),
+                        removal: .opacity.combined(with: .offset(x: -48))))
+                    .zIndex(1)
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
@@ -42,9 +54,6 @@ struct ContentView: View {
             if let urls = n.object as? [URL] { add(urls) } else { chooseLibraryFolder() }
         }
         .onAppear { keys.install(model: model, ui: ui) }
-        .sheet(item: Binding(get: { ui.summary }, set: { ui.summary = $0 })) { s in
-            SessionSummaryView(summary: s)
-        }
         .sheet(isPresented: Binding(get: { ui.showingLibrary }, set: { ui.showingLibrary = $0 })) {
             LibrarySheet()
         }
@@ -107,11 +116,11 @@ struct ReaderShell: View {
     var body: some View {
         ZStack(alignment: .leading) {
             ReaderPane()
-                .padding(.leading, ui.focusMode ? 0 : 18)
-            if !ui.focusMode, !session.isLoading { ChapterRail(session: session) }
+                .padding(.leading, 18)
+            if !ui.showingHome, !session.isLoading { ChapterRail(session: session).transition(.opacity) }
         }
         .background(Theme.paper)
-        .toolbar(ui.focusMode ? .hidden : .automatic, for: .windowToolbar)
+        .toolbar(ui.showingHome ? .hidden : .automatic, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button { ui.goHome(model: model) } label: { Label("Home", systemImage: "house") }
@@ -120,6 +129,7 @@ struct ReaderShell: View {
         }
         .onAppear { ui.applyPendingStart(session) }
         .onChange(of: session.isLoading) { _, _ in ui.applyPendingStart(session) }
+        .onChange(of: ui.showingHome) { _, home in if !home { ui.applyPendingStart(session) } }
     }
 }
 

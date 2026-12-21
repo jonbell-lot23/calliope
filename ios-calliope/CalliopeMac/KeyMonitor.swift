@@ -1,8 +1,7 @@
 import AppKit
 
 /// Single-key reading controls that work anywhere in the window except while typing in a field:
-/// Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close preview or leave focus,
-/// F focus mode, B back to narrator.
+/// Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close preview, B back to narrator.
 @MainActor
 final class KeyMonitor {
     private var token: Any?
@@ -23,11 +22,10 @@ final class KeyMonitor {
         guard mods.isEmpty else { return false }
         // Leave typing, sheets and menus alone.
         if let r = NSApp.keyWindow?.firstResponder as? NSText, r.isEditable { return false }
-        if NSApp.keyWindow?.sheetParent != nil || ui.searching || ui.summary != nil { return false }
+        if NSApp.keyWindow?.sheetParent != nil || ui.searching { return false }
         // Home and the library have their own keys (Return keeps reading).
         if ui.showingHome || ui.showingLibrary || NSApp.keyWindow?.attachedSheet != nil { return false }
         guard let s = model.session, !s.isLoading else { return false }
-        ui.pokeIfNeeded()
         switch e.keyCode {
         case 49: // space
             guard s.book.hasAudio else { return false }
@@ -41,19 +39,12 @@ final class KeyMonitor {
             s.listenHere(); return true
         case 53: // esc
             if s.state.preview != nil { s.send(.dismissPreview); return true }
-            if ui.focusMode { ui.setFocus(false); return true }
             return false
         default: break
         }
         switch e.charactersIgnoringModifiers?.lowercased() {
-        case "f": ui.toggleFocus(); return true
         case "b": if s.state.mode == .both { s.send(.returnToNarration) }; return true
         default: return false
         }
     }
-}
-
-extension ReaderUI {
-    /// Keys don't show the controls; they keep the pointer hidden while reading.
-    func pokeIfNeeded() { if focusMode { NSCursor.setHiddenUntilMouseMoves(true) } }
 }

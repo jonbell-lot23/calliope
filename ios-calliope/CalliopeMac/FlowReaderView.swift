@@ -2,8 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The book as flowing paragraphs in a centred column. The narrator's paragraph is washed in amber; a click
-/// opens a silent preview. In focus mode every other paragraph fades back and the one being read stays
-/// at a fixed height, like a typewriter. Following narration moves only the view; scrolling disengages follow.
+/// opens a silent preview. Following narration moves only the view; scrolling disengages follow.
 struct FlowReaderView: NSViewRepresentable {
     let session: ReaderSession
     let ui: ReaderUI
@@ -44,9 +43,7 @@ struct FlowReaderView: NSViewRepresentable {
 
     func updateNSView(_ sv: ReaderScrollView, context: Context) {
         let c = context.coordinator
-        c.focusBand = ui.focusMode && ui.typewriter ? 0.36 : 0.18
         c.fill(scale: CGFloat(ui.textScale))
-        c.dim = ui.focusMode && ui.dimOthers
         let s = session
         let narrator = s.state.mode != .read ? s.narratorWord.flatMap { s.flow?.paragraph(forWord: $0) } : nil
         let preview = s.state.preview.flatMap { s.text?.resolve($0) }.flatMap { s.flow?.paragraph(forWord: $0) }
@@ -56,11 +53,15 @@ struct FlowReaderView: NSViewRepresentable {
         c.paint(preview: preview)
         if let r = s.scrollRequest, r.id != c.lastRequest {
             c.lastRequest = r.id
-            if let p = s.flow?.paragraph(forWord: r.word) { c.scroll(to: p, animated: r.animated, force: true) }
+            if let p = s.flow?.paragraph(forWord: r.word) {
+                // Until the person scrolls, the opening place is held and re-applied when the width settles,
+                // so a reader laid out before its window is sized never shows the top of the book.
+                if !c.userHasScrolled { c.held = p }
+                c.scroll(to: p, animated: r.animated, force: true)
+            }
         } else if following, let n = narrator, n != c.lastFollowed, !c.userInteracting {
             c.lastFollowed = n
-            // In focus mode the narrator's paragraph is always pulled to the reading line.
-            c.scroll(to: n, animated: true, force: ui.focusMode && ui.typewriter)
+            c.scroll(to: n, animated: true, force: false)
         }
         if let p = preview, p != c.lastPreview {
             c.lastPreview = p
@@ -83,12 +84,15 @@ struct FlowReaderView: NSViewRepresentable {
         var lastFollowed: Int?
         var lastPreview: Int?
         var userInteracting = false
-        var focusBand: CGFloat = 0.18
+        var userHasScrolled = false
+        /// The paragraph to keep in view while the layout is still settling.
+        var held: Int?
+        /// Where the eye rests: this far down the visible text.
+        let readingLine: CGFloat = 0.18
         var narrator: Int?
         var following = false
-        var dim = false { didSet { if dim != oldValue { repaintInk() } } }
         private var filledScale: CGFloat?
-        private var painted: (narrator: Int?, preview: Int?, focus: Int?) = (nil, nil, nil)
+        private var painted: (narrator: Int?, preview: Int?) = (nil, nil)
         private var settleWork: DispatchWorkItem?
         private var observer: NSObjectProtocol?
 
@@ -112,7 +116,7 @@ struct FlowReaderView: NSViewRepresentable {
             guard let tv, width > 0 else { return }
             let new = Self.inset(width: width)
             guard tv.textContainerInset != new else { return }
-            let keep = tv.textStorage?.length ?? 0 > 0 ? bandParagraph() : nil
+            let keep = held ?? (tv.textStorage?.length ?? 0 > 0 ? bandParagraph() : nil)
             tv.textContainerInset = new
             if let keep { DispatchQueue.main.async { self.scroll(to: keep, animated: false, force: true) } }
         }
@@ -122,7 +126,7 @@ struct FlowReaderView: NSViewRepresentable {
         func fill(scale: CGFloat) {
             guard let tv, let flow = session.flow, let storage = tv.textStorage else { return }
             if filledScale == scale { return }
-            let keep = filledScale != nil && storage.length > 0 ? bandParagraph() : nil
+            let keep = held ?? (filledScale != nil && storage.length > 0 ? bandParagraph() : nil)
             filledScale = scale
             let bodySize = 20 * scale
             let base = NSFont.systemFont(ofSize: bodySize)
@@ -140,12 +144,13 @@ struct FlowReaderView: NSViewRepresentable {
             hs.paragraphSpacing = bodySize * 0.6
             hs.lineHeightMultiple = 1.15
 
-            let s = NSMutableAttributedString(string: flow.string, attributes: [.font: body, .foregroundColor: dim ? Theme.dimmedInk : Theme.ink, .paragraphStyle: ps])
+            let s = NSMutableAttributedString(string: flow.string, attributes: [.font: body, .foregroundColor: Theme.ink, .paragraphStyle: ps])
             for p in flow.paragraphs where p.isHeading { s.addAttributes([.font: head, .paragraphStyle: hs], range: p.range) }
-            painted = (nil, nil, nil)
+            painted = (nil, nil)
             storage.setAttributedString(s)
             repaint(preview: nil)
             if let keep { DispatchQueue.main.async { self.scroll(to: keep, animated: false, force: true) } }
+            else if let h = held { DispatchQueue.main.async { self.scroll(to: h, animated: false, force: true) } }
         }
 
         private func range(_ p: Int?) -> NSRange? {
@@ -159,13 +164,9 @@ struct FlowReaderView: NSViewRepresentable {
             else { storage.removeAttribute(.backgroundColor, range: r) }
         }
 
-        private func setInk(_ p: Int?, _ color: NSColor) {
-            guard let storage = tv?.textStorage, let r = range(p) else { return }
-            storage.addAttribute(.foregroundColor, value: color, range: r)
-        }
 
         /// The paragraph being read: the narrator's while following it, otherwise the one on the reading line.
-        private func focusParagraph() -> Int? {
+        private func readingParagraph() -> Int? {
             if following, let narrator { return narrator }
             return bandParagraph()
         }
@@ -174,25 +175,13 @@ struct FlowReaderView: NSViewRepresentable {
 
         private func repaint(preview: Int?) {
             guard let storage = tv?.textStorage, storage.length > 0 else { return }
-            let focus = dim ? focusParagraph() : nil
-            guard painted != (narrator, preview, focus) else { return }
+            guard painted != (narrator, preview) else { return }
             storage.beginEditing()
             setBackground(painted.narrator, nil); setBackground(painted.preview, nil)
             setBackground(narrator, Theme.narratorParagraph)
             if preview != narrator { setBackground(preview, Theme.previewParagraph) }
-            if painted.focus != focus {
-                if dim { setInk(painted.focus, Theme.dimmedInk) }
-                setInk(focus, Theme.ink)
-            }
             storage.endEditing()
-            painted = (narrator, preview, focus)
-        }
-
-        private func repaintInk() {
-            guard let storage = tv?.textStorage, storage.length > 0 else { return }
-            storage.addAttribute(.foregroundColor, value: dim ? Theme.dimmedInk : Theme.ink, range: NSRange(location: 0, length: storage.length))
-            painted.focus = nil
-            repaint(preview: painted.preview)
+            painted = (narrator, preview)
         }
 
         // MARK: geometry
@@ -218,7 +207,7 @@ struct FlowReaderView: NSViewRepresentable {
         func bandParagraph() -> Int? {
             guard let sv else { return nil }
             let vis = sv.contentView.bounds
-            return paragraph(atY: vis.minY + max(24, vis.height * focusBand + 12))
+            return paragraph(atY: vis.minY + max(24, vis.height * readingLine + 12))
         }
 
         /// With `force` false, only moves when the paragraph has drifted out of the comfortable middle.
@@ -227,7 +216,7 @@ struct FlowReaderView: NSViewRepresentable {
             let vis = sv.contentView.bounds
             if !force, r.minY >= vis.minY + vis.height * 0.04, r.minY <= vis.minY + vis.height * 0.6 { return }
             let maxY = max(0, tv.frame.height - vis.height)
-            let y = min(maxY, max(0, r.minY - vis.height * focusBand))
+            let y = min(maxY, max(0, r.minY - vis.height * readingLine))
             let target = NSPoint(x: 0, y: y)
             sv.programmaticScroll = true
             if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -249,15 +238,14 @@ struct FlowReaderView: NSViewRepresentable {
             }
         }
 
-        private func boundsChanged() {
-            // Keeps the spotlight on the paragraph at the reading line as the page moves.
-            if dim, !following { repaint(preview: painted.preview) }
-        }
+        private func boundsChanged() {}
 
         // MARK: input
 
         func userScrolled() {
             userInteracting = true
+            userHasScrolled = true
+            held = nil
             ui?.movedAway = true
             settleWork?.cancel()
             let w = DispatchWorkItem { [weak self] in
@@ -278,8 +266,10 @@ struct FlowReaderView: NSViewRepresentable {
 
         /// Arrow keys: one paragraph on or back, pulled to the reading line.
         func step(_ d: Int) {
+            held = nil
+            userHasScrolled = true
             guard let flow = session.flow, !flow.paragraphs.isEmpty else { return }
-            let cur = focusParagraph() ?? 0
+            let cur = readingParagraph() ?? 0
             var t = cur + d
             // Skip headings' neighbours only when they are empty; land on any paragraph.
             t = min(max(0, t), flow.paragraphs.count - 1)

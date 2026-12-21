@@ -20,8 +20,6 @@ enum Theme {
                                            dark: NSColor(red: 0.95, green: 0.70, blue: 0.35, alpha: 0.16))
     static let previewParagraph = dynamic(light: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18),
                                           dark: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18))
-    /// Ink for everything except the paragraph in focus, when dimming is on.
-    static let dimmedInk = NSColor.labelColor.withAlphaComponent(0.22)
     static let ink = NSColor.labelColor
 }
 

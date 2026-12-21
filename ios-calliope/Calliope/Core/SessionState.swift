@@ -57,6 +57,14 @@ enum ReaderEffect: Equatable, Sendable {
 }
 
 extension SessionState {
+    /// Before switching to Read: if the person has been following the narrator and the narrator is further on
+    /// than the saved reading place, reading picks up at the narrator's word, so changing mode never sends
+    /// them back (a place brought in from listening elsewhere can leave the reading place at the start).
+    mutating func catchUpReading(toNarrator anchor: TextAnchor, narratorWord: Int, readingWord: Int) {
+        guard mode == .listen || (mode == .both && follow), narratorWord > readingWord else { return }
+        reading = anchor
+    }
+
     @discardableResult
     mutating func reduce(_ action: ReaderAction) -> [ReaderEffect] {
         switch action {

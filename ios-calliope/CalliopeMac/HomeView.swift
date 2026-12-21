@@ -67,23 +67,66 @@ struct HomeView: View {
     }
 }
 
-/// Big cover on the left; the page you were on, the facts and Keep reading on the right.
+/// Home's layout grid: 16 columns (8 in a narrow window) with one margin on every side.
+struct HomeGrid {
+    let size: CGSize
+    var columns: Int { size.width < 820 ? 8 : 16 }
+    var margin: CGFloat { (max(28, min(72, size.width * 0.045))).rounded() }
+    var gutter: CGFloat { size.width < 820 ? 14 : 20 }
+    var column: CGFloat { (size.width - 2 * margin - CGFloat(columns - 1) * gutter) / CGFloat(columns) }
+    var contentHeight: CGFloat { size.height - 2 * margin }
+    /// Left edge of column n (1-based).
+    func x(_ n: Int) -> CGFloat { margin + CGFloat(n - 1) * (column + gutter) }
+    /// Width of columns a...b inclusive.
+    func width(_ a: Int, _ b: Int) -> CGFloat { CGFloat(b - a + 1) * column + CGFloat(b - a) * gutter }
+    /// How many columns the cover takes so a 2:3 book fits the height between the margins.
+    var coverColumns: Int {
+        let want = contentHeight * 2 / 3
+        let n = Int(((want + gutter) / (column + gutter)).rounded())
+        return min(max(n, columns == 16 ? 4 : 3), columns == 16 ? 7 : 4)
+    }
+    var textFirst: Int { coverColumns + 2 }
+    var textLast: Int { columns == 16 ? 15 : columns }
+}
+
+/// Columns drawn over Home to check alignment: hold ⌥, or `defaults write com.lot23.calliope.mac showGrid -bool YES`.
+private struct GridOverlay: View {
+    let grid: HomeGrid
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(1...grid.columns, id: \.self) { n in
+                Rectangle().fill(Color.red.opacity(0.07))
+                    .overlay(Rectangle().stroke(Color.red.opacity(0.25), lineWidth: 0.5))
+                    .frame(width: grid.column, height: grid.contentHeight)
+                    .offset(x: grid.x(n), y: grid.margin)
+            }
+        }
+        .frame(width: grid.size.width, height: grid.size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Big cover on the left; the page you were on, the facts and Keep reading on the right, all on the grid.
 private struct HomeSpread: View {
     let book: Book
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @Environment(ActivityStore.self) private var activity
+    @State private var optionHeld = false
+    @State private var flagsMonitor: Any?
 
     var body: some View {
         let session = model.session?.book.id == book.id ? model.session : nil
         let place = HomePlace(book: book, state: model.store.state(for: book.id), session: session, ui: ui)
         GeometryReader { g in
-            let coverH = max(260, g.size.height - 96)
-            HStack(alignment: .center, spacing: 56) {
+            let grid = HomeGrid(size: g.size)
+            ZStack(alignment: .topLeading) {
                 CoverView(book: book, image: session?.cover ?? CoverStore.cachedCover(for: book.id))
-                    .frame(width: coverH * 2 / 3, height: coverH)
+                    .frame(width: grid.width(1, grid.coverColumns), height: grid.contentHeight)
+                    .clipped()
                     .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
-                VStack(alignment: .leading, spacing: 22) {
+                    .offset(x: grid.x(1), y: grid.margin)
+                VStack(alignment: .leading, spacing: grid.gutter) {
                     facts(place)
                     PageView(paragraphs: place.page, current: place.current)
                         .frame(maxHeight: .infinity)
@@ -93,11 +136,21 @@ private struct HomeSpread: View {
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .keyboardShortcut(.defaultAction)
                 }
-                .frame(maxWidth: 620, alignment: .leading)
+                .frame(width: grid.width(grid.textFirst, grid.textLast), height: grid.contentHeight, alignment: .topLeading)
+                .offset(x: grid.x(grid.textFirst), y: grid.margin)
+                if optionHeld || UserDefaults.standard.bool(forKey: "showGrid") { GridOverlay(grid: grid) }
             }
-            .padding(48)
-            .frame(width: g.size.width, height: g.size.height)
+            .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
         }
+        // The grid runs to the window's top edge, so the empty title bar counts as margin like the other sides.
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear {
+            flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { e in
+                optionHeld = e.modifierFlags.contains(.option)
+                return e
+            }
+        }
+        .onDisappear { if let m = flagsMonitor { NSEvent.removeMonitor(m) }; flagsMonitor = nil }
     }
 
     /// "Chapter 8 of 12 · 9 minutes left in this chapter · 20 minutes left in the book", plus a small
@@ -125,7 +178,7 @@ private struct HomeSpread: View {
     }
 }
 
-/// The paragraphs of the page you stopped on, the one you were in faintly marked, scrolled so it's in view.
+/// The paragraphs of the page you stopped on: yours in full ink, the rest softer, scrolled so it's in view.
 private struct PageView: View {
     let paragraphs: [String]
     let current: Int?
@@ -139,10 +192,6 @@ private struct PageView: View {
                             .font(HomeView.pageFont)
                             .lineSpacing(6)
                             .foregroundStyle(i == current ? Color.primary : Color.primary.opacity(0.55))
-                            .padding(.leading, 14)
-                            .overlay(alignment: .leading) {
-                                if i == current { Capsule().fill(Theme.accent.opacity(0.6)).frame(width: 3) }
-                            }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(i)
                     }
@@ -153,9 +202,12 @@ private struct PageView: View {
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
                                          .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
                                  startPoint: .top, endPoint: .bottom))
-            .onAppear { if let c = current { proxy.scrollTo(c, anchor: .center) } }
-            .onChange(of: current) { _, c in if let c { proxy.scrollTo(c, anchor: .center) } }
-            .onChange(of: paragraphs.count) { _, _ in if let c = current { proxy.scrollTo(c, anchor: .center) } }
+            // After layout, so the marked paragraph really lands near the top, where the reader will show it.
+            .task(id: paragraphs) {
+                guard let c = current else { return }
+                try? await Task.sleep(for: .milliseconds(30))
+                proxy.scrollTo(c, anchor: UnitPoint(x: 0, y: 0.18))
+            }
         }
     }
 }
@@ -176,11 +228,14 @@ struct HomePlace {
             }
             return
         }
-        let word = audioPlace ? (s.narratorWord ?? text.resolve(state.reading)) : text.resolve(state.reading)
+        // The further of the reading place and the narrator, so Home never shows you somewhere behind.
+        let reading = text.resolve(state.reading)
+        let word = max(reading, s.narratorWord ?? 0)
+        let atNarrator = audioPlace || (s.narratorWord ?? 0) > reading
 
         // Seconds into the audio at a word: the narrator's own time when listening, else via the alignment.
         func time(_ w: Int) -> Double? { book.hasAudio ? s.time(forWord: w) : nil }
-        let now = audioPlace ? state.narratorTime : (time(word) ?? 0)
+        let now = atNarrator ? state.narratorTime : (time(word) ?? 0)
         func left(from a: Double?, to b: Double?, words: Int) -> Double {
             if let a, let b { return max(0, b - a) / speed }
             return Double(max(0, words)) / 250 * 60

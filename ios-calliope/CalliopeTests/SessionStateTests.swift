@@ -133,3 +133,44 @@ final class SessionStateTests: XCTestCase {
         XCTAssertEqual(make(mode: .both, audio: false).mode, .read)
     }
 }
+
+/// Switching modes never sends you back: reading picks up at the narrator when you were following it.
+final class ModeSwitchPlaceTests: XCTestCase {
+    func make(_ mode: ReaderMode, follow: Bool = true) -> SessionState {
+        var saved = ReadingState(bookID: UUID())
+        saved.mode = mode
+        saved.reading = TextAnchor(word: 0, page: 0, quote: "")
+        saved.follow = follow
+        return SessionState(restoring: saved, hasAudio: true, hasText: true)
+    }
+    let narrator = TextAnchor(word: 92000, page: 360, quote: "n")
+
+    func testListenToReadLandsAtTheNarratorsWord() {
+        var s = make(.listen)
+        s.catchUpReading(toNarrator: narrator, narratorWord: 92000, readingWord: 0)
+        let fx = s.reduce(.selectMode(.read))
+        XCTAssertEqual(s.reading.word, 92000)
+        XCTAssertTrue(fx.contains(.showReading(narrator)))
+    }
+
+    func testBothToReadKeepsTheNarratorPlaceWhenFollowing() {
+        var s = make(.both)
+        s.catchUpReading(toNarrator: narrator, narratorWord: 92000, readingWord: 0)
+        s.reduce(.selectMode(.read))
+        XCTAssertEqual(s.reading.word, 92000)
+    }
+
+    func testNeverMovesBackwards() {
+        var s = make(.both)
+        s.reading = TextAnchor(word: 95000, page: 370, quote: "r")
+        s.catchUpReading(toNarrator: narrator, narratorWord: 92000, readingWord: 95000)
+        XCTAssertEqual(s.reading.word, 95000)
+    }
+
+    func testAPlaceTheReaderScrolledToIsKept() {
+        var s = make(.both)
+        s.reduce(.userScrolled(TextAnchor(word: 500, page: 9, quote: "")))   // follow off: they chose a place
+        s.catchUpReading(toNarrator: narrator, narratorWord: 92000, readingWord: 500)
+        XCTAssertEqual(s.reading.word, 500)
+    }
+}

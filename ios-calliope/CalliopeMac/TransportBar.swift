@@ -2,7 +2,6 @@ import SwiftUI
 
 struct TransportBar: View {
     let session: ReaderSession
-    @Environment(ReaderUI.self) private var ui
 
     var body: some View {
         HStack(spacing: 14) {
@@ -27,31 +26,14 @@ struct TransportBar: View {
             .fixedSize()
             .help("Speed (⌘[ and ⌘])")
             Menu {
-                if ui.sessionActive {
-                    Button("End focus session") { ui.finishSession(reader: session, early: true) }
-                    Divider()
-                }
-                ForEach(ReaderUI.sessionLengths, id: \.self) { m in
-                    Button("\(m)-minute focus session") { ui.startSession(minutes: m, reader: session) }
-                }
-                Divider()
-                Menu("Sleep timer") {
-                    ForEach([15, 30, 45, 60], id: \.self) { m in Button("\(m) minutes") { session.setSleep(minutes: m) } }
-                    if session.sleepDeadline != nil { Divider(); Button("Off") { session.setSleep(minutes: nil) } }
-                }
+                ForEach([15, 30, 45, 60], id: \.self) { m in Button("\(m) minutes") { session.setSleep(minutes: m) } }
+                if session.sleepDeadline != nil { Divider(); Button("Off") { session.setSleep(minutes: nil) } }
             } label: {
-                Image(systemName: ui.sessionActive ? "timer.circle.fill" : "timer")
+                Image(systemName: session.sleepDeadline == nil ? "moon.zzz" : "moon.zzz.fill")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help("Focus session and sleep timer")
-            if !ui.focusMode {
-                Button { ui.setFocus(true) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .help("Focus mode (⇧⌘F)")
-            } else {
-                Button { ui.setFocus(false) } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
-                    .help("Leave focus mode (Esc)")
-            }
+            .help("Sleep timer")
         }
         .buttonStyle(.borderless)
         .font(.title3)
@@ -91,55 +73,5 @@ struct Scrubber: View {
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .help("Time left at this speed")
         }
-    }
-}
-
-/// In focus mode for a book with no audio: just the way out and the timer.
-struct FocusStrip: View {
-    let session: ReaderSession
-    @Environment(ReaderUI.self) private var ui
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Menu {
-                ForEach(ReaderUI.sessionLengths, id: \.self) { m in
-                    Button("\(m)-minute focus session") { ui.startSession(minutes: m, reader: session) }
-                }
-            } label: { Image(systemName: "timer") }
-            .menuStyle(.borderlessButton).fixedSize()
-            Button { ui.setFocus(false) } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
-                .buttonStyle(.borderless)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-    }
-}
-
-/// The only thing on screen in focus mode besides the text: a quiet countdown in the corner.
-struct FocusHUD: View {
-    let session: ReaderSession
-    @Environment(ReaderUI.self) private var ui
-
-    var body: some View {
-        VStack {
-            HStack {
-                Spacer()
-                if let end = ui.sessionEnd {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        let left = max(0, end.timeIntervalSince(ctx.date))
-                        Text(left >= 60 ? "\(Int((left / 60).rounded(.up))) min" : "\(Int(left)) s")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(.thinMaterial, in: Capsule())
-                    }
-                    .opacity(ui.chromeVisible ? 1 : 0.35)
-                    .help("Focus session time left")
-                }
-            }
-            Spacer()
-        }
-        .padding(16)
-        .allowsHitTesting(false)
     }
 }

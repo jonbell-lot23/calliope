@@ -74,21 +74,6 @@ struct CalliopeCommands: Commands {
                 .disabled(session?.hasText != true)
         }
         CommandMenu("Reading") {
-            Button(ui.focusMode ? "Leave Focus Mode" : "Enter Focus Mode") { ui.toggleFocus() }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
-            Menu("Start Focus Session") {
-                ForEach(ReaderUI.sessionLengths, id: \.self) { m in
-                    Button("\(m) minutes") { ui.startSession(minutes: m, reader: session) }
-                }
-            }
-            .disabled(session == nil)
-            if ui.sessionActive {
-                Button("End Focus Session") { ui.finishSession(reader: session, early: true) }
-            }
-            Divider()
-            Toggle("Dim Other Paragraphs in Focus Mode", isOn: Binding(get: { ui.dimOthers }, set: { ui.dimOthers = $0 }))
-            Toggle("Typewriter Scrolling in Focus Mode", isOn: Binding(get: { ui.typewriter }, set: { ui.typewriter = $0 }))
-            Divider()
             Button("Bigger Text") { ui.changeTextSize(by: 0.1) }.keyboardShortcut("=")
             Button("Smaller Text") { ui.changeTextSize(by: -0.1) }.keyboardShortcut("-")
             Button("Actual Size") { ui.textScale = 1 }.keyboardShortcut("0")

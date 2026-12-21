@@ -55,21 +55,22 @@ xcodebuild -scheme CalliopeMac -destination 'platform=macOS' build
 xcodebuild -scheme CalliopeMac -destination 'platform=macOS' test
 ```
 
-Built for focus:
+Built to get you back to reading:
 
-- **Focus mode** (⇧⌘F, or F): full screen, no sidebar or toolbar, controls fade until the pointer moves,
-  and the pointer hides while you read.
-- **Spotlight**: in focus mode every paragraph but the one you're on fades back (Reading › Dim Other Paragraphs).
-- **Typewriter scrolling**: the paragraph being read or narrated stays on the same line of the screen.
-- **Focus sessions** of 15–90 minutes: a quiet countdown in the corner; at the end the narrator pauses,
-  a chime plays and you see how far you got.
-- Keyboard first: Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close or leave focus,
-  B back to narrator, ⌘F search, ⌘1–3 Read/Listen/Both, ⌘= / ⌘- text size, ⌘[ / ⌘] speed.
+- **Home** opens on the book you're reading: its cover, the page you stopped on with your paragraph marked,
+  the chapter, and minutes left in the chapter and the book. Keep reading (Return) eases straight into the
+  reader at that paragraph; Home is ⇧⌘H, other books ⌘L.
+- **Chapter rail**: a slim strip of chapter ticks at the reader's left edge that opens into titles on hover.
+- **Places from your iPhone**: View › Get Places from iPhone copies Calliope's places off a connected phone
+  (read-only) and picks up where you left off.
+- Keyboard: Space play/pause, ←/→ 15 s, ↑/↓ paragraph, Return listen here, Esc close a preview,
+  B back to narrator, ⌘F search, ⌘1–3 Read/Listen/Both, ⌘= / ⌘- text size, ⌘[ / ⌘] speed. The transport bar
+  has a sleep timer.
 - Add books with ⌘O or by dropping the PDF, audio and `.words.json` onto the window, or drop a whole book
   folder (also onto the Dock icon). **Import Books from a Folder…** (⇧⌘O) takes a folder of book folders, such
   as this repo's `books/`, and adds every book in it; files are copied, never moved, and books already in the
   library are skipped. Title and author come from the folder's `calliope.json`, else the web reader's
-  `books.json`, else the folder name. Your hosted books can be downloaded from the sidebar. Everything lives in
+  `books.json`, else the folder name. Your hosted books can be downloaded from the library (⌘L). Everything lives in
   `~/Library/Application Support/Calliope`.
-- The optional private `reading-plan.json` (see `ReadingPlan.swift`) shows at the top of the sidebar when it is
+- The optional private `reading-plan.json` (see `ReadingPlan.swift`) shows in the library (⌘L) when it is
   in that folder, as on the iPhone; it is never part of this repository.

@@ -156,6 +156,9 @@ final class ReaderSession: Identifiable {
         let wasPlaying = state.wantsPlay
         if sleepExpired(), wasPlaying, action == .togglePlay { return }
         if player.isLoaded, !player.isSeeking { state.narratorTime = player.time }
+        if action == .selectMode(.read), let n = narratorWord, let text {
+            state.catchUpReading(toNarrator: text.anchor(for: n), narratorWord: n, readingWord: text.resolve(state.reading))
+        }
         let fx = state.reduce(action)
         for e in fx { apply(e) }
     }

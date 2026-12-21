@@ -35,20 +35,15 @@ struct ReaderContent: View {
                 page
                 VStack(spacing: 10) {
                     floating
-                    if !ui.focusMode || ui.chromeVisible || session.state.preview != nil {
-                        if session.book.hasAudio { TransportBar(session: session).transition(.opacity) }
-                        else if ui.focusMode { FocusStrip(session: session).transition(.opacity) }
-                    }
+                    if session.book.hasAudio { TransportBar(session: session) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 14)
                 .animation(.easeInOut(duration: 0.25), value: session.state.preview != nil)
             }
-            if ui.focusMode { FocusHUD(session: session) }
         }
-        .onContinuousHover { _ in ui.poke() }
-        .navigationTitle(session.book.title)
-        .navigationSubtitle(session.book.author)
+        .navigationTitle(ui.showingHome ? "" : session.book.title)
+        .navigationSubtitle(ui.showingHome ? "" : session.book.author)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 if session.book.hasAudio && session.hasText {
@@ -62,18 +57,6 @@ struct ReaderContent: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { ui.searching = true } label: { Label("Search", systemImage: "magnifyingglass") }
                     .disabled(!session.hasText)
-                Menu {
-                    ForEach(ReaderUI.sessionLengths, id: \.self) { m in
-                        Button("\(m)-minute focus session") { ui.startSession(minutes: m, reader: session) }
-                    }
-                    Divider()
-                    Button("Focus mode without a timer") { ui.setFocus(true) }
-                } label: {
-                    Label("Focus", systemImage: "scope")
-                } primaryAction: {
-                    ui.setFocus(true)
-                }
-                .help("Focus mode (⇧⌘F)")
             }
         }
         .sheet(isPresented: Binding(get: { ui.searching }, set: { ui.searching = $0 })) {
