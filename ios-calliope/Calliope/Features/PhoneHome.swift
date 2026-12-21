@@ -293,6 +293,7 @@ final class PhoneActivityTracker {
             x.furthestNarrator = f?.narratorTime
         }
         for s in recorder.observe(x) { store.record(s) }
+        SessionRing.shared.step(now: now, active: x.mode != nil, seconds: min(elapsed, SessionRecorder.maxCredit), book: x.book, activity: store)
     }
 
     func closeSession() {

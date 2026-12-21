@@ -111,6 +111,8 @@ struct CalliopeCommands: Commands {
             }
             .disabled(session == nil)
             Divider()
+            Toggle("Session Ring", isOn: Binding(get: { UserDefaults.standard.object(forKey: "sessionRing") as? Bool ?? true },
+                                                 set: { UserDefaults.standard.set($0, forKey: "sessionRing") }))
             Button("Activity & Motivation") { ui.showingActivity ? ui.closeActivity() : ui.openActivity() }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }

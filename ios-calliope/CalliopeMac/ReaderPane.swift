@@ -46,6 +46,12 @@ struct ReaderContent: View {
                 .animation(.easeInOut(duration: 0.25), value: session.state.preview != nil)
             }
         }
+        // The countdown ring, Read only: in Listen the corner belongs to the player.
+        .overlay(alignment: .bottomTrailing) {
+            if !session.isLoading, session.state.mode == .read, !ui.showingHome {
+                SessionRingView().padding(.trailing, 22).padding(.bottom, 20)
+            }
+        }
         .navigationTitle(ui.showingHome ? "" : session.book.title)
         .navigationSubtitle(ui.showingHome ? "" : session.book.author)
         .toolbar {
