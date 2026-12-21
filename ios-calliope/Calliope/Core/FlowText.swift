@@ -97,6 +97,16 @@ struct FlowText: @unchecked Sendable {
     static func isContractionTail(_ t: String) -> Bool {
         t.range(of: #"^[’'](s|re|d|ll|ve|m|t)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
+    /// How many of a page's first lines repeat, in order, the last lines of the page before (at most three,
+    /// and only lines long enough to be sure: a short "Yes." can legitimately start a page).
+    static func repeatedLead(previousTail: [String], lines: [String]) -> Int {
+        for k in stride(from: min(3, lines.count, previousTail.count), through: 1, by: -1) {
+            let lead = Array(lines.prefix(k)), tail = Array(previousTail.suffix(k))
+            if lead == tail, lead.joined().count >= 20 { return k }
+        }
+        return 0
+    }
+
     /// The rest of a contraction split after its apostrophe: "would’" then "ve".
     static func isSplitContraction(previous: String, _ t: String) -> Bool {
         guard let last = previous.last, "’'".contains(last), previous.dropLast().last?.isLetter == true else { return false }
@@ -172,6 +182,8 @@ struct FlowText: @unchecked Sendable {
             paraFirst = -1; pieces = []
         }
 
+        /// The last few lines of the page before, to spot a page that starts by repeating them.
+        var previousTail: [String] = []
         for p in 0..<doc.pageCount {
             if isCancelled() { return nil }
             guard let page = doc.page(at: p), text.pageStarts.indices.contains(p) else { continue }
@@ -227,6 +239,14 @@ struct FlowText: @unchecked Sendable {
                     dropped.insert(k)
                 }
             }
+            // Some PDFs repeat the last line (or lines) of a page at the top of the next. Lines that repeat
+            // the end of the page before exactly are dropped, so the text reads once.
+            let bodyLines = (0..<lines.count).filter { !dropped.contains($0) && (wordsByLine[$0]?.isEmpty == false) }
+            func lineText(_ k: Int) -> String { (wordsByLine[k] ?? []).map { text.text(of: $0) }.joined(separator: " ") }
+            let repeated = Self.repeatedLead(previousTail: previousTail, lines: bodyLines.prefix(3).map(lineText))
+            for k in bodyLines.prefix(repeated) { dropped.insert(k) }
+            previousTail = bodyLines.suffix(3).map(lineText)
+
             // A chapter opening: a lone centred number ("2.") at the top, then a short title in capitals. The
             // number is dropped with the running header; the title becomes a heading of its own.
             var titleLine: Int? = nil

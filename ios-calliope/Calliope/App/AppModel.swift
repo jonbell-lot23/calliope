@@ -195,7 +195,7 @@ final class AppModel {
         var version: Int
         var quality: TextQuality
     }
-    static let textCheckVersion = 1
+    static let textCheckVersion = 2
     private(set) var textChecks: [String: TextCheck] = [:]
     @ObservationIgnored private var textChecksURL = URL(fileURLWithPath: "/dev/null")
     @ObservationIgnored private var checkingText = false
