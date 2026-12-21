@@ -13,6 +13,9 @@ struct ReaderView: View {
     /// A phone's toolbar has no room for Aa beside Search and ⋯ without squeezing Read/Listen/Both,
     /// so there it lives in ⋯ and opens from that button.
     @Environment(\.horizontalSizeClass) private var hSize
+    /// The top bar stays away while reading; a tap on the text offers a round button that brings it back.
+    /// The bar's space stays put (empty, the colour of the page), so the text never moves.
+    private var chrome = ReaderChrome.shared
 
     /// The reflowed text and the Listen passage can change size; the original PDF pages zoom instead.
     private var textSizable: Bool {
@@ -50,11 +53,19 @@ struct ReaderView: View {
             .animation(.snappy(duration: 0.25), value: session.state.preview != nil)
         }
         .overlay(alignment: .bottom) { ReturnPill(session: session) }
-        .navigationTitle(session.book.title)
+        .navigationTitle(chrome.revealed ? session.book.title : "")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(!chrome.revealed)
+        .onAppear { chrome.hide() }
         .toolbar {
-            ToolbarItem(placement: .principal) { modePicker }
-            ToolbarItemGroup(placement: .primaryAction) {
+            if !chrome.revealed {
+                ToolbarItem(placement: .primaryAction) {
+                    // In Listen a tap on the text means something else, so the button stays.
+                    if chrome.peeking || session.state.mode != .read || !session.hasText { ChromePeekButton() }
+                }
+            }
+            if chrome.revealed { ToolbarItem(placement: .principal) { modePicker } }
+            if chrome.revealed { ToolbarItemGroup(placement: .primaryAction) {
                 if textSizable, hSize == .regular {
                     Button { sizingText = true } label: { Label("Text size", systemImage: "textformat.size") }
                         .popover(isPresented: $sizingText) {
@@ -84,8 +95,9 @@ struct ReaderView: View {
                 .popover(isPresented: $sizingTextFromMenu) {
                     TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
                 }
-            }
+            } }
         }
+        .animation(ReaderChrome.animation, value: chrome.revealed)
         .toolbarBackground(Theme.paper, for: .navigationBar)
         .sheet(isPresented: $searching) { SearchView(session: session) }
         .sheet(isPresented: $showingContents) { ChapterSheet(session: session) }

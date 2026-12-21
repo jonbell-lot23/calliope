@@ -50,9 +50,14 @@ struct ContentView: View {
                         .zIndex(2)
                 }
                 GridDebugOverlay(grid: layout.grid)
+                if let s = model.session, !ui.showingHome, !ui.showingLibrary, !s.isLoading {
+                    ChromeCorner()
+                        .frame(width: g.size.width, height: g.size.height, alignment: .topTrailing)
+                }
             }
         }
         .ignoresSafeArea(.container, edges: .top)
+        .onAppear { MacWindow.quietTitleBar() }
         .animation(.spring(response: 0.55, dampingFraction: 0.9), value: model.session?.state.mode)
         .animation(ReaderUI.listenSpring, value: ui.hideListenText)
         .animation(ReaderUI.listenSpring, value: ui.hideListenCover)
@@ -149,7 +154,9 @@ struct ReaderShell: View {
             }
         }
         .background(Theme.paper)
-        .toolbar(ui.toolbarShown ? .automatic : .hidden, for: .windowToolbar)
+        // While reading the bar stays away; the round button at the top right brings it back.
+        .toolbar(ui.toolbarShown && ReaderChrome.shared.revealed ? .automatic : .hidden, for: .windowToolbar)
+        .animation(ReaderChrome.animation, value: ReaderChrome.shared.revealed)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button { ui.goHome(model: model) } label: { Label("Home", systemImage: "house") }
@@ -291,5 +298,36 @@ struct ListenLayer: View {
                 .offset(x: l.player.minX, y: l.player.minY)
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
+    }
+}
+
+/// The top-right corner while reading: the round button when asked for (a click on the text, or the pointer at
+/// the very top edge), always there in Listen, where a click on the text means something else.
+private struct ChromeCorner: View {
+    @Environment(AppModel.self) private var model
+    var chrome = ReaderChrome.shared
+
+    var body: some View {
+        let listening = model.session?.state.mode != .read
+        ZStack(alignment: .topTrailing) {
+            // A strip along the top edge: resting the pointer there offers the button, not the whole bar.
+            Color.clear.frame(height: 10).frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onContinuousHover { if case .active = $0 { chrome.peek() } }
+            if !chrome.revealed && (chrome.peeking || listening) {
+                ChromePeekButton().padding(.top, 14).padding(.trailing, 16)
+            }
+        }
+    }
+}
+
+/// The window's title bar is transparent and untitled, so with the toolbar away only the text is left.
+@MainActor enum MacWindow {
+    static func quietTitleBar() {
+        for w in NSApp.windows where w.identifier?.rawValue == "main" || w.title == "Calliope" {
+            w.styleMask.insert(.fullSizeContentView)
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+        }
     }
 }

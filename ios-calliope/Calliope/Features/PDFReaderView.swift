@@ -166,9 +166,11 @@ struct PDFReaderView: UIViewRepresentable {
             }
         }
 
-        /// A tap does nothing while reading, except put away an open preview.
+        /// A tap puts away an open preview, or else offers the button that brings the top bar back.
         @objc func tapped(_ g: UITapGestureRecognizer) {
-            Task { @MainActor in if self.session.state.preview != nil { self.session.send(.dismissPreview) } }
+            Task { @MainActor in
+                if self.session.state.preview != nil { self.session.send(.dismissPreview) } else { ReaderChrome.shared.tapText() }
+            }
         }
 
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

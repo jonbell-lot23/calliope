@@ -168,14 +168,19 @@ struct FlowReaderView: UIViewRepresentable {
             Task { @MainActor in self.session.userScrolled(toWord: w) }
         }
 
-        func scrollViewWillBeginDragging(_ sv: UIScrollView) { userInteracting = true; reportTop() }
+        func scrollViewWillBeginDragging(_ sv: UIScrollView) {
+            userInteracting = true; reportTop()
+            Task { @MainActor in ReaderChrome.shared.userScrolled() }
+        }
         func scrollViewDidEndDragging(_ sv: UIScrollView, willDecelerate: Bool) { if !willDecelerate { userInteracting = false; reportTop() } }
         func scrollViewDidEndDecelerating(_ sv: UIScrollView) { userInteracting = false; reportTop() }
 
         /// Reading is just reading: a tap does nothing, except put away a preview that's open (from search or
         /// Contents). Previews are only ever opened on purpose.
         @objc func tapped(_ g: UITapGestureRecognizer) {
-            Task { @MainActor in if self.session.state.preview != nil { self.session.send(.dismissPreview) } }
+            Task { @MainActor in
+                if self.session.state.preview != nil { self.session.send(.dismissPreview) } else { ReaderChrome.shared.tapText() }
+            }
         }
     }
 }

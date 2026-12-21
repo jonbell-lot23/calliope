@@ -39,6 +39,7 @@ final class KeyMonitor {
             s.listenHere(); return true
         case 53: // esc
             if s.state.preview != nil { s.send(.dismissPreview); return true }
+            if ReaderChrome.shared.revealed { ReaderChrome.shared.hide(); return true }
             return false
         default: break
         }

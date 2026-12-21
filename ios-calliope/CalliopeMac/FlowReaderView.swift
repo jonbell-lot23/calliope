@@ -305,6 +305,7 @@ struct FlowReaderView: NSViewRepresentable {
         // MARK: input
 
         func userScrolled() {
+            ReaderChrome.shared.userScrolled()
             userInteracting = true
             userHasScrolled = true
             held = nil
@@ -346,7 +347,8 @@ struct FlowReaderView: NSViewRepresentable {
         /// Reading is just reading: a click does nothing, except put away an open preview (from search or the
         /// chapter rail). Previews are only ever opened on purpose.
         func clicked(character i: Int) {
-            if session.state.preview != nil { session.send(.dismissPreview) }
+            if session.state.preview != nil { session.send(.dismissPreview); return }
+            ReaderChrome.shared.tapText()
         }
     }
 }

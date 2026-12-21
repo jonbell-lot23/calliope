@@ -17,6 +17,7 @@
 		1E4A0AA9D56C0C841605896B /* CloudPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CE2F11547FBA01324795FE /* CloudPlaces.swift */; };
 		1EF2EBCF9C657CDD91B10158 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
 		1FB3FD051DCFCE8EA48B6FD1 /* TextRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7916695A2267ED9B3A63CD /* TextRegressionTests.swift */; };
+		20E9C5137302F4D652848F10 /* ReaderChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */; };
 		22CB18405BA8AFDAECCBDEC1 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
 		2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280D252A169E599705AEF1FA /* ContentView.swift */; };
 		2ABAF9D2F9E214ACC3C70EAE /* ReaderSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E1A32EED340E56D923112C /* ReaderSessionTests.swift */; };
@@ -70,6 +71,7 @@
 		73771974CEDCAC42D791B1E8 /* PlaceSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DFA7DC4C6C74C119D32B3E /* PlaceSyncer.swift */; };
 		7AB7C445591FC4E22B7CD610 /* BookText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7299387F3FC0974083379AC8 /* BookText.swift */; };
 		7B4657369B7E1024CFD1C8EF /* ActivityLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C91C7B08B21913C49E68DA4 /* ActivityLog.swift */; };
+		7C3EAC63BA76FADB57477C8C /* ReaderChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */; };
 		7C834EFAA0CC856FA14A5DF0 /* sample.words.json in Resources */ = {isa = PBXBuildFile; fileRef = F78983CE3D7CAC03DFB032EB /* sample.words.json */; };
 		85384178C86CC898BB3CD26A /* KeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930AD61BE430602D2FFDBE47 /* KeyMonitor.swift */; };
 		89EF4977FB87E9A15A0B0F60 /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64D0995D0C46DE05E041903 /* ActivityTests.swift */; };
@@ -171,6 +173,7 @@
 		429B70B6CFFCB913FEABEA65 /* TransportBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportBar.swift; sourceTree = "<group>"; };
 		475FFFAE44781077C144B99D /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		48F2144E424196AF87178C18 /* MacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTheme.swift; sourceTree = "<group>"; };
+		4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderChrome.swift; sourceTree = "<group>"; };
 		57356D0529266DBCB58609AF /* ChapterTimes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterTimes.swift; sourceTree = "<group>"; };
 		66DA9B3D9164C7A72AC7888A /* ReadingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingSessionTests.swift; sourceTree = "<group>"; };
 		68E1A32EED340E56D923112C /* ReaderSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSessionTests.swift; sourceTree = "<group>"; };
@@ -252,6 +255,7 @@
 			isa = PBXGroup;
 			children = (
 				EAEC1E1FCDC0A58755B0C8C8 /* ActivityView.swift */,
+				4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */,
 			);
 			path = SharedUI;
 			sourceTree = "<group>";
@@ -627,6 +631,7 @@
 				EB5AC08369183330E6ADCB09 /* PlayerColumn.swift in Sources */,
 				D2CEBDFF16CC110733E83788 /* ReadCollection.swift in Sources */,
 				3E25E3CED94080A74D360FDC /* ReadShelfSync.swift in Sources */,
+				7C3EAC63BA76FADB57477C8C /* ReaderChrome.swift in Sources */,
 				93EFADE73877C8632E070210 /* ReaderPane.swift in Sources */,
 				C49A1131C294961960C6EEC4 /* ReaderSession.swift in Sources */,
 				D15D8B90D2559E8133B30DD3 /* ReaderUI.swift in Sources */,
@@ -705,6 +710,7 @@
 				B90D91FB113DC40208930871 /* Platform.swift in Sources */,
 				FC469CDE120B4B8A985E6BD3 /* PlaybackController.swift in Sources */,
 				D5CF2E8CA42FEE5B30F46C51 /* ReadShelfSync.swift in Sources */,
+				20E9C5137302F4D652848F10 /* ReaderChrome.swift in Sources */,
 				D8115223E5A37A82FF96E437 /* ReaderSession.swift in Sources */,
 				A2DCD7C3351E92756588020C /* ReaderView.swift in Sources */,
 				D0C3E5616F8A5F8E1CF991CD /* ReadingPlan.swift in Sources */,
