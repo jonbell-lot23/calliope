@@ -11,24 +11,23 @@ struct ContentView: View {
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     var body: some View {
-        ZStack {
-            // The reader is already laid out at your place underneath Home (the book is opened quietly
-            // while Home shows), so Keep reading reveals it instead of loading it: no spinner, no jump.
-            if let s = model.session {
-                ReaderShell(session: s)
-                    .opacity(ui.showingHome ? 0 : 1)
-                    .scaleEffect(ui.showingHome && !reduceMotion ? 0.98 : 1)
-                    .allowsHitTesting(!ui.showingHome)
-                    .accessibilityHidden(ui.showingHome)
-            }
-            if ui.showingHome || model.session == nil {
-                HomeView()
-                    .transition(reduceMotion ? .opacity : .asymmetric(
-                        insertion: .opacity.combined(with: .offset(x: -24)),
-                        removal: .opacity.combined(with: .offset(x: -48))))
-                    .zIndex(1)
+        GeometryReader { g in
+            let layout = HomeLayout(size: g.size)
+            ZStack(alignment: .topLeading) {
+                Theme.paper
+                // Home's page IS the reader: the book is opened at your place under Home and its text shifted
+                // right beside the cover. Keep reading slides it back to centre while the cover leaves.
+                if let s = model.session {
+                    ReaderShell(session: s)
+                        .frame(width: g.size.width, height: g.size.height)
+                        .offset(x: ui.showingHome && !reduceMotion ? layout.shift : 0)
+                        .allowsHitTesting(!ui.showingHome)
+                }
+                HomeView(layout: layout)
+                    .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
         }
@@ -116,11 +115,16 @@ struct ReaderShell: View {
     var body: some View {
         ZStack(alignment: .leading) {
             ReaderPane()
-                .padding(.leading, 18)
-            if !ui.showingHome, !session.isLoading { ChapterRail(session: session).transition(.opacity) }
+                .padding(.leading, HomeLayout.railInset)
+            if !session.isLoading {
+                ChapterRail(session: session)
+                    .opacity(ui.showingHome ? 0 : 1)
+                    .allowsHitTesting(!ui.showingHome)
+                    .animation(ui.chromeAnimation, value: ui.showingHome)
+            }
         }
         .background(Theme.paper)
-        .toolbar(ui.showingHome ? .hidden : .automatic, for: .windowToolbar)
+        .toolbar(ui.toolbarShown ? .automatic : .hidden, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button { ui.goHome(model: model) } label: { Label("Home", systemImage: "house") }
@@ -189,6 +193,22 @@ struct CatalogRow: View {
 }
 
 extension CoverStore {
-    /// The cached cover only; never renders a PDF page on the main thread for a list row.
-    static func cachedCover(for id: UUID) -> NSImage? { NSImage(contentsOfFile: url(for: id).path) }
+    /// The cached cover only, with any dark edge line trimmed; never renders a PDF page on the main thread.
+    static func cachedCover(for id: UUID) -> NSImage? {
+        let key = id.uuidString as NSString
+        if let hit = trimmed.object(forKey: key) { return hit }
+        guard let img = NSImage(contentsOfFile: url(for: id).path) else { return nil }
+        let out = trimmedCover(img)
+        trimmed.setObject(out, forKey: key)
+        return out
+    }
+
+    private static let trimmed = NSCache<NSString, NSImage>()
+}
+
+/// Any cover, with dark edge lines trimmed (see CoverTrim).
+func trimmedCover(_ img: NSImage) -> NSImage {
+    guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return img }
+    let t = CoverTrim.trim(cg)
+    return t === cg ? img : NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
 }

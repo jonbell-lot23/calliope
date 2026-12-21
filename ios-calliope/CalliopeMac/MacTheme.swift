@@ -45,7 +45,7 @@ struct CoverView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
         .accessibilityHidden(true)
     }

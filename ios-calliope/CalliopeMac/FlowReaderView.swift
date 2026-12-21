@@ -17,6 +17,9 @@ struct FlowReaderView: NSViewRepresentable {
         sv.drawsBackground = true
         sv.backgroundColor = Theme.paperNS
         sv.contentView.postsBoundsChangedNotifications = true
+        // The text runs under the (sometimes hidden) toolbar; insets are ours, so showing or hiding the
+        // toolbar never moves a line.
+        sv.automaticallyAdjustsContentInsets = false
 
         let tv = ReaderTextView(usingTextLayoutManager: false)
         tv.isEditable = false
@@ -109,7 +112,7 @@ struct FlowReaderView: NSViewRepresentable {
 
         /// A centred measure of about 680 pt, with generous margins either side.
         static func inset(width: CGFloat) -> NSSize {
-            NSSize(width: max(36, (width - 680) / 2), height: 56)
+            NSSize(width: max(36, (width - 680) / 2), height: 56 + 52)
         }
 
         func widthChanged(to width: CGFloat) {

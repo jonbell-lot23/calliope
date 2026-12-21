@@ -16,6 +16,8 @@ final class ReaderUI {
 
     /// Launch lands on Home ("Welcome back"), not on the library.
     var showingHome = true
+    /// The window toolbar arrives only after the text has landed, and leaves at once.
+    var toolbarShown = false
     var showingLibrary = false
     /// Import progress and results, shown on Home and in the library.
     var notice: String?
@@ -37,17 +39,34 @@ final class ReaderUI {
         pendingStart = start
         if model.selectedBook != id { model.selectedBook = id }
         showingLibrary = false
+        #if DEBUG
+        TransitionRecorder.captureIfEnabled()
+        #endif
         withAnimation(Self.homeAnimation) { showingHome = false }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(560))
+            guard let self, !self.showingHome else { return }
+            self.toolbarShown = true
+        }
     }
 
     /// Home ⇄ reader: one eased motion, or a short cross-fade with Reduce Motion on.
     static var homeAnimation: Animation {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.5)
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : .timingCurve(0.45, 0, 0.2, 1, duration: 0.55)
+    }
+
+    /// The reader's controls arrive only once its text has landed, and leave at once.
+    var chromeAnimation: Animation {
+        showingHome ? .easeOut(duration: 0.12) : .easeOut(duration: 0.25).delay(0.45)
     }
 
     /// Back to Home: the place is saved and the narrator paused.
     func goHome(model: AppModel) {
         if let s = model.session { s.send(.pause); s.save(now: true) }
+        #if DEBUG
+        TransitionRecorder.captureIfEnabled()
+        #endif
+        toolbarShown = false
         withAnimation(Self.homeAnimation) { showingHome = true }
     }
 

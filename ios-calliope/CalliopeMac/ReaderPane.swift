@@ -28,7 +28,8 @@ struct ReaderContent: View {
         ZStack(alignment: .bottom) {
             Theme.paper.ignoresSafeArea()
             if session.isLoading {
-                ProgressView("Opening \(session.book.title)…")
+                // Under Home the book opens out of sight; no spinner.
+                if !ui.showingHome { ProgressView("Opening \(session.book.title)…") }
             } else if let e = session.loadError {
                 ContentUnavailableView("Can’t open this book", systemImage: "exclamationmark.triangle", description: Text(e))
             } else {
@@ -39,6 +40,9 @@ struct ReaderContent: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 14)
+                .opacity(ui.showingHome ? 0 : 1)
+                .allowsHitTesting(!ui.showingHome)
+                .animation(ui.chromeAnimation, value: ui.showingHome)
                 .animation(.easeInOut(duration: 0.25), value: session.state.preview != nil)
             }
         }
@@ -65,7 +69,9 @@ struct ReaderContent: View {
     }
 
     @ViewBuilder private var page: some View {
-        switch session.state.mode {
+        // Home always shows the text, so Keep reading can slide it into place.
+        let mode = ui.showingHome && session.flow != nil ? .read : session.state.mode
+        switch mode {
         case .listen:
             ListenView(session: session)
         case .read, .both:

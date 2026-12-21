@@ -123,3 +123,35 @@ final class ChapterNumberTests: XCTestCase {
         XCTAssertEqual(Chapters.position(0, in: cs).of, 4)
     }
 }
+
+final class CoverTrimTests: XCTestCase {
+    /// A light 200×300 cover with a 2 px black line on top and left and a 1 px dark line on the right.
+    func makeCover() -> CGImage {
+        let w = 200, h = 300
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(red: 0.92, green: 0.9, blue: 0.86, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.setFillColor(red: 0.8, green: 0.2, blue: 0.2, alpha: 1); ctx.fill(CGRect(x: 40, y: 100, width: 120, height: 60))
+        ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: h - 2, width: w, height: 2))   // top (CG origin is bottom-left)
+        ctx.fill(CGRect(x: 0, y: 0, width: 2, height: h))       // left
+        ctx.setFillColor(red: 0.1, green: 0.1, blue: 0.1, alpha: 1)
+        ctx.fill(CGRect(x: w - 1, y: 0, width: 1, height: h))   // right
+        return ctx.makeImage()!
+    }
+
+    func testTrimsDarkEdgeLines() {
+        let t = CoverTrim.trim(makeCover())
+        XCTAssertEqual(t.width, 197)
+        XCTAssertEqual(t.height, 298)
+    }
+
+    func testLeavesACleanCoverAlone() {
+        let ctx = CGContext(data: nil, width: 100, height: 150, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(red: 0.9, green: 0.9, blue: 0.9, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 150))
+        let img = ctx.makeImage()!
+        XCTAssertEqual(CoverTrim.trim(img).width, 100)
+        XCTAssertEqual(CoverTrim.trim(img).height, 150)
+    }
+}

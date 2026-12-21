@@ -129,7 +129,7 @@ private struct ReadCover: View {
         .help("\(book.title) — \(book.author)")
         .task {
             guard image == nil, let u = book.cover else { return }
-            image = await Task.detached { NSImage(contentsOf: u) }.value
+            image = await Task.detached { NSImage(contentsOf: u).map(trimmedCover) }.value
         }
     }
 }
@@ -159,11 +159,11 @@ struct PlanCover: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.white.opacity(0.12)))
         .task(id: title) {
             if let b = book, let img = CoverStore.cachedCover(for: b.id) { image = img; return }
             let t = title, a = author
-            image = await Task.detached { ReadCollection.coverURL(title: t, author: a).flatMap { NSImage(contentsOf: $0) } }.value
+            image = await Task.detached { ReadCollection.coverURL(title: t, author: a).flatMap { NSImage(contentsOf: $0) }.map(trimmedCover) }.value
         }
     }
 }
