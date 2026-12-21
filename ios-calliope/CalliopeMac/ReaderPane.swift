@@ -36,8 +36,13 @@ struct ReaderContent: View {
                 page
                 VStack(spacing: 10) {
                     floating
-                    if session.book.hasAudio { TransportBar(session: session) }
+                    // Read mode is just the text: nothing about audio until you ask for it.
+                    if session.book.hasAudio, session.state.mode != .read {
+                        TransportBar(session: session)
+                            .transition(.opacity.combined(with: .offset(y: 12)))
+                    }
                 }
+                .animation(.easeInOut(duration: 0.25), value: session.state.mode)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 14)
                 .opacity(ui.showingHome ? 0 : 1)
