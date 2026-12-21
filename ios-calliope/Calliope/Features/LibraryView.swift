@@ -95,29 +95,21 @@ struct LibraryView: View {
         }
     }
 
+    /// Cover-led, like the Mac: Reading now as large covers, then Up next and the rest as cover grids.
+    /// Titles live on long-press and in Details; the plan's notes are in its sheet.
     @ViewBuilder private var list: some View {
         let store = model.store
         let q = store.lastQuery.trimmingCharacters(in: .whitespaces)
-        let books = store.books
-            .filter { q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
-            .sorted { ($0.lastOpenedAt ?? $0.createdAt) > ($1.lastOpenedAt ?? $1.createdAt) }
-        @Bindable var model = model
-        List {
-            if q.isEmpty, let plan = model.readingPlan {
-                ReadingPlanSection(plan: plan) { showPlan = true }
-            }
-            if !model.downloadableBooks.isEmpty {
-                Section {
-                    ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
-                } header: { Text("Your books online") } footer: {
-                    Text("Downloads keep going if you lock the phone. Each book is stored on this device after.")
+        let matches = store.books
+            .filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
+        let now = readingNow
+        let rest = store.books.filter { b in !now.contains { $0.id == b.id } }.sorted { $0.title < $1.title }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                if let status = model.inboxStatus {
+                    HStack(spacing: 12) { ProgressView(); Text(status).font(.subheadline).foregroundStyle(.secondary) }
                 }
-            }
-            if let status = model.inboxStatus {
-                Section { HStack(spacing: 12) { ProgressView(); Text(status).font(.subheadline).foregroundStyle(.secondary) } }
-            }
-            if flow.isBusy {
-                Section {
+                if flow.isBusy {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text(flow.progress).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -125,25 +117,100 @@ struct LibraryView: View {
                         Button("Cancel") { flow.cancel(model: model) }.buttonStyle(.borderless)
                     }
                 }
-            }
-            if store.books.isEmpty {
-            } else if books.isEmpty {
-                ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
-            } else {
-                let last = q.isEmpty ? books.first(where: { $0.lastOpenedAt != nil }) : nil
-                if let last { Section("Continue") { row(last, continuing: true) } }
-                let rest = books.filter { $0.id != last?.id }
-                if !rest.isEmpty {
-                    Section(q.isEmpty ? (last == nil ? "Books" : "More books") : "Matching titles and authors") {
-                        ForEach(rest) { row($0, continuing: false) }
+                if !q.isEmpty {
+                    if matches.isEmpty { ContentUnavailableView.search(text: q) }
+                    else { shelf("Matching", matches) }
+                } else {
+                    if !now.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline) {
+                                title("Reading now")
+                                Spacer()
+                                if model.readingPlan != nil {
+                                    Button { showPlan = true } label: { Image(systemName: "info.circle") }
+                                        .accessibilityLabel("Reading plan")
+                                }
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .top, spacing: 16) {
+                                    ForEach(now) { tile($0, width: 150) }
+                                }
+                                .padding(.horizontal, 20)
+                            }
+                            .padding(.horizontal, -20)
+                        }
+                    }
+                    if let plan = model.readingPlan {
+                        let next = plan.next.compactMap { ReadingPlan.book(for: $0, in: store) }.filter { b in !now.contains { $0.id == b.id } }
+                        if !next.isEmpty { shelf("Up next", next) }
+                    }
+                    let shown = Set((model.readingPlan?.next ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
+                    let others = rest.filter { !shown.contains($0.id) }
+                    if !others.isEmpty { shelf(now.isEmpty ? "Books" : "Also in Calliope", others) }
+                    if !model.downloadableBooks.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            title("Ready to download")
+                            ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
+                            Text("Downloads keep going if you lock the phone.").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
         }
-        .scrollContentBackground(.hidden)
         .background(Theme.paper)
         .overlay {
             if store.books.isEmpty && !flow.isBusy && model.inboxStatus == nil && model.downloadableBooks.isEmpty { EmptyLibrary(importing: $importing, flow: flow).padding(.horizontal, 24) }
+        }
+    }
+
+    /// In progress (started, not finished) or the plan's Now books, most recently read first.
+    private var readingNow: [Book] {
+        let store = model.store
+        func when(_ b: Book) -> Date {
+            [model.activity?.lastRead(b.id), model.syncSeen[b.id]?.date, b.lastOpenedAt, store.states[b.id]?.updatedAt]
+                .compactMap { $0 }.max() ?? .distantPast
+        }
+        let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
+        return store.books.filter { b in
+            let f = PlaceSync.furthestFraction(store.states[b.id], book: b)
+            return plan.contains(b.id) || (f > 0.005 && f < 0.995)
+        }.sorted { when($0) > when($1) }
+    }
+
+    private func title(_ t: String) -> some View {
+        Text(t).font(.system(.title2, design: .serif).weight(.semibold))
+    }
+
+    /// Three covers across.
+    private func shelf(_ name: String, _ books: [Book]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            title(name)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3), alignment: .leading, spacing: 18) {
+                ForEach(books) { tile($0, width: nil) }
+            }
+        }
+    }
+
+    private func tile(_ b: Book, width: CGFloat?) -> some View {
+        Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
+            CoverTile(book: b, percent: PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[b.id], book: b)),
+                      available: model.store.isAvailable(b))
+                .frame(width: width)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(b.title)
+        .contextMenu {
+            Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
+            Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+            Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
+        } preview: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(b.title).font(.system(.headline, design: .serif))
+                if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            .padding()
         }
     }
 
@@ -343,5 +410,30 @@ struct ActivityCSV: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .commaSeparatedText) { Data($0.text.utf8) }
             .suggestedFileName("Calliope Activity.csv")
+    }
+}
+
+/// A cover with just the percentage under it.
+struct CoverTile: View {
+    let book: Book
+    let percent: String
+    var available = true
+    @Environment(AppModel.self) private var model
+    @State private var cover: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CoverView(book: book, image: cover)
+                .aspectRatio(2 / 3, contentMode: .fit)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+                .overlay(alignment: .topTrailing) {
+                    if !available { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).padding(6) }
+                }
+            Text(percent).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+        .task(id: book.id) {
+            let b = book, paths = model.store.paths
+            cover = await Task.detached { CoverStore.cover(for: b, paths: paths) }.value
+        }
     }
 }

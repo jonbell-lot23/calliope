@@ -166,19 +166,9 @@ struct PDFReaderView: UIViewRepresentable {
             }
         }
 
+        /// A tap does nothing while reading, except put away an open preview.
         @objc func tapped(_ g: UITapGestureRecognizer) {
-            guard let v = view, let text = session.text, let doc = v.document else { return }
-            let pt = g.location(in: v)
-            guard let page = v.page(for: pt, nearest: false) else { return }
-            // selectionForWord's ranges are in page.string's index space; characterIndex(at:) isn't always.
-            let sel = page.selectionForWord(at: v.convert(pt, to: page))
-            let r = sel.map { $0.numberOfTextRanges(on: page) > 0 ? $0.range(at: 0, on: page) : NSRange(location: NSNotFound, length: 0) }
-            guard let r, r.location != NSNotFound, r.length > 0,
-                  let w = text.word(page: doc.index(for: page), character: r.location) else {
-                Task { @MainActor in if self.session.state.preview != nil { self.session.send(.dismissPreview) } }
-                return
-            }
-            Task { @MainActor in self.session.preview(word: w) }
+            Task { @MainActor in if self.session.state.preview != nil { self.session.send(.dismissPreview) } }
         }
 
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }

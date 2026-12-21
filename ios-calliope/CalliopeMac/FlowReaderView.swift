@@ -343,14 +343,10 @@ struct FlowReaderView: NSViewRepresentable {
             }
         }
 
+        /// Reading is just reading: a click does nothing, except put away an open preview (from search or the
+        /// chapter rail). Previews are only ever opened on purpose.
         func clicked(character i: Int) {
-            guard let flow = session.flow, let p = flow.paragraph(forCharacter: i) else { return }
-            let w = flow.paragraphs[p].firstWord
-            if let cur = session.state.preview.flatMap({ session.text?.resolve($0) }), flow.paragraph(forWord: cur) == p {
-                session.send(.dismissPreview)
-            } else {
-                session.preview(word: w)
-            }
+            if session.state.preview != nil { session.send(.dismissPreview) }
         }
     }
 }

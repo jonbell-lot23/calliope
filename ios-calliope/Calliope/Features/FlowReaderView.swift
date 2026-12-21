@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The book as screen-formatted text. The narrator's paragraph is highlighted; tapping a paragraph
-/// opens a silent preview. Following narration moves only the view; scrolling disengages follow.
+/// The book as screen-formatted text. The narrator's paragraph is highlighted; tapping does nothing but put
+/// away an open preview. Following narration moves only the view; scrolling disengages follow.
 struct FlowReaderView: UIViewRepresentable {
     let session: ReaderSession
     /// The in-app text size, a multiple of the system's.
@@ -172,16 +172,10 @@ struct FlowReaderView: UIViewRepresentable {
         func scrollViewDidEndDragging(_ sv: UIScrollView, willDecelerate: Bool) { if !willDecelerate { userInteracting = false; reportTop() } }
         func scrollViewDidEndDecelerating(_ sv: UIScrollView) { userInteracting = false; reportTop() }
 
+        /// Reading is just reading: a tap does nothing, except put away a preview that's open (from search or
+        /// Contents). Previews are only ever opened on purpose.
         @objc func tapped(_ g: UITapGestureRecognizer) {
-            guard let tv, let p = paragraph(at: g.location(in: tv)), let flow = session.flow else { return }
-            let w = flow.paragraphs[p].firstWord
-            Task { @MainActor in
-                if let cur = self.session.state.preview.flatMap({ self.session.text?.resolve($0) }), flow.paragraph(forWord: cur) == p {
-                    self.session.send(.dismissPreview)
-                } else {
-                    self.session.preview(word: w)
-                }
-            }
+            Task { @MainActor in if self.session.state.preview != nil { self.session.send(.dismissPreview) } }
         }
     }
 }

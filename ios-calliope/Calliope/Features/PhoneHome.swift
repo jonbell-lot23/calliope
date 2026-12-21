@@ -19,6 +19,9 @@ struct PhoneRoot: View {
                     }
                 }
         }
+        #if DEBUG
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-showLibrary") { library = true } }
+        #endif
         .fullScreenCover(isPresented: $library) {
             LibraryView(onOpen: { id in
                 library = false
