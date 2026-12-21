@@ -4,6 +4,7 @@ struct ReaderView: View {
     @Bindable var session: ReaderSession
     @State private var searching = false
     @State private var showingDetails = false
+    @State private var showingContents = false
     @AppStorage("showOriginalPages") private var showOriginal = false
     @AppStorage("readerTextScale") private var textScale = 1.0
     @State private var sizingText = false
@@ -25,7 +26,9 @@ struct ReaderView: View {
                 ProgressView("Opening…").font(.system(.body, design: .serif))
             } else if let err = session.loadError {
                 ContentUnavailableView("This book can’t open", systemImage: "exclamationmark.triangle", description: Text(err))
-            } else if session.state.mode == .listen || !session.hasText {
+            } else if session.book.hasAudio && (session.state.mode != .read || !session.hasText) {
+                PhoneListen(session: session)
+            } else if !session.hasText {
                 ListenView(session: session, textScale: textScale)
             } else if let flow = session.flow, !flow.isEmpty, !showOriginal {
                 FlowReaderView(session: session, textScale: textScale).ignoresSafeArea(edges: .bottom)
@@ -41,9 +44,7 @@ struct ReaderView: View {
                         .shadow(color: .black.opacity(0.12), radius: 12, y: -2)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if !session.isLoading, session.loadError == nil, session.book.hasAudio {
-                    TransportBar(session: session)
-                }
+
             }
             .animation(.snappy(duration: 0.25), value: session.state.preview != nil)
         }
@@ -59,6 +60,8 @@ struct ReaderView: View {
                             TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
                         }
                 }
+                Button { showingContents = true } label: { Label("Contents", systemImage: "list.bullet") }
+                    .disabled(session.isLoading || session.loadError != nil || !session.hasText)
                 Button { searching = true } label: { Label("Search", systemImage: "magnifyingglass") }
                     .disabled(session.isLoading || session.loadError != nil)
                 Menu {
@@ -84,6 +87,16 @@ struct ReaderView: View {
         }
         .toolbarBackground(Theme.paper, for: .navigationBar)
         .sheet(isPresented: $searching) { SearchView(session: session) }
+        .sheet(isPresented: $showingContents) { ChapterSheet(session: session) }
+        // Two modes on the phone too: anything that asks for Both (Play in Read, Listen here, an older save)
+        // lands in Listen.
+        .onChange(of: session.state.mode) { _, m in if m == .both { session.send(.selectMode(.listen)) } }
+        .onChange(of: session.isLoading) { _, l in if !l, session.state.mode == .both { session.send(.selectMode(.listen)) } }
+        .onAppear {
+            if !session.isLoading, session.state.mode == .both { session.send(.selectMode(.listen)) }
+            PhoneActivityTracker.shared?.readerOpen = true
+        }
+        .onDisappear { PhoneActivityTracker.shared?.readerOpen = false }
         .sheet(isPresented: $showingDetails) { BookDetailsView(book: session.book) }
         .alert(session.syncMessage ?? "", isPresented: Binding(get: { session.syncMessage != nil }, set: { if !$0 { session.syncMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -95,13 +108,15 @@ struct ReaderView: View {
     }
 
     private var modePicker: some View {
-        Picker("Mode", selection: Binding(get: { session.state.mode }, set: { session.send(.selectMode($0)) })) {
-            ForEach(ReaderMode.allCases, id: \.self) { m in Text(m.title).tag(m) }
+        Picker("Mode", selection: Binding(get: { session.state.mode == .read ? ReaderMode.read : .listen },
+                                          set: { session.send(.selectMode($0)) })) {
+            Text("Read").tag(ReaderMode.read)
+            Text("Listen").tag(ReaderMode.listen)
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 240)
+        .frame(maxWidth: 180)
         .disabled(!session.book.hasAudio || !session.hasText)
-        .accessibilityLabel("Read, Listen or Both")
+        .accessibilityLabel("Read or Listen")
     }
 
 }

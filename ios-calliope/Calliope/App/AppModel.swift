@@ -28,8 +28,12 @@ final class AppModel {
     /// A one-line note after a place was taken from another device.
     var syncNote: String?
 
+    /// This device's reading activity, once the app has created it.
+    @ObservationIgnored weak var activity: ActivityStore?
+
     func startSync(activity: ActivityStore?, deviceName: String, platform: String, root: URL? = nil) {
         guard cloud == nil else { return }
+        self.activity = activity
         let c = CloudSync(store: store, activity: activity, deviceName: deviceName, platform: platform, root: root)
         c.onMerge = { [weak self] results, seen in self?.applySync(results, seen) }
         cloud = c

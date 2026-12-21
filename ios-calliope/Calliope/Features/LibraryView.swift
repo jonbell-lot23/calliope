@@ -2,7 +2,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LibraryView: View {
+    /// On the phone the library is presented from Home: opening a book hands it back rather than pushing here.
+    var onOpen: ((UUID) -> Void)? = nil
+    var onClose: (() -> Void)? = nil
     @Environment(AppModel.self) private var model
+    @State private var showingActivity = false
     @State private var importing = false
     @State private var flow = ImportFlow()
     @State private var removing: Book?
@@ -18,8 +22,11 @@ struct LibraryView: View {
             if sizeClass == .compact {
                 // iPhone: a plain stack. Popping back clears the selection; the book and its audio stay open.
                 NavigationStack {
-                    sidebar
-                        .navigationDestination(item: $model.selectedBook) { _ in detail }
+                    if onOpen == nil {
+                        sidebar.navigationDestination(item: $model.selectedBook) { _ in detail }
+                    } else {
+                        sidebar
+                    }
                 }
             } else {
                 NavigationSplitView(columnVisibility: $visibility) { sidebar } detail: { detail }
@@ -33,6 +40,19 @@ struct LibraryView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $details) { b in BookDetailsView(book: b) }
+        .sheet(isPresented: $showingActivity) {
+            NavigationStack {
+                ActivityView()
+                    .navigationTitle("Activity").navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { showingActivity = false } }
+                        ToolbarItem(placement: .primaryAction) {
+                            ShareLink(item: ActivityCSV(text: model.activity?.csv() ?? ""),
+                                      preview: SharePreview("Calliope Activity.csv")) { Label("Export", systemImage: "square.and.arrow.up") }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showPlan) {
             if let plan = model.readingPlan { ReadingPlanSheet(plan: plan) }
         }
@@ -55,6 +75,12 @@ struct LibraryView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button { importing = true } label: { Label("Import", systemImage: "plus") }
                         .disabled(flow.isBusy)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingActivity = true } label: { Label("Activity", systemImage: "chart.bar") }
+                }
+                if let onClose {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done", action: onClose) }
                 }
             }
             .safeAreaInset(edge: .bottom) { NowPlayingStrip() }
@@ -122,7 +148,7 @@ struct LibraryView: View {
     }
 
     private func row(_ b: Book, continuing: Bool) -> some View {
-        Button { model.selectedBook = b.id } label: {
+        Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
             BookRow(book: b, continuing: continuing, available: model.store.isAvailable(b), state: model.store.states[b.id])
                 .contentShape(Rectangle())
         }
@@ -310,5 +336,14 @@ struct CatalogRow: View {
         }
         .padding(.vertical, 4)
         .listRowBackground(Theme.card)
+    }
+}
+
+/// The activity log as a CSV file for sharing.
+struct ActivityCSV: Transferable {
+    var text: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .commaSeparatedText) { Data($0.text.utf8) }
+            .suggestedFileName("Calliope Activity.csv")
     }
 }
