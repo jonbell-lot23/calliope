@@ -184,9 +184,7 @@ struct BookRow: View {
                 HStack(spacing: 6) {
                     if !available { Label("Files missing", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                     else { Text(book.formats) }
-                    if let s = state, book.hasAudio, s.narratorTime > 1 {
-                        Text("· \(Clock.format(s.narratorTime)) of \(Clock.format(book.totalDuration))")
-                    }
+                    Text("· " + PlaceSync.percentLabel(PlaceSync.furthestFraction(state, book: book)))
                 }
                 .font(.caption).foregroundStyle(.secondary)
                 if let d = book.lastOpenedAt { Text(d, format: .relative(presentation: .named)).font(.caption2).foregroundStyle(.tertiary) }

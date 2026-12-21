@@ -74,3 +74,17 @@ Built to get you back to reading:
   `~/Library/Application Support/Calliope`.
 - The optional private `reading-plan.json` (see `ReadingPlan.swift`) shows in the library (⌘L) when it is
   in that folder, as on the iPhone; it is never part of this repository.
+
+## Sync
+
+Places (with the furthest place) and reading sessions sync through iCloud Drive (container
+`iCloud.com.lot23.calliope`): each device writes only `Sync/places/<device>.json` and
+`Sync/activity/<device>/YYYY-MM.jsonl`, and reads everyone else's. See `Core/CloudPlaces.swift` for the merge rules.
+
+The iPhone copy installed before sync existed was signed with the team's wildcard profile, whose App ID prefix
+is the legacy `77RP6FCMA6`; Xcode's explicit App ID for `com.lot23.calliope` has prefix `P53TP5M578`, and iOS
+won't update an app whose application-identifier changes. Until the explicit App ID uses the old prefix,
+`scripts/install-phone.sh <device>` installs over it with the wildcard profile (data kept, iCloud off on the phone).
+To turn iCloud on for the phone: in the developer portal, remove the `com.lot23.calliope` App ID and register it
+again choosing App ID Prefix `77RP6FCMA6`, with iCloud (CloudKit/Documents) and the `iCloud.com.lot23.calliope`
+container; then build normally with automatic signing.

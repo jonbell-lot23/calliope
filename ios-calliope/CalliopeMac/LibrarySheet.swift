@@ -14,8 +14,7 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 header
-                if !recent.isEmpty { RecentGrid(books: recent) }
-                if let plan = model.readingPlan, !plan.now.isEmpty { ReadingNow(plan: plan) }
+                if !readingNow.isEmpty { RecentGrid(books: readingNow, note: model.readingPlan?.note) }
                 if let plan = model.readingPlan, !plan.next.isEmpty { UpNext(items: plan.next) }
                 if !otherBooks.isEmpty { InCalliope(books: otherBooks) }
                 ReadShelf()
@@ -31,12 +30,19 @@ struct LibraryView: View {
         .background(Theme.paper)
     }
 
-    /// Recently read or opened, newest first: this Mac's reading, the iPhone's places, and opens.
-    private var recent: [Book] {
+    /// Reading now: books in progress (started, not finished) or read lately, plus the plan's Now books,
+    /// most recently read first, each once.
+    private var readingNow: [Book] {
         func when(_ b: Book) -> Date {
-            [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, b.lastOpenedAt].compactMap { $0 }.max() ?? .distantPast
+            [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, b.lastOpenedAt, model.store.states[b.id]?.updatedAt]
+                .compactMap { $0 }.max() ?? .distantPast
         }
-        return Array(model.store.books.filter { when($0) > .distantPast }.sorted { when($0) > when($1) }.prefix(12))
+        let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
+        let books = model.store.books.filter { b in
+            let f = PlaceSync.furthestFraction(model.store.states[b.id], book: b)
+            return plan.contains(b.id) || (f > 0.005 && f < 0.995)
+        }
+        return Array(books.sorted { when($0) > when($1) }.prefix(12))
     }
 
     private var header: some View {
@@ -66,7 +72,7 @@ struct LibraryView: View {
 
     /// Books in Calliope that aren't already shown under Reading now.
     private var otherBooks: [Book] {
-        let now = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
+        let now = Set(readingNow.map(\.id))
         return model.store.books.filter { !now.contains($0.id) }.sorted { $0.title < $1.title }
     }
 
@@ -97,79 +103,6 @@ private struct SectionTitle: View {
             Text(text).font(.system(.title2, design: .serif).weight(.semibold))
             if let detail { Text(detail).foregroundStyle(.secondary) }
         }
-    }
-}
-
-// MARK: Reading now
-
-/// The plan's "now" books as three large covers, each with one plain sentence about where you are.
-private struct ReadingNow: View {
-    let plan: ReadingPlan
-    @Environment(\.macGrid) private var grid
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Reading now")
-                if let n = plan.note {
-                    Text(n).font(.system(.body, design: .serif)).italic().foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 620, alignment: .leading)
-                }
-            }
-            HStack(alignment: .top, spacing: grid.column + 2 * grid.gutter) {
-                ForEach(plan.now) { NowCard(item: $0) }
-            }
-        }
-    }
-}
-
-private struct NowCard: View {
-    let item: ReadingPlan.Item
-    @Environment(\.macGrid) private var grid
-    @Environment(AppModel.self) private var model
-    @Environment(ReaderUI.self) private var ui
-    @State private var hover = false
-
-    var body: some View {
-        let book = ReadingPlan.book(for: item, in: model.store)
-        let state = book.flatMap { model.store.states[$0.id] }
-        VStack(alignment: .leading, spacing: 10) {
-            Button { if let book { ui.open(book.id, model: model) } } label: {
-                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: grid.width(1, 3), height: grid.width(1, 3) * 1.5))
-                    .shadow(color: .black.opacity(hover ? 0.22 : 0.12), radius: hover ? 12 : 5, y: hover ? 6 : 3)
-                    .scaleEffect(hover ? 1.02 : 1)
-            }
-            .buttonStyle(.plain)
-            .disabled(book == nil)
-            .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
-            if let role = item.role {
-                Text(role.uppercased()).font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.accent)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.system(.title3, design: .serif).weight(.semibold)).lineLimit(2)
-                Text(item.author).font(.callout).foregroundStyle(.secondary)
-            }
-            if let book {
-                let p = Progress(book: book, state: state)
-                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: grid.width(1, 3)) }
-                Text(p.sentence).font(.callout)
-            } else {
-                Text("Not on this Mac yet").font(.callout).foregroundStyle(.secondary)
-            }
-            if let seed = item.seed, let book, (state?.narratorTime ?? 0) + 60 < seed.seconds {
-                Button("Jump to \(formatTime(seed.seconds)), your furthest place") {
-                    var s = model.store.state(for: book.id)
-                    s.narratorTime = seed.seconds
-                    if let sp = seed.speed { s.speed = sp }
-                    model.store.setState(s, immediately: true)
-                    ui.open(book.id, model: model)
-                }
-                .buttonStyle(.link).font(.callout).multilineTextAlignment(.leading)
-                .help(seed.source ?? "")
-            }
-        }
-        .frame(width: grid.width(1, 3), alignment: .leading)
-        .help(item.why ?? "")
     }
 }
 
@@ -270,7 +203,7 @@ private struct LibraryCover: View {
                     .frame(width: grid.width(1, 2), height: grid.width(1, 2) * 1.5)
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .scaleEffect(hover ? 1.03 : 1)
-                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: grid.width(1, 2)) }
+                Text(PlaceSync.percentLabel(p.fraction)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
                 Text(p.short).font(.caption).foregroundStyle(.secondary)
             }
@@ -289,18 +222,6 @@ private struct LibraryCover: View {
 
 // MARK: shared pieces
 
-private struct ThinBar: View {
-    let value: Double
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(Theme.accent).frame(width: g.size.width * min(1, max(0, value)))
-            }
-        }
-        .frame(height: 3)
-    }
-}
 
 /// How far through a book, in words a person would say.
 struct Progress {
@@ -311,7 +232,7 @@ struct Progress {
 
     init(book: Book, state: ReadingState?) {
         guard let s = state else { return }
-        fraction = PlaceSync.fraction(s, book: book)
+        fraction = PlaceSync.furthestFraction(s, book: book)
         if book.hasAudio, book.totalDuration > 0 { timeLeft = (1 - fraction) * book.totalDuration / max(s.speed, 0.5) }
     }
 
@@ -360,11 +281,18 @@ enum HumanTime {
 /// Recent books as large covers across the grid (two columns each), each with a hairline and time left.
 private struct RecentGrid: View {
     let books: [Book]
+    var note: String?
     @Environment(\.macGrid) private var grid
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SectionTitle("Recent")
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle("Reading now")
+                if let note {
+                    Text(note).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: grid.width(1, 10), alignment: .leading)
+                }
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.width(1, 2)), spacing: grid.gutter, alignment: .top),
                                      count: grid.columns / 2),
                       alignment: .leading, spacing: grid.gutter * 1.5) {
@@ -391,8 +319,7 @@ private struct RecentCover: View {
                     .frame(width: w, height: w * 1.5)
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 10 : 4, y: hover ? 6 : 2)
                     .scaleEffect(hover ? 1.02 : 1)
-                ThinBar(value: p.fraction).frame(width: w)
-                Text(timeLeft(p)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text(PlaceSync.percentLabel(p.fraction)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
         }
@@ -401,10 +328,4 @@ private struct RecentCover: View {
         .help(book.title)
     }
 
-    private func timeLeft(_ p: Progress) -> String {
-        if p.fraction > 0.995 { return "Finished" }
-        guard let t = p.timeLeft else { return p.fraction < 0.005 ? "Not started" : "\(Int((p.fraction * 100).rounded()))%" }
-        let m = Int((t / 60).rounded())
-        return m >= 90 ? String(format: "%.1f h left", Double(m) / 60) : "\(max(1, m)) min left"
-    }
 }

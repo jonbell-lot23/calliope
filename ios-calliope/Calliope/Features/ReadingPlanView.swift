@@ -96,8 +96,7 @@ struct PlanNowRow: View {
         if let book, book.hasAudio, let s, s.narratorTime > 1 {
             let total = max(book.totalDuration, 1)
             let pct = Int((min(s.narratorTime, total) / total * 100).rounded())
-            ProgressView(value: min(1, s.narratorTime / total)).tint(Theme.accent).padding(.top, 2)
-            Text("\(Clock.format(s.narratorTime)) of \(Clock.format(total)) · \(pct)%")
+            Text("\(pct)% · \(Clock.format(s.narratorTime)) of \(Clock.format(total))")
                 .font(.subheadline).monospacedDigit()
             Text("About \(PlanTime.left((total - s.narratorTime) / max(s.speed, 0.5))) left at \(PlanTime.speed(s.speed))×")
                 .font(.caption).foregroundStyle(.secondary)

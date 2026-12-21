@@ -23,6 +23,26 @@ enum PlaceSync {
         return min(1, max(0, f))
     }
 
+    /// How far through by the furthest place ever reached (what progress labels show).
+    static func furthestFraction(_ s: ReadingState?, book: Book) -> Double {
+        guard let s else { return 0 }
+        var f = fraction(s, book: book)
+        if let x = s.furthest {
+            var t = s
+            t.narratorTime = x.narratorTime
+            t.reading = x.reading
+            f = max(f, fraction(t, book: book))
+        }
+        return f
+    }
+
+    /// "94%", "Finished", or "New" for a book not started.
+    static func percentLabel(_ f: Double) -> String {
+        if f < 0.005 { return "New" }
+        if f >= 0.995 { return "Finished" }
+        return "\(max(1, Int((f * 100).rounded())))%"
+    }
+
     /// Decodes another device's library.json (the same format this app writes).
     static func decode(_ data: Data) -> LibraryFile? {
         try? JSONDecoder.iso.decode(LibraryFile.self, from: data)
