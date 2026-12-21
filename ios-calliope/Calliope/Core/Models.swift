@@ -64,6 +64,8 @@ struct ReadingState: Codable, Equatable, Sendable {
     /// The furthest you have ever been, by narrator and by reading place. Only ever moves forward, so
     /// jumping back to an earlier chapter never loses it. Optional, so older saves still read.
     var furthest: Furthest?
+    /// When this book was taken off Reading now. It comes back by itself once it's read again after this.
+    var hiddenFromNowAt: Date?
 
     struct Furthest: Codable, Equatable, Sendable {
         var narratorTime: Double = 0

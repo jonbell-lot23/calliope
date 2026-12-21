@@ -9,6 +9,7 @@ final class AppModel {
     let player = PlaybackController()
     let importer: ImportCoordinator
     let catalog = CatalogDownloader()
+    let chapterTimes: ChapterTimes
     private(set) var session: ReaderSession?
     /// The reading plan copied onto this phone, if there is one (see ReadingPlan.swift).
     private(set) var readingPlan: ReadingPlan?
@@ -46,9 +47,10 @@ final class AppModel {
         syncSeen = seen
         for (id, r) in results {
             guard store.book(id) != nil else { continue }
-            if let f = r.furthest {
+            if r.furthest != nil || r.hiddenAt != nil {
                 var s = store.state(for: id)
-                s.furthest = f
+                if let f = r.furthest { s.furthest = f }
+                if let h = r.hiddenAt { s.hiddenFromNowAt = h }
                 store.setState(s, immediately: false, touch: false)
             }
             if let a = r.adopt {
@@ -63,6 +65,22 @@ final class AppModel {
                 syncOffers[id] = o
             }
         }
+    }
+
+    /// Takes a book off Reading now (not out of the library). It comes back when it's read again.
+    func hideFromReadingNow(_ id: UUID) {
+        var s = store.state(for: id)
+        s.hiddenFromNowAt = .now
+        store.setState(s, immediately: true, touch: false)
+    }
+
+    /// The label under a cover: "94% · 12m/3h" (chapter and book left), or "New".
+    func coverLabel(_ b: Book) -> String {
+        let s = store.states[b.id]
+        let pct = PlaceSync.percentLabel(PlaceSync.furthestFraction(s, book: b))
+        let left = PlaceSync.timeLeft(s, book: b, chapterStarts: chapterTimes.starts[b.id])
+        guard let t = PlaceSync.leftLabel(chapter: left.chapter, book: left.book) else { return pct }
+        return pct + " · " + t
     }
 
     /// Moves a book to a place from elsewhere (reading place, narrator, mode, speed), keeping this device's
@@ -87,6 +105,7 @@ final class AppModel {
 
     init(paths: AppPaths = .live) {
         store = LibraryStore(paths: paths)
+        chapterTimes = ChapterTimes(paths: paths)
         readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: paths))
         importer = ImportCoordinator(paths: paths)
         #if os(iOS)

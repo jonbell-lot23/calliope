@@ -116,3 +116,46 @@ final class FurthestArrivalTests: XCTestCase {
         XCTAssertEqual(store.states[id]?.furthest?.narratorTime, 9_000)
     }
 }
+
+final class CoverLabelTests: XCTestCase {
+    func asset(_ role: AssetRole, duration: Double? = nil, pages: Int? = nil) -> Asset {
+        Asset(id: UUID(), role: role, relativePath: "x", originalFilename: "x", byteCount: 1, sha256: UUID().uuidString, duration: duration, pageCount: pages)
+    }
+
+    func testCompactDurations() {
+        XCTAssertEqual(PlaceSync.compactDuration(12 * 60), "12m")
+        XCTAssertEqual(PlaceSync.compactDuration(59 * 60), "59m")
+        XCTAssertEqual(PlaceSync.compactDuration(80 * 60), "1h20m")
+        XCTAssertEqual(PlaceSync.compactDuration(60 * 60), "1h")
+        XCTAssertEqual(PlaceSync.compactDuration(3 * 3600 + 10 * 60), "3h")
+        XCTAssertEqual(PlaceSync.leftLabel(chapter: 12 * 60, book: 3 * 3600), "12m/3h")
+        XCTAssertEqual(PlaceSync.leftLabel(chapter: nil, book: 3 * 3600), "3h")
+        XCTAssertNil(PlaceSync.leftLabel(chapter: nil, book: nil))
+    }
+
+    func testTimeLeftFromTheFurthestPlaceAtTheBooksSpeed() {
+        let b = Book(id: UUID(), title: "T", author: "A", createdAt: .now, lastOpenedAt: nil,
+                     pdf: asset(.pdf, pages: 100), audio: [asset(.audio, duration: 10_000)], alignment: nil)
+        var s = ReadingState(bookID: b.id)
+        s.narratorTime = 1_000
+        s.speed = 2
+        s.furthest = .init(narratorTime: 8_000, reading: .start)
+        let left = PlaceSync.timeLeft(s, book: b, chapterStarts: [0, 5_000, 9_000])
+        XCTAssertEqual(left.book ?? 0, 1_000, accuracy: 0.1)     // (10000 − 8000) / 2
+        XCTAssertEqual(left.chapter ?? 0, 500, accuracy: 0.1)    // (9000 − 8000) / 2
+        XCTAssertNil(PlaceSync.timeLeft(s, book: b, chapterStarts: nil).chapter)
+    }
+
+    func testHiddenFromReadingNowUntilReadAgain() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var s = ReadingState(bookID: UUID())
+        s.updatedAt = t0
+        XCTAssertFalse(PlaceSync.hiddenFromNow(s))
+        s.hiddenFromNowAt = t0.addingTimeInterval(60)
+        XCTAssertTrue(PlaceSync.hiddenFromNow(s))
+        XCTAssertTrue(PlaceSync.hiddenFromNow(s, lastRead: t0))
+        XCTAssertFalse(PlaceSync.hiddenFromNow(s, lastRead: t0.addingTimeInterval(120)), "read again after hiding")
+        s.updatedAt = t0.addingTimeInterval(300)
+        XCTAssertFalse(PlaceSync.hiddenFromNow(s), "place moved after hiding")
+    }
+}

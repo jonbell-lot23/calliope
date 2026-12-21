@@ -147,6 +147,7 @@ struct LibraryView: View {
                     let shown = Set((model.readingPlan?.next ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
                     let others = rest.filter { !shown.contains($0.id) }
                     if !others.isEmpty { shelf(now.isEmpty ? "Books" : "Also in Calliope", others) }
+                    if let root = model.cloud?.root { PhoneReadShelf(root: root) }
                     if !model.downloadableBooks.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             title("Ready to download")
@@ -174,6 +175,7 @@ struct LibraryView: View {
         }
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
         return store.books.filter { b in
+            if PlaceSync.hiddenFromNow(store.states[b.id], lastRead: model.activity?.lastRead(b.id)) { return false }
             let f = PlaceSync.furthestFraction(store.states[b.id], book: b)
             return plan.contains(b.id) || (f > 0.005 && f < 0.995)
         }.sorted { when($0) > when($1) }
@@ -195,7 +197,7 @@ struct LibraryView: View {
 
     private func tile(_ b: Book, width: CGFloat?) -> some View {
         Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
-            CoverTile(book: b, percent: PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[b.id], book: b)),
+            CoverTile(book: b, percent: model.coverLabel(b),
                       available: model.store.isAvailable(b))
                 .frame(width: width)
         }
@@ -204,6 +206,9 @@ struct LibraryView: View {
         .contextMenu {
             Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
             Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+            if readingNow.contains(where: { $0.id == b.id }) {
+                Button { withAnimation { model.hideFromReadingNow(b.id) } } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
+            }
             Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
         } preview: {
             VStack(alignment: .leading, spacing: 4) {
@@ -434,6 +439,84 @@ struct CoverTile: View {
         .task(id: book.id) {
             let b = book, paths = model.store.paths
             cover = await Task.detached { CoverStore.cover(for: b, paths: paths) }.value
+        }
+    }
+}
+
+/// The books you've read, shared from the Mac through iCloud: a dense cover grid, titles on long-press.
+struct PhoneReadShelf: View {
+    let root: URL
+    @State private var shelf: SharedShelf?
+
+    var body: some View {
+        Group {
+            if let shelf, !shelf.books.isEmpty {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("Read").font(.system(.title2, design: .serif).weight(.semibold))
+                        Text("\(shelf.books.count)").foregroundStyle(.secondary)
+                    }
+                    ForEach(SharedShelf.groups, id: \.self) { g in
+                        let list = shelf.books.filter { $0.group == g }
+                        if !list.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(g.uppercased()).font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
+                                    ForEach(list) { ReadCoverTile(entry: $0, root: root) }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Color.clear.frame(height: 1)
+            }
+        }
+        .task(id: root) {
+            for _ in 0..<10 {
+                let r = root
+                if let s = await Task.detached(operation: { SharedShelf.load(root: r) }).value { shelf = s; return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+}
+
+private struct ReadCoverTile: View {
+    let entry: SharedShelf.Entry
+    let root: URL
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) }
+            else {
+                ZStack {
+                    Theme.card
+                    Text(entry.title).font(.system(size: 9, weight: .semibold, design: .serif))
+                        .multilineTextAlignment(.center).padding(4).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .aspectRatio(2 / 3, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
+        .contextMenu {
+            Text(entry.title)
+            Text(entry.author)
+        }
+        .accessibilityLabel("\(entry.title), \(entry.author)")
+        .task(id: entry.id) {
+            guard let name = entry.cover else { return }
+            let url = root.appendingPathComponent("shelf/covers/\(name)")
+            for _ in 0..<10 {
+                if FileManager.default.fileExists(atPath: url.path) {
+                    image = await Task.detached { UIImage(contentsOfFile: url.path) }.value
+                    return
+                }
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                try? await Task.sleep(for: .seconds(3))
+            }
         }
     }
 }

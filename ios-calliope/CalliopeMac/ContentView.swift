@@ -157,7 +157,10 @@ struct ReaderShell: View {
             }
         }
         .onAppear { ui.applyPendingStart(session); ui.noBoth(session) }
-        .onChange(of: session.isLoading) { _, _ in ui.applyPendingStart(session); ui.noBoth(session) }
+        .onChange(of: session.isLoading) { _, l in
+            ui.applyPendingStart(session); ui.noBoth(session)
+            if !l { model.chapterTimes.record(session, chapters: ui.chapters(for: session)) }
+        }
         // The Mac has two modes: Read and Listen. Anything that asks for Both (Play in Read, Listen here,
         // a place saved on the iPhone) lands in Listen.
         .onChange(of: session.state.mode) { _, _ in ui.noBoth(session) }

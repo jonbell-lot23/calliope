@@ -168,3 +168,46 @@ struct PlanCover: View {
         }
     }
 }
+
+/// Shares the Read shelf with the phone: Sync/shelf/read.json and 300-pixel covers, rewriting only what changed.
+enum ShelfExport {
+    static func publish(root: URL) async {
+        await Task.detached(priority: .utility) {
+            let books = ReadCollection.load()
+            guard !books.isEmpty else { return }
+            let fm = FileManager.default
+            let dir = root.appendingPathComponent("shelf/covers", isDirectory: true)
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            var entries: [SharedShelf.Entry] = []
+            for b in books {
+                var name: String?
+                if let src = b.cover {
+                    let n = ReadCollection.slug(b.title + " " + b.author) + ".jpg"
+                    let dest = dir.appendingPathComponent(n)
+                    if !fm.fileExists(atPath: dest.path), let img = NSImage(contentsOf: src) {
+                        try? small(img)?.write(to: dest, options: .atomic)
+                    }
+                    if fm.fileExists(atPath: dest.path) { name = n }
+                }
+                entries.append(.init(title: b.title, author: b.author, group: SharedShelf.group(rating: b.rating), cover: name))
+            }
+            let shelf = SharedShelf(books: entries)
+            let url = root.appendingPathComponent("shelf/read.json")
+            if let old = try? Data(contentsOf: url), let o = try? JSONDecoder().decode(SharedShelf.self, from: old), o == shelf { return }
+            try? JSONEncoder().encode(shelf).write(to: url, options: .atomic)
+        }.value
+    }
+
+    /// A cover 300 pixels wide, as JPEG, edge lines trimmed.
+    private static func small(_ img: NSImage) -> Data? {
+        guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let t = CoverTrim.trim(cg)
+        let w = 300, h = Int(Double(t.height) * 300 / Double(max(t.width, 1)))
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(t, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let out = ctx.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: out).representation(using: .jpeg, properties: [.compressionFactor: 0.8])
+    }
+}

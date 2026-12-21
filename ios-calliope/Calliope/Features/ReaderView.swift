@@ -5,6 +5,7 @@ struct ReaderView: View {
     @State private var searching = false
     @State private var showingDetails = false
     @State private var showingContents = false
+    @Environment(AppModel.self) private var model
     @AppStorage("showOriginalPages") private var showOriginal = false
     @AppStorage("readerTextScale") private var textScale = 1.0
     @State private var sizingText = false
@@ -91,7 +92,10 @@ struct ReaderView: View {
         // Two modes on the phone too: anything that asks for Both (Play in Read, Listen here, an older save)
         // lands in Listen.
         .onChange(of: session.state.mode) { _, m in if m == .both { session.send(.selectMode(.listen)) } }
-        .onChange(of: session.isLoading) { _, l in if !l, session.state.mode == .both { session.send(.selectMode(.listen)) } }
+        .onChange(of: session.isLoading) { _, l in
+            if !l, session.state.mode == .both { session.send(.selectMode(.listen)) }
+            if !l { model.chapterTimes.record(session, chapters: Chapters.build(doc: session.doc, text: session.text, flow: session.flow)) }
+        }
         .onAppear {
             if !session.isLoading, session.state.mode == .both { session.send(.selectMode(.listen)) }
             PhoneActivityTracker.shared?.readerOpen = true

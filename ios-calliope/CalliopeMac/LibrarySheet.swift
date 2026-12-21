@@ -39,7 +39,9 @@ struct LibraryView: View {
         }
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
         let books = model.store.books.filter { b in
-            let f = PlaceSync.furthestFraction(model.store.states[b.id], book: b)
+            let s = model.store.states[b.id]
+            if PlaceSync.hiddenFromNow(s, lastRead: activity.lastRead(b.id)) { return false }
+            let f = PlaceSync.furthestFraction(s, book: b)
             return plan.contains(b.id) || (f > 0.005 && f < 0.995)
         }
         return Array(books.sorted { when($0) > when($1) }.prefix(12))
@@ -203,7 +205,7 @@ private struct LibraryCover: View {
                     .frame(width: grid.width(1, 2), height: grid.width(1, 2) * 1.5)
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .scaleEffect(hover ? 1.03 : 1)
-                Text(PlaceSync.percentLabel(p.fraction)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text(model.coverLabel(book)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
                 Text(p.short).font(.caption).foregroundStyle(.secondary)
             }
@@ -319,13 +321,17 @@ private struct RecentCover: View {
                     .frame(width: w, height: w * 1.5)
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 10 : 4, y: hover ? 6 : 2)
                     .scaleEffect(hover ? 1.02 : 1)
-                Text(PlaceSync.percentLabel(p.fraction)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text(model.coverLabel(book)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .help(book.title)
+        .contextMenu {
+            Button("Open") { ui.open(book.id, model: model) }
+            Button("Remove from Reading now") { withAnimation { model.hideFromReadingNow(book.id) } }
+        }
     }
 
 }

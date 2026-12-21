@@ -43,6 +43,43 @@ enum PlaceSync {
         return "\(max(1, Int((f * 100).rounded())))%"
     }
 
+    /// Hidden from Reading now: taken off, and not read since (here or, by `lastRead`, anywhere).
+    static func hiddenFromNow(_ s: ReadingState?, lastRead: Date? = nil) -> Bool {
+        guard let s, let h = s.hiddenFromNowAt else { return false }
+        return max(s.updatedAt, lastRead ?? .distantPast) <= h
+    }
+
+    /// "12m/3h": time to the end of the chapter and of the book, compact. Either part may be missing.
+    static func leftLabel(chapter: Double?, book: Double?) -> String? {
+        let parts = [chapter, book].compactMap { $0 }.map(compactDuration)
+        return parts.isEmpty ? nil : parts.joined(separator: "/")
+    }
+
+    /// 12m, 1h20m, 3h.
+    static func compactDuration(_ seconds: Double) -> String {
+        let m = Int((max(0, seconds) / 60).rounded())
+        if m < 60 { return "\(max(m, 0))m" }
+        if m < 120 { return m % 60 == 0 ? "1h" : "1h\(m % 60)m" }
+        return "\(Int((Double(m) / 60).rounded()))h"
+    }
+
+    /// Time left from the furthest place (the same place the percentage uses), at the book's speed:
+    /// to the end of its chapter (when chapter start times are known) and of the book. Without audio,
+    /// reading time at 250 words a minute (about 300 words a page).
+    static func timeLeft(_ s: ReadingState?, book: Book, chapterStarts: [Double]?) -> (chapter: Double?, book: Double?) {
+        let speed = max(s?.speed ?? 1, 0.5)
+        let f = furthestFraction(s, book: book)
+        guard f > 0.005, f < 0.995 else { return (nil, nil) }
+        if book.hasAudio, book.totalDuration > 0 {
+            let t = max(s?.furthest?.narratorTime ?? 0, s?.narratorTime ?? 0, f * book.totalDuration)
+            let next = chapterStarts?.first { $0 > t + 1 }
+            let chapter = chapterStarts == nil ? nil : ((next ?? book.totalDuration) - t) / speed
+            return (chapter, (book.totalDuration - t) / speed)
+        }
+        guard let pages = book.pdf?.pageCount, pages > 0 else { return (nil, nil) }
+        return (nil, (1 - f) * Double(pages) * 300 / 250 * 60)
+    }
+
     /// Decodes another device's library.json (the same format this app writes).
     static func decode(_ data: Data) -> LibraryFile? {
         try? JSONDecoder.iso.decode(LibraryFile.self, from: data)

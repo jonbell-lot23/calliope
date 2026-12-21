@@ -27,6 +27,8 @@ struct CalliopeMacApp: App {
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }
                 }
                 .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
+                // The Read shelf goes to the phone through iCloud once iCloud is ready.
+                .onChange(of: model.cloud?.root) { _, r in if let r { Task { await ShelfExport.publish(root: r) } } }
                 .tint(Theme.accent)
                 .frame(minWidth: 640, minHeight: 480)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
