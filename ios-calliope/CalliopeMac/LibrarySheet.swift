@@ -9,6 +9,8 @@ struct LibrarySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        GeometryReader { g in
+        let grid = MacGrid(size: g.size)
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 header
@@ -18,9 +20,11 @@ struct LibrarySheet: View {
                 ReadShelf()
                 if !model.downloadableBooks.isEmpty { hosted }
             }
-            .padding(.horizontal, 40)
-            .padding(.vertical, 32)
+            .padding(.horizontal, grid.margin)
+            .padding(.vertical, grid.margin)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
         .frame(minWidth: 900, idealWidth: 1060, minHeight: 640, idealHeight: 780)
@@ -92,6 +96,7 @@ private struct SectionTitle: View {
 /// The plan's "now" books as three large covers, each with one plain sentence about where you are.
 private struct ReadingNow: View {
     let plan: ReadingPlan
+    @Environment(\.macGrid) private var grid
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -102,7 +107,7 @@ private struct ReadingNow: View {
                         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: 620, alignment: .leading)
                 }
             }
-            HStack(alignment: .top, spacing: 36) {
+            HStack(alignment: .top, spacing: grid.column + 2 * grid.gutter) {
                 ForEach(plan.now) { NowCard(item: $0) }
             }
         }
@@ -111,6 +116,7 @@ private struct ReadingNow: View {
 
 private struct NowCard: View {
     let item: ReadingPlan.Item
+    @Environment(\.macGrid) private var grid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var hover = false
@@ -120,7 +126,7 @@ private struct NowCard: View {
         let state = book.flatMap { model.store.states[$0.id] }
         VStack(alignment: .leading, spacing: 10) {
             Button { if let book { ui.open(book.id, model: model) } } label: {
-                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: 150, height: 225))
+                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: grid.width(1, 3), height: grid.width(1, 3) * 1.5))
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.12), radius: hover ? 12 : 5, y: hover ? 6 : 3)
                     .scaleEffect(hover ? 1.02 : 1)
             }
@@ -136,7 +142,7 @@ private struct NowCard: View {
             }
             if let book {
                 let p = Progress(book: book, state: state)
-                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: 150) }
+                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: grid.width(1, 3)) }
                 Text(p.sentence).font(.callout)
             } else {
                 Text("Not on this Mac yet").font(.callout).foregroundStyle(.secondary)
@@ -153,7 +159,7 @@ private struct NowCard: View {
                 .help(seed.source ?? "")
             }
         }
-        .frame(width: 190, alignment: .leading)
+        .frame(width: grid.width(1, 3), alignment: .leading)
         .help(item.why ?? "")
     }
 }
@@ -163,12 +169,13 @@ private struct NowCard: View {
 /// The rest of the plan, in order, as a row of covers. Why each one is there is a click away.
 private struct UpNext: View {
     let items: [ReadingPlan.Item]
+    @Environment(\.macGrid) private var grid
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionTitle("Up next")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 22) {
+                HStack(alignment: .top, spacing: grid.gutter) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, it in NextCover(n: i + 1, item: it) }
                 }
                 .padding(.vertical, 8).padding(.leading, 8)
@@ -181,6 +188,7 @@ private struct UpNext: View {
 private struct NextCover: View {
     let n: Int
     let item: ReadingPlan.Item
+    @Environment(\.macGrid) private var grid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var showingWhy = false
@@ -190,7 +198,7 @@ private struct NextCover: View {
         let book = ReadingPlan.book(for: item, in: model.store)
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topLeading) {
-                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: 100, height: 150))
+                PlanCover(title: item.title, author: item.author, book: book, size: CGSize(width: grid.width(1, 2), height: grid.width(1, 2) * 1.5))
                     .shadow(color: .black.opacity(hover ? 0.2 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .opacity(book == nil ? 0.85 : 1)
                 Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(.white)
@@ -202,7 +210,7 @@ private struct NextCover: View {
             Text(book == nil ? (item.suggested == true ? "Suggested" : "Not on this Mac") : "In Calliope")
                 .font(.caption).foregroundStyle(book == nil ? .tertiary : .secondary)
         }
-        .frame(width: 112, alignment: .leading)
+        .frame(width: grid.width(1, 2), alignment: .leading)
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .onTapGesture {
@@ -226,11 +234,12 @@ private struct NextCover: View {
 
 private struct InCalliope: View {
     let books: [Book]
+    @Environment(\.macGrid) private var grid
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionTitle("Also in Calliope")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 130), spacing: 22, alignment: .top)], alignment: .leading, spacing: 26) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.width(1, 2)), spacing: grid.gutter, alignment: .top), count: grid.columns / 2), alignment: .leading, spacing: grid.gutter * 1.5) {
                 ForEach(books) { LibraryCover(book: $0) }
             }
         }
@@ -239,6 +248,7 @@ private struct InCalliope: View {
 
 private struct LibraryCover: View {
     let book: Book
+    @Environment(\.macGrid) private var grid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var hover = false
@@ -248,14 +258,14 @@ private struct LibraryCover: View {
         Button { ui.open(book.id, model: model) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 CoverView(book: book, image: CoverStore.cachedCover(for: book.id))
-                    .frame(width: 100, height: 150)
+                    .frame(width: grid.width(1, 2), height: grid.width(1, 2) * 1.5)
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .scaleEffect(hover ? 1.03 : 1)
-                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: 100) }
+                if p.fraction > 0.005 { ThinBar(value: p.fraction).frame(width: grid.width(1, 2)) }
                 Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
                 Text(p.short).font(.caption).foregroundStyle(.secondary)
             }
-            .frame(width: 112, alignment: .leading)
+            .frame(width: grid.width(1, 2), alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

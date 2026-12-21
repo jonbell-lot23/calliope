@@ -50,11 +50,13 @@ struct ReaderContent: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 if session.book.hasAudio && session.hasText {
-                    Picker("Mode", selection: Binding(get: { session.state.mode }, set: { session.send(.selectMode($0)) })) {
-                        ForEach(ReaderMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    Picker("Mode", selection: Binding(get: { session.state.mode == .read ? ReaderMode.read : .listen },
+                                                      set: { session.send(.selectMode($0)) })) {
+                        Text("Read").tag(ReaderMode.read)
+                        Text("Listen").tag(ReaderMode.listen)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 210)
+                    .frame(width: 150)
                 }
             }
             ToolbarItemGroup(placement: .primaryAction) {

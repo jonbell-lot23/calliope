@@ -62,6 +62,7 @@ enum ReadCollection {
 /// The shelf of books already read. The site keeps no dates, so it's grouped by how much he liked them.
 struct ReadShelf: View {
     @State private var books: [ReadBook] = []
+    @Environment(\.macGrid) private var grid
 
     var body: some View {
         Group {
@@ -74,7 +75,7 @@ struct ReadShelf: View {
                 ForEach(groups, id: \.0) { name, list in
                     VStack(alignment: .leading, spacing: 10) {
                         Text(name).font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 78, maximum: 92), spacing: 12)], alignment: .leading, spacing: 14) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.column), spacing: grid.gutter), count: grid.columns), alignment: .leading, spacing: grid.gutter) {
                             ForEach(list) { ReadCover(book: $0) }
                         }
                     }

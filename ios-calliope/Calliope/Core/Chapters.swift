@@ -112,3 +112,41 @@ enum ChapterTitle {
         return s.isEmpty ? raw : s
     }
 }
+
+/// The book as short lines for a lyrics-style view: sentence by sentence, long sentences broken at a comma
+/// or, failing that, every `maxWords` words.
+enum Lyrics {
+    static let maxWords = 26
+
+    static func lineStarts(words: [String]) -> [Int] {
+        guard !words.isEmpty else { return [] }
+        var starts = [0]
+        var since = 0, lastComma: Int?
+        for (i, w) in words.enumerated() {
+            since += 1
+            let end = w.trimmingCharacters(in: CharacterSet(charactersIn: "”’\"')]"))
+            let next = i + 1
+            guard next < words.count else { break }
+            if let c = end.last, ".!?…".contains(c), since >= 3 {
+                starts.append(next); since = 0; lastComma = nil
+            } else if since >= maxWords {
+                let cut = lastComma.map { $0 + 1 } ?? next
+                starts.append(cut); since = next - cut; lastComma = nil
+            } else if end.hasSuffix(","), since >= 8 {
+                lastComma = i
+            }
+        }
+        return starts
+    }
+
+    /// The line holding word w.
+    static func line(of w: Int, in starts: [Int]) -> Int {
+        guard !starts.isEmpty else { return 0 }
+        var lo = 0, hi = starts.count - 1
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if starts[mid] <= w { lo = mid } else { hi = mid - 1 }
+        }
+        return lo
+    }
+}

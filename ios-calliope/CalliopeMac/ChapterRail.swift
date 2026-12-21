@@ -6,13 +6,15 @@ import SwiftUI
 /// previews it silently; Read here / Listen here commit, as everywhere else.
 struct ChapterRail: View {
     let session: ReaderSession
+    let grid: MacGrid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var hovering = false
 
     static let titleFont = Font.system(size: 14, design: .serif)
     static let metaFont = Font.system(size: 11).monospacedDigit()
-    static let openWidth: CGFloat = 264
+    /// Open, the rail spans the margin and columns 1–3, up to the text's first column.
+    private var openWidth: CGFloat { grid.x(grid.textFirst) - grid.gutter }
 
     private var open: Bool { hovering || UserDefaults.standard.bool(forKey: "railOpen") }
 
@@ -30,7 +32,7 @@ struct ChapterRail: View {
                         .transition(.opacity.combined(with: .offset(x: -16)))
                 }
             }
-            .frame(width: open ? Self.openWidth : 18, alignment: .leading)
+            .frame(width: open ? openWidth : grid.margin, alignment: .leading)
             .frame(maxHeight: .infinity)
             .background {
                 if open {
@@ -87,10 +89,10 @@ struct ChapterRail: View {
                 Capsule()
                     .fill(i == here?.index ? Color.primary.opacity(0.75) : Color.primary.opacity(0.16))
                     .frame(width: i == here?.index ? 10 : 6, height: 1.5)
-                    .position(x: 9, y: y(c.firstWord))
+                    .position(x: grid.margin / 2, y: y(c.firstWord))
             }
             if let f = furthest {
-                Circle().fill(Theme.accent).frame(width: 5, height: 5).position(x: 9, y: y(f))
+                Circle().fill(Theme.accent).frame(width: 5, height: 5).position(x: grid.margin / 2, y: y(f))
             }
         }
     }
@@ -103,7 +105,7 @@ struct ChapterRail: View {
         return VStack(alignment: .leading, spacing: 0) {
             Text("Contents")
                 .font(Self.metaFont.weight(.medium)).foregroundStyle(.secondary)
-                .padding(.horizontal, 22).padding(.top, 64).padding(.bottom, 10)
+                .padding(.horizontal, grid.margin).padding(.top, 64 + 44).padding(.bottom, 10)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
@@ -113,7 +115,7 @@ struct ChapterRail: View {
                                 .id(i)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.bottom, 24)
+                    .padding(.leading, grid.margin - 12).padding(.trailing, 8).padding(.bottom, 24)
                 }
                 .scrollIndicators(.never)
                 .onAppear { if let i = here?.index { proxy.scrollTo(i, anchor: .center) } }
@@ -126,10 +128,10 @@ struct ChapterRail: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.accent)
-                .padding(.horizontal, 22).padding(.vertical, 14)
+                .padding(.horizontal, grid.margin).padding(.vertical, 14)
             }
         }
-        .frame(width: Self.openWidth, alignment: .leading)
+        .frame(width: openWidth, alignment: .leading)
     }
 
     private func row(_ i: Int, _ c: Chapter, current: Bool, progress: Double?, furthest: Int?) -> some View {

@@ -1,92 +1,86 @@
 import SwiftUI
 
-/// The narrator's controls as a slim column on the right edge, in Listen and Both. It never covers the text:
-/// the text keeps clear of it. Quiet type in the rail's system: one serif size, one small system size.
-struct PlayerColumn: View {
+/// The now-playing controls, Apple Music style, set under the cover in Listen: a thin scrubber with elapsed
+/// and remaining time, one quiet line of minutes left, the transport, then speed, sleep and what to show.
+struct PlayerPanel: View {
     let session: ReaderSession
-    @Environment(AppModel.self) private var model
+    var showTitle = false
     @Environment(ReaderUI.self) private var ui
 
-    static let width: CGFloat = 200
     static let metaFont = Font.system(size: 11).monospacedDigit()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 16) {
-                Button { session.skip(-15) } label: { Image(systemName: "gobackward.15").font(.system(size: 17)) }
+        VStack(spacing: 14) {
+            if showTitle {
+                VStack(spacing: 4) {
+                    Text(session.book.title).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(2)
+                    if !session.book.author.isEmpty { Text(session.book.author).font(Self.metaFont).foregroundStyle(.secondary) }
+                }
+                .multilineTextAlignment(.center)
+                .padding(.bottom, 6)
+            }
+            PlayerTimes(session: session)
+            HStack(spacing: 30) {
+                Button { session.skip(-15) } label: { Image(systemName: "gobackward.15").font(.system(size: 20)) }
                     .help("Back 15 seconds (←)")
                 Button { session.send(.togglePlay) } label: {
-                    Image(systemName: session.state.wantsPlay ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 44)).foregroundStyle(Theme.accent)
+                    Image(systemName: session.state.wantsPlay ? "pause.fill" : "play.fill")
+                        .font(.system(size: 30)).frame(width: 40, height: 36)
                 }
                 .help("Play or pause (Space)")
-                Button { session.skip(15) } label: { Image(systemName: "goforward.15").font(.system(size: 17)) }
+                Button { session.skip(15) } label: { Image(systemName: "goforward.15").font(.system(size: 20)) }
                     .help("Forward 15 seconds (→)")
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-
-            PlayerTimes(session: session)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Speed").font(Self.metaFont).foregroundStyle(.tertiary)
+            .foregroundStyle(.primary)
+            HStack(spacing: 16) {
                 HStack(spacing: 0) {
                     stepButton("minus", up: false)
-                    Text(Self.rateLabel(session.speed)).font(Self.metaFont.weight(.medium)).frame(width: 48)
+                    Text(Self.rateLabel(session.speed)).font(Self.metaFont.weight(.medium)).frame(width: 40)
                     stepButton("plus", up: true)
                 }
-                .padding(3)
-                .background(Color.primary.opacity(0.05), in: Capsule())
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
+                Spacer(minLength: 0)
                 Menu {
                     ForEach([15, 30, 45, 60], id: \.self) { m in Button("\(m) minutes") { session.setSleep(minutes: m) } }
                     if session.sleepDeadline != nil { Divider(); Button("Off") { session.setSleep(minutes: nil) } }
                 } label: {
-                    Label(sleepLabel, systemImage: session.sleepDeadline == nil ? "moon.zzz" : "moon.zzz.fill")
-                        .font(Self.metaFont)
+                    Image(systemName: session.sleepDeadline == nil ? "moon" : "moon.fill")
                 }
-                .menuStyle(.borderlessButton).fixedSize()
-
-                if session.state.mode == .listen, session.flow != nil {
-                    Button { ui.toggleListenText() } label: {
-                        Label(ui.hideListenText ? "Show text" : "Hide text", systemImage: ui.hideListenText ? "text.alignleft" : "eye.slash")
-                            .font(Self.metaFont)
-                    }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Hide or show the text (T)")
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help(sleepLabel)
+                if session.flow != nil {
+                    toggle(icon: "text.alignleft", on: !ui.hideListenText, help: "Show the text (T)") { ui.toggleListenText() }
                 }
-
-                if session.state.mode == .both, !session.state.follow, ui.movedAway, session.narratorWord != nil {
-                    Button { ui.movedAway = false; session.send(.returnToNarration) } label: {
-                        Label("Back to narrator", systemImage: "arrow.uturn.backward").font(Self.metaFont.weight(.medium))
-                    }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                    .help("Back to narrator (B)")
-                    .transition(.opacity)
-                }
+                toggle(icon: "book.closed", on: !ui.hideListenCover, help: "Show the cover (C)") { ui.toggleListenCover() }
             }
+            .foregroundStyle(.secondary)
             if let e = session.player.error ?? session.syncMessage {
                 Text(e).font(Self.metaFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .onTapGesture { session.syncMessage = nil }
             }
         }
-        .frame(width: Self.width, alignment: .leading)
-        .animation(.easeInOut(duration: 0.2), value: session.state.follow)
+    }
+
+    private func toggle(icon: String, on: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13))
+                .foregroundStyle(on ? Color.primary : Color.secondary.opacity(0.5))
+                .frame(width: 24, height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 
     private var sleepLabel: String {
         guard let d = session.sleepDeadline else { return "Sleep timer" }
-        let m = max(1, Int((d.timeIntervalSinceNow / 60).rounded(.up)))
-        return "Sleep in \(m) min"
+        return "Sleeping in \(max(1, Int((d.timeIntervalSinceNow / 60).rounded(.up)))) min"
     }
 
     private func stepButton(_ icon: String, up: Bool) -> some View {
         Button { session.setSpeed(Self.nextRate(after: session.speed, up: up)) } label: {
-            Image(systemName: icon).font(.system(size: 10, weight: .semibold)).frame(width: 26, height: 22).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 10, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .buttonStyle(.plain)
         .help(up ? "Faster (⌘])" : "Slower (⌘[)")
     }
 
@@ -111,20 +105,25 @@ private struct PlayerTimes: View {
         let p = session.player
         let d = max(p.duration, 1)
         let t = dragging ?? p.time
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 6) {
             Slider(value: Binding(get: { dragging ?? p.time }, set: { dragging = $0 }), in: 0...d) { editing in
                 if !editing, let v = dragging { session.seek(to: v); dragging = nil }
             }
             .controlSize(.mini)
-            .tint(Theme.accent)
-            Text(lines(at: t, duration: d).joined(separator: "\n"))
-                .font(PlayerColumn.metaFont).foregroundStyle(.secondary)
-                .lineSpacing(3)
+            .tint(.secondary)
+            HStack {
+                Text(formatTime(t))
+                Spacer()
+                Text("-" + formatTime(max(0, d - t) / max(session.speed, 0.1)))
+            }
+            .font(PlayerPanel.metaFont).foregroundStyle(.secondary)
+            Text(left(at: t, duration: d))
+                .font(PlayerPanel.metaFont).foregroundStyle(.tertiary)
         }
     }
 
-    /// "9 min left in chapter", "21 min in book", at the current speed.
-    private func lines(at t: Double, duration d: Double) -> [String] {
+    /// "13 min left in chapter · 23 min left in book", at the current speed.
+    private func left(at t: Double, duration d: Double) -> String {
         let speed = max(session.speed, 0.1)
         var out: [String] = []
         if let text = session.text, let w = session.word(atTime: t) {
@@ -135,12 +134,12 @@ private struct PlayerTimes: View {
             }
         }
         out.append(Self.short(max(0, d - t) / speed) + " left in book")
-        return out
+        return out.joined(separator: " · ")
     }
 
     static func short(_ s: Double) -> String {
         let m = Int((s / 60).rounded())
-        if m < 1 { return "Under a minute" }
+        if m < 1 { return "under a minute" }
         return m >= 90 ? String(format: "%.1f h", Double(m) / 60) : "\(m) min"
     }
 }

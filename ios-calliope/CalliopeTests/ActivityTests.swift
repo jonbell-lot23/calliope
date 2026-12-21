@@ -230,3 +230,17 @@ final class FlowWordRangeTests: XCTestCase {
         XCTAssertNil(f.range(ofWord: 9))
     }
 }
+
+final class LyricsTests: XCTestCase {
+    func testLinesBreakAtSentencesAndLongClauses() {
+        let words = "He said hello. Then he left, and nobody saw him again for a very long time because the road was long and dark and the night was colder than anyone remembered it being. End.".split(separator: " ").map(String.init)
+        let s = Lyrics.lineStarts(words: words)
+        XCTAssertEqual(s.first, 0)
+        XCTAssertEqual(words[s[1]], "Then")
+        XCTAssertTrue(s.count >= 3)
+        for (a, b) in zip(s, s.dropFirst()) { XCTAssertLessThanOrEqual(b - a, Lyrics.maxWords) }
+        XCTAssertEqual(Lyrics.line(of: 1, in: s), 0)
+        XCTAssertEqual(Lyrics.line(of: s[1], in: s), 1)
+        XCTAssertEqual(Lyrics.line(of: words.count - 1, in: s), s.count - 1)
+    }
+}

@@ -1,37 +1,85 @@
 import AppKit
 import SwiftUI
 
-/// Where Home puts things, worked out from the window size. Home is a layer over the reader: the page text
-/// you see on Home IS the reader's text, shifted right to sit beside the cover. Keep reading slides it back
-/// to centre, so not a single line moves vertically or rewraps.
+/// Where everything sits, on the shared 16-column grid. Home is a layer over the reader: the page text you
+/// see on Home IS the reader's text, shifted right by whole columns to sit beside the cover, so Keep reading
+/// slides it back without a single line moving vertically or rewrapping.
 struct HomeLayout {
     let size: CGSize
-    /// One margin on every side.
-    var margin: CGFloat { (max(28, min(72, size.width * 0.045))).rounded() }
-    /// The reader's measure and its left edge when centred (see FlowReaderView's inset and ReaderShell's rail inset).
-    static let measure: CGFloat = 680
-    static let railInset: CGFloat = 18
-    var readerTextX: CGFloat { Self.railInset + max(36, (size.width - Self.railInset - Self.measure) / 2) }
-    /// On Home the text sits against the right margin.
-    var homeTextX: CGFloat { max(readerTextX, size.width - margin - Self.measure) }
+    var grid: MacGrid { MacGrid(size: size) }
+    var margin: CGFloat { grid.margin }
+    var contentHeight: CGFloat { grid.contentHeight }
+
+    // MARK: Read and Home
+
+    var readerTextX: CGFloat { grid.textX }
+    /// On Home the same measure sits three columns right (one in a narrow window): columns 7–16.
+    var homeFirst: Int { grid.textFirst + (grid.columns == 16 ? 3 : 1) }
+    var homeTextX: CGFloat { grid.x(homeFirst) }
     var shift: CGFloat { homeTextX - readerTextX }
-    var contentHeight: CGFloat { size.height - 2 * margin }
-    /// The player column's left edge, against the right margin.
-    var playerX: CGFloat { size.width - margin - PlayerColumn.width }
-    /// Listen: cover | text | player, the text just left of the player.
-    var listenTextX: CGFloat { playerX - 40 - Self.measure }
-    /// Both: the centred text, nudged left only if the window is too narrow to clear the player.
-    var bothShift: CGFloat { min(0, playerX - 40 - Self.measure - readerTextX) }
-    /// The cover fills the height between the margins, as far as the room left of the text allows.
-    func coverSize(textX: CGFloat) -> CGSize {
-        let room = textX - margin - 56
-        let h = min(contentHeight, room * 3 / 2)
-        return h < 160 ? .zero : CGSize(width: h * 2 / 3, height: h)
+    /// Home's cover fills columns 1 up to the gap before the text, as tall as a 2:3 cover allows.
+    var homeCover: CGRect { cover(in: 1, homeFirst - 2, maxHeight: contentHeight) }
+
+    // MARK: Listen
+
+    struct Listen { var cover: CGRect; var player: CGRect; var lyrics: CGRect; var title: Bool }
+    static let playerHeight: CGFloat = 156
+
+    /// Listen's four arrangements: cover and player | lyrics (50/50); cover and player centred (no text);
+    /// lyrics over a centred player (no cover); just the player, centred (neither).
+    func listen(cover showCover: Bool, text showText: Bool) -> Listen {
+        let g = grid, wide = g.columns == 16
+        let half = g.columns / 2
+        let gap: CGFloat = 28, ph = Self.playerHeight
+        func stack(_ a: Int, _ b: Int) -> (CGRect, CGRect) {
+            // The largest centred, even span of columns whose 2:3 cover plus the player fits the height.
+            var n = b - a + 1
+            if (n % 2) != ((b - a + 1) % 2) { n -= 1 }
+            var c = CGRect.zero
+            while n >= 2 {
+                let span = g.centred(n, in: a, b)
+                let w = g.width(span.0, span.1)
+                if w * 1.5 + gap + ph <= contentHeight { c = CGRect(x: g.x(span.0), y: 0, width: w, height: w * 1.5); break }
+                n -= 2
+            }
+            if c == .zero {
+                let h = contentHeight - gap - ph, w = h * 2 / 3
+                let span = g.centred(2, in: a, b)
+                c = CGRect(x: g.x(span.0) + (g.width(span.0, span.1) - w) / 2, y: 0, width: w, height: h)
+            }
+            let top = margin + (contentHeight - c.height - gap - ph) / 2
+            c.origin.y = top
+            let pw = max(c.width, g.width(1, wide ? 4 : 3))
+            let player = CGRect(x: c.midX - pw / 2, y: c.maxY + gap, width: pw, height: ph)
+            return (c, player)
+        }
+        switch (showCover, showText) {
+        case (true, true):
+            let (c, p) = stack(1, half)
+            let lyrics = CGRect(x: g.x(half + (wide ? 2 : 1)), y: margin, width: g.width(half + (wide ? 2 : 1), wide ? 15 : g.columns), height: contentHeight)
+            return Listen(cover: c, player: p, lyrics: lyrics, title: false)
+        case (true, false):
+            let (c, p) = stack(1, g.columns)
+            return Listen(cover: c, player: p, lyrics: .zero, title: false)
+        case (false, true):
+            let span = g.centred(wide ? 6 : 6, in: 1, g.columns)
+            let p = CGRect(x: g.x(span.0), y: size.height - margin - ph, width: g.width(span.0, span.1), height: ph)
+            let lyrics = CGRect(x: g.x(wide ? 3 : 1), y: margin, width: g.width(wide ? 3 : 1, wide ? 14 : g.columns), height: contentHeight - ph - gap)
+            return Listen(cover: .zero, player: p, lyrics: lyrics, title: false)
+        case (false, false):
+            let span = g.centred(wide ? 6 : 6, in: 1, g.columns)
+            let p = CGRect(x: g.x(span.0), y: margin + (contentHeight - ph) / 2 + 30, width: g.width(span.0, span.1), height: ph)
+            return Listen(cover: .zero, player: p, lyrics: .zero, title: true)
+        }
     }
-    /// Listen with the text hidden: the cover as large as Home's, centred left of the player.
-    var bareCover: CGSize {
-        let h = min(contentHeight, (playerX - margin - 56) * 3 / 2)
-        return CGSize(width: h * 2 / 3, height: h)
+
+    /// A 2:3 cover filling columns a…b, or as tall as allowed, top-left on the column edge, centred vertically.
+    func cover(in a: Int, _ b: Int, maxHeight: CGFloat) -> CGRect {
+        guard b >= a else { return .zero }
+        var w = grid.width(a, b), h = w * 1.5
+        if h > maxHeight { h = maxHeight; w = h * 2 / 3 }
+        guard h >= 160 else { return .zero }
+        return CGRect(x: grid.x(a), y: margin + (contentHeight - h) / 2, width: w, height: h)
     }
 }
 

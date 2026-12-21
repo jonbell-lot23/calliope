@@ -48,9 +48,9 @@ struct FlowReaderView: NSViewRepresentable {
         let c = context.coordinator
         c.fill(scale: CGFloat(ui.textScale))
         let s = session
-        let narrator = s.state.mode != .read ? s.narratorWord.flatMap { s.flow?.paragraph(forWord: $0) } : nil
+        let narrator = s.state.mode != .read && !ui.showingHome ? s.narratorWord.flatMap { s.flow?.paragraph(forWord: $0) } : nil
         let preview = s.state.preview.flatMap { s.text?.resolve($0) }.flatMap { s.flow?.paragraph(forWord: $0) }
-        let karaoke = s.state.mode == .listen
+        let karaoke = s.state.mode == .listen && !ui.showingHome
         // Listening always follows the narrator; Both follows until you scroll away.
         let following = karaoke || (s.state.mode == .both && s.state.follow)
         c.narrator = narrator
@@ -115,9 +115,9 @@ struct FlowReaderView: NSViewRepresentable {
 
         deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
-        /// A centred measure of about 680 pt, with generous margins either side.
+        /// The measure on the grid: columns 4–13 of 16 (2–7 of 8), the same on Home.
         static func inset(width: CGFloat) -> NSSize {
-            NSSize(width: max(36, (width - 680) / 2), height: 56 + 52)
+            NSSize(width: MacGrid(size: CGSize(width: width, height: 0)).textX, height: 56 + 52)
         }
 
         func widthChanged(to width: CGFloat) {

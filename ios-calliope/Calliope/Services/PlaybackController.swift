@@ -92,8 +92,10 @@ final class PlaybackController {
         current = i
         player.replaceCurrentItem(with: item)
         itemObservation = item.observe(\.status) { [weak self] item, _ in
+            if item.status == .readyToPlay { Task { @MainActor in self?.recovered() } }
             guard item.status == .failed else { return }
-            Task { @MainActor in self?.decodeFailed() }
+            let why = item.error?.localizedDescription
+            Task { @MainActor in self?.decodeFailed(why) }
         }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
@@ -102,8 +104,9 @@ final class PlaybackController {
         // A file that decodes at first but breaks partway stops the player without changing the item's
         // status, which left the button showing Pause over silence.
         if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
-        failObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.decodeFailed() }
+        failObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] n in
+            let why = (n.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription
+            MainActor.assumeIsolated { self?.decodeFailed(why) }
         }
     }
 
@@ -183,10 +186,31 @@ final class PlaybackController {
         publishNowPlaying()
     }
 
-    private func decodeFailed() {
+    @ObservationIgnored private var retriedAt: Double?
+
+    /// Playback broke. Most often it isn't the file: the audio device changed (the Mac locked or slept, headphones
+    /// went away) and the item gave up. So rebuild the item at the same place once, quietly, and only report
+    /// the file as damaged if that fails too.
+    private func decodeFailed(_ why: String? = nil) {
+        let at = time
         player.pause()
-        error = "This audio couldn’t be played. The file may be damaged; try replacing it from the book’s details."
         onSystemPause?()
+        if retriedAt == nil, urls.indices.contains(current) {
+            retriedAt = at
+            let i = current
+            current = -1
+            useTrack(i)
+            seek(to: at, thenPlay: false)
+            return
+        }
+        error = "This audio couldn’t be played. The file may be damaged; try replacing it from the book’s details."
+            + (why.map { " (\($0))" } ?? "")
+    }
+
+    /// The item is playable again: drop any earlier failure.
+    private func recovered() {
+        if error != nil { error = nil }
+        retriedAt = nil
     }
 
     // MARK: observers

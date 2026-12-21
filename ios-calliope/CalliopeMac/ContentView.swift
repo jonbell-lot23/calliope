@@ -10,16 +10,14 @@ struct ContentView: View {
     @State private var keys = KeyMonitor()
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    /// Where the reader's text sits: beside the cover on Home and in Listen, centred in Read and Both.
+    /// Where the reader's text sits: beside the cover on Home, centred in Read. In Listen it stays where it was
+    /// and fades, giving way to the lyrics.
     private func textShift(_ s: ReaderSession, _ layout: HomeLayout) -> CGFloat {
         if reduceMotion && !ui.showingHome { return 0 }
-        if ui.showingHome { return layout.shift }
-        switch s.state.mode {
-        case .read: return 0
-        case .both: return layout.bothShift
-        case .listen: return layout.listenTextX - layout.readerTextX
-        }
+        return ui.showingHome || isListening(s) ? layout.shift : 0
     }
+
+    private func isListening(_ s: ReaderSession) -> Bool { !ui.showingHome && s.state.mode != .read }
 
     var body: some View {
         GeometryReader { g in
@@ -29,26 +27,28 @@ struct ContentView: View {
                 // Home's page IS the reader: the book is opened at your place under Home and its text shifted
                 // right beside the cover. Keep reading slides it back to centre while the cover leaves.
                 if let s = model.session {
-                    ReaderShell(session: s)
+                    let listening = isListening(s)
+                    ReaderShell(session: s, grid: layout.grid)
                         .frame(width: g.size.width, height: g.size.height)
                         .offset(x: textShift(s, layout))
-                        .allowsHitTesting(!ui.showingHome)
-                    CoverLayer(session: s, layout: layout)
+                        .opacity(listening ? 0 : 1)
+                        .allowsHitTesting(!ui.showingHome && !listening)
                     if !s.isLoading, s.loadError == nil, s.book.hasAudio {
-                        PlayerColumn(session: s)
-                            .offset(x: layout.playerX, y: layout.margin + 40)
-                            .opacity(!ui.showingHome && s.state.mode != .read ? 1 : 0)
-                            .allowsHitTesting(!ui.showingHome && s.state.mode != .read)
-                            .animation(ui.chromeAnimation, value: ui.showingHome)
-                            .animation(.easeInOut(duration: 0.3), value: s.state.mode)
+                        ListenLayer(session: s, layout: layout)
+                            .opacity(listening ? 1 : 0)
+                            .allowsHitTesting(listening)
                     }
+                    CoverLayer(session: s, layout: layout)
                 }
                 HomeView(layout: layout)
                     .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
+                GridDebugOverlay(grid: layout.grid)
             }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .animation(.timingCurve(0.45, 0, 0.2, 1, duration: 0.5), value: model.session?.state.mode)
+        .animation(.spring(response: 0.55, dampingFraction: 0.9), value: model.session?.state.mode)
+        .animation(ReaderUI.listenSpring, value: ui.hideListenText)
+        .animation(ReaderUI.listenSpring, value: ui.hideListenCover)
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
         }
@@ -130,15 +130,15 @@ struct ContentView: View {
 /// The reader with its chapter rail laid over the left edge (so opening the rail never reflows the text).
 struct ReaderShell: View {
     let session: ReaderSession
+    let grid: MacGrid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
 
     var body: some View {
         ZStack(alignment: .leading) {
             ReaderPane()
-                .padding(.leading, HomeLayout.railInset)
-            if !session.isLoading, session.state.mode != .listen {
-                ChapterRail(session: session)
+            if !session.isLoading, session.state.mode == .read {
+                ChapterRail(session: session, grid: grid)
                     .opacity(ui.showingHome ? 0 : 1)
                     .allowsHitTesting(!ui.showingHome)
                     .animation(ui.chromeAnimation, value: ui.showingHome)
@@ -152,8 +152,11 @@ struct ReaderShell: View {
                     .help("Home (⇧⌘H)")
             }
         }
-        .onAppear { ui.applyPendingStart(session) }
-        .onChange(of: session.isLoading) { _, _ in ui.applyPendingStart(session) }
+        .onAppear { ui.applyPendingStart(session); ui.noBoth(session) }
+        .onChange(of: session.isLoading) { _, _ in ui.applyPendingStart(session); ui.noBoth(session) }
+        // The Mac has two modes: Read and Listen. Anything that asks for Both (Play in Read, Listen here,
+        // a place saved on the iPhone) lands in Listen.
+        .onChange(of: session.state.mode) { _, _ in ui.noBoth(session) }
         .onChange(of: ui.showingHome) { _, home in if !home { ui.applyPendingStart(session) } }
     }
 }
@@ -234,25 +237,52 @@ func trimmedCover(_ img: NSImage) -> NSImage {
     return t === cg ? img : NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
 }
 
-/// The book's cover, on Home and in Listen. It slides in from and out to the left edge.
+/// The book's cover, on Home and in Listen, at its place on the grid. It slides to and from the left edge.
 struct CoverLayer: View {
     let session: ReaderSession
     let layout: HomeLayout
     @Environment(ReaderUI.self) private var ui
 
     var body: some View {
-        let listen = !ui.showingHome && session.state.mode == .listen
-        let bare = listen && ui.hideListenText
-        let size: CGSize = ui.showingHome ? layout.coverSize(textX: layout.homeTextX)
-            : bare ? layout.bareCover : layout.coverSize(textX: layout.listenTextX)
-        let shown = (ui.showingHome || listen) && size != .zero
-        let x: CGFloat = bare ? (layout.playerX - 40 - size.width + layout.margin) / 2 : layout.margin
+        let listen = !ui.showingHome && session.state.mode != .read
+        let rect: CGRect = ui.showingHome ? layout.homeCover
+            : listen ? layout.listen(cover: !ui.hideListenCover, text: session.flow != nil && !ui.hideListenText).cover : .zero
+        let shown = rect != .zero
+        let r = shown ? rect : CGRect(x: -(layout.homeCover.width + 120), y: layout.homeCover.minY,
+                                      width: max(layout.homeCover.width, 200), height: max(layout.homeCover.height, 300))
         CoverView(book: session.book, image: CoverStore.cachedCover(for: session.book.id) ?? session.cover.map(trimmedCover))
-            .frame(width: max(size.width, 1), height: max(size.height, 1))
+            .frame(width: r.width, height: r.height)
             .shadow(color: .black.opacity(0.18), radius: 24, y: 12)
-            .offset(x: shown ? x : -(max(size.width, 300) + 80), y: layout.margin + (layout.contentHeight - size.height) / 2)
-            .opacity(size == .zero ? 0 : 1)
+            .offset(x: r.minX, y: r.minY)
+            .opacity(listen && ui.hideListenCover ? 0 : 1)
             .allowsHitTesting(false)
-            .animation(.easeInOut(duration: 0.35), value: ui.hideListenText)
+    }
+}
+
+/// Listen: the player under the cover and the lyrics beside it, in whichever of the four arrangements the
+/// Cover and Text toggles ask for.
+struct ListenLayer: View {
+    let session: ReaderSession
+    let layout: HomeLayout
+    @Environment(ReaderUI.self) private var ui
+
+    var body: some View {
+        let hasText = session.flow != nil
+        let l = layout.listen(cover: !ui.hideListenCover, text: hasText && !ui.hideListenText)
+        ZStack(alignment: .topLeading) {
+            if hasText {
+                // Always mounted, so hiding and showing the text keeps its place; it moves and fades.
+                let r = l.lyrics != .zero ? l.lyrics : layout.listen(cover: !ui.hideListenCover, text: true).lyrics
+                LyricsView(session: session, height: r.height)
+                    .frame(width: r.width, height: r.height)
+                    .offset(x: r.minX, y: r.minY)
+                    .opacity(l.lyrics != .zero ? 1 : 0)
+                    .allowsHitTesting(l.lyrics != .zero)
+            }
+            PlayerPanel(session: session, showTitle: l.title)
+                .frame(width: l.player.width)
+                .offset(x: l.player.minX, y: l.player.minY)
+        }
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
     }
 }

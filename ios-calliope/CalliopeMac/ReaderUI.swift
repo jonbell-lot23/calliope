@@ -15,7 +15,21 @@ final class ReaderUI {
     var hideListenText = UserDefaults.standard.bool(forKey: "hideListenText") {
         didSet { UserDefaults.standard.set(hideListenText, forKey: "hideListenText") }
     }
-    func toggleListenText() { withAnimation(.easeInOut(duration: 0.35)) { hideListenText.toggle() } }
+    func toggleListenText() { withAnimation(Self.listenSpring) { hideListenText.toggle() } }
+    /// Listen mode without the cover.
+    var hideListenCover = UserDefaults.standard.bool(forKey: "hideListenCover") {
+        didSet { UserDefaults.standard.set(hideListenCover, forKey: "hideListenCover") }
+    }
+    func toggleListenCover() { withAnimation(Self.listenSpring) { hideListenCover.toggle() } }
+    static let listenSpring = Animation.spring(response: 0.5, dampingFraction: 0.88)
+    @ObservationIgnored private var lyricCache: (UUID, [Int])?
+    func lyricLines(for s: ReaderSession) -> [Int] {
+        if let c = lyricCache, c.0 == s.id { return c.1 }
+        guard !s.isLoading, let text = s.text, !text.isEmpty else { return [] }
+        let starts = Lyrics.lineStarts(words: (0..<text.words.count).map { text.text(of: $0) })
+        lyricCache = (s.id, starts)
+        return starts
+    }
     private(set) var step: Step?
     // MARK: home and navigation
 
@@ -75,6 +89,12 @@ final class ReaderUI {
         withAnimation(Self.homeAnimation) { showingHome = true }
     }
 
+    /// The Mac has only Read and Listen; Both becomes Listen (playing state kept).
+    func noBoth(_ s: ReaderSession) {
+        guard !s.isLoading, s.state.mode == .both, s.book.hasAudio else { return }
+        s.send(.selectMode(.listen))
+    }
+
     /// Runs the start action once the opened book is ready.
     func applyPendingStart(_ s: ReaderSession) {
         guard let start = pendingStart, !s.isLoading else { return }
@@ -83,8 +103,7 @@ final class ReaderUI {
         case .keepReading: break
         case .listen:
             guard s.book.hasAudio else { return }
-            if s.state.mode == .read { s.send(.selectMode(.both)) }
-            s.send(.returnToNarration)
+            if s.state.mode != .listen { s.send(.selectMode(.listen)) }
             s.send(.play)
         }
     }

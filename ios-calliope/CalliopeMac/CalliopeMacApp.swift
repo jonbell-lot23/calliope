@@ -75,13 +75,15 @@ struct CalliopeCommands: Commands {
         }
         CommandMenu("Reading") {
             Button(ui.hideListenText ? "Show Text While Listening" : "Hide Text While Listening") { ui.toggleListenText() }
-                .disabled(session?.state.mode != .listen)
+                .disabled(session == nil || session?.state.mode == .read)
+            Button(ui.hideListenCover ? "Show Cover While Listening" : "Hide Cover While Listening") { ui.toggleListenCover() }
+                .disabled(session == nil || session?.state.mode == .read)
             Divider()
             Button("Bigger Text") { ui.changeTextSize(by: 0.1) }.keyboardShortcut("=")
             Button("Smaller Text") { ui.changeTextSize(by: -0.1) }.keyboardShortcut("-")
             Button("Actual Size") { ui.textScale = 1 }.keyboardShortcut("0")
             Divider()
-            ForEach(Array(ReaderMode.allCases.enumerated()), id: \.offset) { i, m in
+            ForEach(Array([ReaderMode.read, .listen].enumerated()), id: \.offset) { i, m in
                 Button(m.title) { session?.send(.selectMode(m)) }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                     .disabled(session == nil)

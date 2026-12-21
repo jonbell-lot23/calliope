@@ -44,7 +44,8 @@ final class KeyMonitor {
         }
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "b": if s.state.mode == .both { ui.movedAway = false; s.send(.returnToNarration) }; return true
-        case "t": guard s.state.mode == .listen else { return false }; ui.toggleListenText(); return true
+        case "t": guard s.state.mode != .read else { return false }; ui.toggleListenText(); return true
+        case "c": guard s.state.mode != .read else { return false }; ui.toggleListenCover(); return true
         default: return false
         }
     }
