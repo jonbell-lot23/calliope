@@ -66,6 +66,8 @@ struct ReadingState: Codable, Equatable, Sendable {
     var furthest: Furthest?
     /// When this book was taken off Reading now. It comes back by itself once it's read again after this.
     var hiddenFromNowAt: Date?
+    /// Finished, or marked not finished, and when that was decided. The newest decision wins across devices.
+    var finish: FinishMark?
 
     struct Furthest: Codable, Equatable, Sendable {
         var narratorTime: Double = 0
@@ -84,6 +86,16 @@ struct ReadingState: Codable, Equatable, Sendable {
         if let o = furthest?.reading, o.word > f.reading.word { f.reading = o }
         furthest = f
     }
+}
+
+/// Whether a book is finished. `decidedAt` orders decisions across devices (a later "not finished" beats an
+/// earlier "finished"); `finishedOn` is the date shown, kept when a book is unmarked and marked again.
+struct FinishMark: Codable, Equatable, Sendable {
+    var finished: Bool
+    var finishedOn: Date?
+    var decidedAt: Date
+    /// Set by the finished rule rather than by hand.
+    var automatic = false
 }
 
 struct RecentPlace: Codable, Hashable, Identifiable, Sendable {

@@ -41,7 +41,9 @@ enum PlaceMerge {
         var furthest: ReadingState.Furthest?
         /// Taken off Reading now on another device, more recently than here.
         var hiddenAt: Date?
-        var isEmpty: Bool { adopt == nil && offer == nil && furthest == nil && hiddenAt == nil }
+        /// Finished (or not) on another device, decided more recently than here.
+        var finish: FinishMark?
+        var isEmpty: Bool { adopt == nil && offer == nil && furthest == nil && hiddenAt == nil && finish == nil }
     }
 
     /// Clocks on two devices can disagree; saves this close together count as simultaneous.
@@ -74,6 +76,10 @@ enum PlaceMerge {
         if f.furthest != before, f.furthest != local?.furthest { r.furthest = f.furthest }
         if let h = remotes.compactMap({ $0.state.hiddenFromNowAt }).max(), h > (local?.hiddenFromNowAt ?? .distantPast) {
             r.hiddenAt = h
+        }
+        if let m = remotes.compactMap({ $0.state.finish }).max(by: { $0.decidedAt < $1.decidedAt }),
+           m.decidedAt > (local?.finish?.decidedAt ?? .distantPast) {
+            r.finish = m
         }
 
         let real = remotes.filter { PlaceSync.hasRealProgress($0.state) }

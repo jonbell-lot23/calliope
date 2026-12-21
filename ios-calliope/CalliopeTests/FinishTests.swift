@@ -1,0 +1,97 @@
+import XCTest
+@testable import Calliope
+
+final class FinishRuleTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let id = UUID()
+
+    func testAutoFinishFiresOnceAndKeepsTheFirstDay() {
+        var s = ReadingState(bookID: id)
+        XCTAssertTrue(Finish.auto(&s, on: t0, now: t0))
+        XCTAssertTrue(Finish.isFinished(s))
+        XCTAssertFalse(Finish.auto(&s, on: t0.addingTimeInterval(86_400), now: t0.addingTimeInterval(86_400)))
+        XCTAssertEqual(s.finish?.finishedOn, t0)
+    }
+
+    func testMarkNotFinishedStopsTheRuleFromRefinishing() {
+        var s = ReadingState(bookID: id)
+        Finish.auto(&s, on: t0, now: t0)
+        Finish.mark(&s, finished: false, now: t0.addingTimeInterval(60))
+        XCTAssertFalse(Finish.isFinished(s))
+        XCTAssertFalse(Finish.auto(&s, on: t0.addingTimeInterval(120), now: t0.addingTimeInterval(120)))
+        XCTAssertFalse(Finish.isFinished(s))
+        // Marked again by hand: finished, still on the original day.
+        Finish.mark(&s, finished: true, now: t0.addingTimeInterval(180))
+        XCTAssertTrue(Finish.isFinished(s))
+        XCTAssertEqual(s.finish?.finishedOn, t0)
+    }
+
+    func testNotFinishedPutsAHiddenBookBackOnReadingNow() {
+        var s = ReadingState(bookID: id)
+        s.updatedAt = t0
+        s.hiddenFromNowAt = t0.addingTimeInterval(10)
+        XCTAssertTrue(PlaceSync.hiddenFromNow(s))
+        Finish.mark(&s, finished: false, now: t0.addingTimeInterval(20))
+        XCTAssertFalse(PlaceSync.hiddenFromNow(s))
+    }
+
+    func testTheNewestDecisionSyncs() {
+        let book = Book(id: id, title: "T", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        var local = ReadingState(bookID: id)
+        Finish.auto(&local, on: t0, now: t0)
+        var remote = ReadingState(bookID: id)
+        Finish.mark(&remote, finished: false, now: t0.addingTimeInterval(300))
+        XCTAssertEqual(PlaceMerge.merge(local: local, book: book, remotes: [("iPhone", remote)]).finish?.finished, false)
+        // An older decision elsewhere doesn't undo a newer one here.
+        XCTAssertNil(PlaceMerge.merge(local: remote, book: book, remotes: [("iPhone", local)]).finish)
+    }
+}
+
+final class FinishStoreTests: XCTestCase {
+    @MainActor
+    func testAnOpenBooksStaleSaveDoesNotUndoAFinishOrAHide() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("finish-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore(paths: AppPaths(root: root))
+        let id = UUID()
+        let stale = store.state(for: id)          // what an open book holds
+        var s = store.state(for: id)
+        Finish.mark(&s, finished: true)
+        s.hiddenFromNowAt = .now
+        store.setState(s, immediately: true, touch: false)
+        store.setState(stale, immediately: true)  // the open book saves its place
+        XCTAssertTrue(Finish.isFinished(store.states[id]))
+        XCTAssertNotNil(store.states[id]?.hiddenFromNowAt)
+    }
+
+    @MainActor
+    func testAFinishedSessionFromAnyDeviceMarksTheBookAndTakesItOffReadingNow() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("finish-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = AppPaths(root: root)
+        let model = AppModel(paths: paths)
+        let book = Book(id: UUID(), title: "Together", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        model.store.add(book)
+        let activity = ActivityStore(paths: paths, device: .mac)
+        model.activity = activity
+        activity.onFinishedSession = { [weak model] in model?.checkFinishes() }
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        var x = ReadingSession(id: UUID(), bookID: book.id, bookTitle: "Together", device: .iphone, mode: .read,
+                               start: day.addingTimeInterval(-600), end: day, timeZone: "UTC")
+        x.finishedBook = true
+        x.finishedAt = day
+        activity.setRemote([x])
+        XCTAssertTrue(model.isFinished(book.id))
+        XCTAssertEqual(model.store.states[book.id]?.finish?.finishedOn, day)
+        XCTAssertEqual(model.finishedBooks.map(\.id), [book.id])
+        XCTAssertTrue(model.coverLabel(book).hasPrefix("Finished "))
+
+        let before = model.setFinished(book.id, false)
+        XCTAssertFalse(model.isFinished(book.id))
+        model.checkFinishes()                     // the rule doesn't put it back
+        XCTAssertFalse(model.isFinished(book.id))
+        model.restoreFinish(book.id, before)      // undo
+        XCTAssertTrue(model.isFinished(book.id))
+        XCTAssertEqual(model.store.states[book.id]?.finish?.finishedOn, day)
+    }
+}

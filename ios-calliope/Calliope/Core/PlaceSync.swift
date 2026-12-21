@@ -46,7 +46,9 @@ enum PlaceSync {
     /// Hidden from Reading now: taken off, and not read since (here or, by `lastRead`, anywhere).
     static func hiddenFromNow(_ s: ReadingState?, lastRead: Date? = nil) -> Bool {
         guard let s, let h = s.hiddenFromNowAt else { return false }
-        return max(s.updatedAt, lastRead ?? .distantPast) <= h
+        // Marked not finished after it was taken off: that puts it back too.
+        let unmarked = s.finish?.finished == false ? s.finish?.decidedAt : nil
+        return [s.updatedAt, lastRead, unmarked].compactMap { $0 }.max()! <= h
     }
 
     /// "12m/3h": time to the end of the chapter and of the book, compact. Either part may be missing.
@@ -106,5 +108,32 @@ enum PlaceSync {
             }
         }
         return out
+    }
+}
+
+/// Finished books: they leave Reading now and go to the top of the Read shelf.
+enum Finish {
+    static func isFinished(_ s: ReadingState?) -> Bool { s?.finish?.finished == true }
+
+    /// The finished rule fired (here or on another device). Only the first time: once a book has any mark,
+    /// including "not finished" by hand, the rule leaves it alone.
+    @discardableResult
+    static func auto(_ s: inout ReadingState, on date: Date, now: Date = .now) -> Bool {
+        guard s.finish == nil else { return false }
+        s.finish = FinishMark(finished: true, finishedOn: date, decidedAt: now, automatic: true)
+        return true
+    }
+
+    /// Mark as Finished / Not Finished by hand. Not finished keeps the place and puts it back on Reading now.
+    static func mark(_ s: inout ReadingState, finished: Bool, on date: Date? = nil, now: Date = .now) {
+        let on = finished ? (date ?? s.finish?.finishedOn ?? now) : s.finish?.finishedOn
+        s.finish = FinishMark(finished: finished, finishedOn: on, decidedAt: now)
+    }
+
+    /// The newer of two decisions.
+    static func newer(_ a: FinishMark?, _ b: FinishMark?) -> FinishMark? {
+        guard let a else { return b }
+        guard let b else { return a }
+        return b.decidedAt > a.decidedAt ? b : a
     }
 }

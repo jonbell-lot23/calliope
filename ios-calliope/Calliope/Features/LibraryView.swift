@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var showPlan = false
     @State private var visibility = NavigationSplitViewVisibility.automatic
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         @Bindable var model = model
@@ -103,7 +104,7 @@ struct LibraryView: View {
         let matches = store.books
             .filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
         let now = readingNow
-        let rest = store.books.filter { b in !now.contains { $0.id == b.id } }.sorted { $0.title < $1.title }
+        let rest = store.books.filter { b in !now.contains { $0.id == b.id } && !model.isFinished(b.id) }.sorted { $0.title < $1.title }
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 if let status = model.inboxStatus {
@@ -147,7 +148,7 @@ struct LibraryView: View {
                     let shown = Set((model.readingPlan?.next ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
                     let others = rest.filter { !shown.contains($0.id) }
                     if !others.isEmpty { shelf(now.isEmpty ? "Books" : "Also in Calliope", others) }
-                    if let root = model.cloud?.root { PhoneReadShelf(root: root) }
+                    PhoneReadShelf(root: model.cloud?.root, finished: model.finishedBooks) { AnyView(tile($0, width: nil)) }
                     if !model.downloadableBooks.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             title("Ready to download")
@@ -175,7 +176,7 @@ struct LibraryView: View {
         }
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
         return store.books.filter { b in
-            if PlaceSync.hiddenFromNow(store.states[b.id], lastRead: model.activity?.lastRead(b.id)) { return false }
+            if PlaceSync.hiddenFromNow(store.states[b.id], lastRead: model.activity?.lastRead(b.id)) || model.isFinished(b.id) { return false }
             let f = PlaceSync.furthestFraction(store.states[b.id], book: b)
             return plan.contains(b.id) || (f > 0.005 && f < 0.995)
         }.sorted { when($0) > when($1) }
@@ -209,6 +210,11 @@ struct LibraryView: View {
             if readingNow.contains(where: { $0.id == b.id }) {
                 Button { withAnimation { model.hideFromReadingNow(b.id) } } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
             }
+            if model.isFinished(b.id) {
+                Button { toggleFinished(b) } label: { Label("Mark as Not Finished", systemImage: "arrow.uturn.backward.circle") }
+            } else {
+                Button { toggleFinished(b) } label: { Label("Mark as Finished", systemImage: "checkmark.circle") }
+            }
             Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
         } preview: {
             VStack(alignment: .leading, spacing: 4) {
@@ -217,6 +223,14 @@ struct LibraryView: View {
             }
             .padding()
         }
+    }
+
+    /// Undoable with shake (or three-finger swipe); syncs either way.
+    private func toggleFinished(_ b: Book) {
+        let was = model.isFinished(b.id)
+        let before = withAnimation { model.setFinished(b.id, !was) }
+        undoManager?.registerUndo(withTarget: model) { m in withAnimation { m.restoreFinish(b.id, before) } }
+        undoManager?.setActionName(was ? "Mark as Not Finished" : "Mark as Finished")
     }
 
     private func row(_ b: Book, continuing: Bool) -> some View {
@@ -446,18 +460,30 @@ struct CoverTile: View {
 
 /// The books you've read, shared from the Mac through iCloud: a dense cover grid, titles on long-press.
 struct PhoneReadShelf: View {
-    let root: URL
+    let root: URL?
+    /// Books finished in Calliope, newest first: shown at the top with the day each was finished.
+    var finished: [Book] = []
+    var tile: (Book) -> AnyView
     @State private var shelf: SharedShelf?
 
     var body: some View {
+        let shared = shelf?.books ?? []
         Group {
-            if let shelf, !shelf.books.isEmpty {
+            if !shared.isEmpty || !finished.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("Read").font(.system(.title2, design: .serif).weight(.semibold))
-                        Text("\(shelf.books.count)").foregroundStyle(.secondary)
+                        Text("\(shared.count + finished.count)").foregroundStyle(.secondary)
                     }
-                    ForEach(SharedShelf.groups, id: \.self) { g in
+                    if !finished.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("FINISHED IN CALLIOPE").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3), alignment: .leading, spacing: 18) {
+                                ForEach(finished) { tile($0) }
+                            }
+                        }
+                    }
+                    if let root, let shelf { ForEach(SharedShelf.groups, id: \.self) { g in
                         let list = shelf.books.filter { $0.group == g }
                         if !list.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
@@ -467,13 +493,14 @@ struct PhoneReadShelf: View {
                                 }
                             }
                         }
-                    }
+                    } }
                 }
             } else {
                 Color.clear.frame(height: 1)
             }
         }
         .task(id: root) {
+            guard let root else { return }
             for _ in 0..<10 {
                 let r = root
                 if let s = await Task.detached(operation: { SharedShelf.load(root: r) }).value { shelf = s; return }

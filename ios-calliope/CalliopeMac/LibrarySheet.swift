@@ -40,7 +40,7 @@ struct LibraryView: View {
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
         let books = model.store.books.filter { b in
             let s = model.store.states[b.id]
-            if PlaceSync.hiddenFromNow(s, lastRead: activity.lastRead(b.id)) { return false }
+            if PlaceSync.hiddenFromNow(s, lastRead: activity.lastRead(b.id)) || Finish.isFinished(s) { return false }
             let f = PlaceSync.furthestFraction(s, book: b)
             return plan.contains(b.id) || (f > 0.005 && f < 0.995)
         }
@@ -75,7 +75,7 @@ struct LibraryView: View {
     /// Books in Calliope that aren't already shown under Reading now.
     private var otherBooks: [Book] {
         let now = Set(readingNow.map(\.id))
-        return model.store.books.filter { !now.contains($0.id) }.sorted { $0.title < $1.title }
+        return model.store.books.filter { !now.contains($0.id) && !model.isFinished($0.id) }.sorted { $0.title < $1.title }
     }
 
     private var hosted: some View {
@@ -216,6 +216,9 @@ private struct LibraryCover: View {
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .contextMenu {
+            Button("Open") { ui.open(book.id, model: model) }
+            FinishButton(book: book)
+            Divider()
             Button("Show Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.paths.folder(for: book.id)]) }
             Divider()
             Button("Remove from Library", role: .destructive) { model.remove(book.id) }
@@ -224,6 +227,60 @@ private struct LibraryCover: View {
 }
 
 // MARK: shared pieces
+
+/// Mark as Finished / Mark as Not Finished, undoable (⌘Z). Not finished keeps the place and returns the
+/// book to Reading now; finished moves it to the top of the Read shelf. Both sync.
+struct FinishButton: View {
+    let book: Book
+    @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undo
+
+    var body: some View {
+        let finished = model.isFinished(book.id)
+        Button(finished ? "Mark as Not Finished" : "Mark as Finished") {
+            FinishButton.toggle(book, model: model, undo: undo)
+        }
+    }
+
+    static func toggle(_ book: Book, model: AppModel, undo: UndoManager?) {
+        let finished = model.isFinished(book.id)
+        let before = withAnimation { model.setFinished(book.id, !finished) }
+        undo?.registerUndo(withTarget: model) { m in
+            withAnimation { m.restoreFinish(book.id, before) }
+        }
+        undo?.setActionName(finished ? "Mark as Not Finished" : "Mark as Finished")
+    }
+}
+
+/// A book finished in Calliope, on the Read shelf: its cover and the day it was finished.
+struct FinishedCover: View {
+    let book: Book
+    @Environment(\.macGrid) private var grid
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @State private var hover = false
+
+    var body: some View {
+        Button { ui.open(book.id, model: model) } label: {
+            VStack(alignment: .trailing, spacing: 6) {
+                CoverView(book: book, image: CoverStore.cachedCover(for: book.id))
+                    .frame(width: grid.column, height: grid.column * 1.5)
+                    .shadow(color: .black.opacity(hover ? 0.25 : 0.1), radius: hover ? 6 : 2, y: hover ? 3 : 1)
+                Text(model.coverLabel(book).replacingOccurrences(of: "Finished ", with: ""))
+                    .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .frame(width: grid.column)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .help("\(book.title) — \(model.coverLabel(book))")
+        .contextMenu {
+            Button("Open") { ui.open(book.id, model: model) }
+            FinishButton(book: book)
+        }
+    }
+}
 
 
 /// How far through a book, in words a person would say.
@@ -333,6 +390,7 @@ private struct RecentCover: View {
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
             Button("Remove from Reading now") { withAnimation { model.hideFromReadingNow(book.id) } }
+            FinishButton(book: book)
         }
     }
 

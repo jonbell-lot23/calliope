@@ -114,6 +114,8 @@ final class ActivityStore {
     /// Sessions recorded on other devices (synced), re-keyed to this device's books. Never written to this
     /// device's journal, so they can't echo back.
     @ObservationIgnored private var remote: [UUID: ReadingSession] = [:]
+    /// Called when a session that finished its book is recorded here or arrives from another device.
+    @ObservationIgnored var onFinishedSession: (() -> Void)?
 
     struct Cache: Codable { var fingerprint: String; var summary: ActivitySummary }
 
@@ -158,6 +160,7 @@ final class ActivityStore {
         guard next != remote else { return }
         remote = next
         rebuild()
+        if sessions.contains(where: \.finishedBook) { onFinishedSession?() }
     }
 
     private func merged() -> [UUID: ReadingSession] {
@@ -178,6 +181,7 @@ final class ActivityStore {
         rebuild()
         cacheDirty = true
         if s.closed { save() }
+        if s.finishedBook { onFinishedSession?() }
     }
 
     /// Writes the summary cache if it changed.

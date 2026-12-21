@@ -158,6 +158,12 @@ final class LibraryStore {
         s.furthest = states[s.bookID]?.furthest ?? incoming
         if let incoming { var o = ReadingState(bookID: s.bookID); o.furthest = incoming; s.raiseFurthest(with: o) }
         s.raiseFurthest()
+        // An open book saves its own copy of the state, which can predate a change made from the library or
+        // another device: the newest "taken off Reading now" and finish decision always survive.
+        if let old = states[s.bookID] {
+            s.hiddenFromNowAt = [old.hiddenFromNowAt, s.hiddenFromNowAt].compactMap { $0 }.max()
+            s.finish = Finish.newer(old.finish, s.finish)
+        }
         if touch { s.updatedAt = .now } else { s.updatedAt = states[s.bookID]?.updatedAt ?? s.updatedAt }
         s.revision = (states[s.bookID]?.revision ?? 0) + 1
         states[s.bookID] = s

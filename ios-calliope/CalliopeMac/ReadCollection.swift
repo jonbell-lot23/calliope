@@ -63,14 +63,24 @@ enum ReadCollection {
 struct ReadShelf: View {
     @State private var books: [ReadBook] = []
     @Environment(\.macGrid) private var grid
+    @Environment(AppModel.self) private var model
 
     var body: some View {
+        let finished = model.finishedBooks
         Group {
-        if !books.isEmpty {
+        if !books.isEmpty || !finished.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Read").font(.system(.title2, design: .serif).weight(.semibold))
-                    Text("\(books.count)").foregroundStyle(.secondary)
+                    Text("\(books.count + finished.count)").foregroundStyle(.secondary)
+                }
+                if !finished.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("FINISHED IN CALLIOPE").font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.column), spacing: grid.gutter, alignment: .top), count: grid.columns), alignment: .leading, spacing: grid.gutter) {
+                            ForEach(finished) { FinishedCover(book: $0) }
+                        }
+                    }
                 }
                 ForEach(groups, id: \.0) { name, list in
                     VStack(alignment: .leading, spacing: 10) {

@@ -36,9 +36,11 @@ final class AppModel {
         guard cloud == nil else { return }
         self.activity = activity
         let c = CloudSync(store: store, activity: activity, deviceName: deviceName, platform: platform, root: root)
-        c.onMerge = { [weak self] results, seen in self?.applySync(results, seen) }
+        c.onMerge = { [weak self] results, seen in self?.applySync(results, seen); self?.checkFinishes() }
+        activity?.onFinishedSession = { [weak self] in self?.checkFinishes() }
         cloud = c
         c.start()
+        checkFinishes()
     }
 
     /// Takes places from other devices: furthest always raised; newer-and-not-behind adopted (unless that
@@ -47,10 +49,11 @@ final class AppModel {
         syncSeen = seen
         for (id, r) in results {
             guard store.book(id) != nil else { continue }
-            if r.furthest != nil || r.hiddenAt != nil {
+            if r.furthest != nil || r.hiddenAt != nil || r.finish != nil {
                 var s = store.state(for: id)
                 if let f = r.furthest { s.furthest = f }
                 if let h = r.hiddenAt { s.hiddenFromNowAt = h }
+                if let m = r.finish { s.finish = m }
                 store.setState(s, immediately: false, touch: false)
             }
             if let a = r.adopt {
@@ -93,9 +96,56 @@ final class AppModel {
         store.setState(s, immediately: true, touch: false)
     }
 
-    /// The label under a cover: "94% · 12m/3h" (chapter and book left), or "New".
+    /// Marks every book the finished rule caught (a session on any device that reached the end, or a
+    /// furthest place at the very end) as finished, once, on the day it happened.
+    func checkFinishes() {
+        var finishedOn: [UUID: Date] = [:]
+        for x in activity?.sessions ?? [] where x.finishedBook {
+            guard let id = x.bookID else { continue }
+            let d = x.finishedAt ?? x.end
+            finishedOn[id] = min(finishedOn[id] ?? d, d)
+        }
+        for b in store.books {
+            let s = store.states[b.id]
+            guard s?.finish == nil else { continue }
+            let on = finishedOn[b.id] ?? (PlaceSync.furthestFraction(s, book: b) >= 0.995 ? s?.updatedAt : nil)
+            guard let on else { continue }
+            var st = store.state(for: b.id)
+            if Finish.auto(&st, on: on) { store.setState(st, immediately: true, touch: false) }
+        }
+    }
+
+    var finishedBooks: [Book] {
+        store.books.filter { Finish.isFinished(store.states[$0.id]) }
+            .sorted { (store.states[$0.id]?.finish?.finishedOn ?? .distantPast) > (store.states[$1.id]?.finish?.finishedOn ?? .distantPast) }
+    }
+
+    func isFinished(_ id: UUID) -> Bool { Finish.isFinished(store.states[id]) }
+
+    /// Mark as Finished / Not Finished. Returns the previous mark, for undo.
+    @discardableResult
+    func setFinished(_ id: UUID, _ finished: Bool, on date: Date? = nil) -> FinishMark? {
+        var s = store.state(for: id)
+        let before = s.finish
+        Finish.mark(&s, finished: finished, on: date)
+        store.setState(s, immediately: true, touch: false)
+        return before
+    }
+
+    /// Puts a previous mark back (as a new decision, so it syncs).
+    func restoreFinish(_ id: UUID, _ mark: FinishMark?) {
+        var s = store.state(for: id)
+        Finish.mark(&s, finished: mark?.finished ?? false, on: mark?.finishedOn)
+        if let mark, mark.finished { s.finish?.finishedOn = mark.finishedOn }
+        store.setState(s, immediately: true, touch: false)
+    }
+
+    /// The label under a cover: "94% · 12m/3h" (chapter and book left), "Finished 21 Dec", or "New".
     func coverLabel(_ b: Book) -> String {
         let s = store.states[b.id]
+        if Finish.isFinished(s) {
+            return s?.finish?.finishedOn.map { "Finished " + $0.formatted(.dateTime.day().month(.abbreviated)) } ?? "Finished"
+        }
         let pct = PlaceSync.percentLabel(PlaceSync.furthestFraction(s, book: b))
         let left = PlaceSync.timeLeft(s, book: b, chapterStarts: chapterTimes.starts[b.id])
         guard let t = PlaceSync.leftLabel(chapter: left.chapter, book: left.book) else { return pct }

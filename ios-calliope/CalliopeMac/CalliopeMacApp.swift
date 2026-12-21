@@ -102,6 +102,11 @@ struct CalliopeCommands: Commands {
             Button("Smaller Text") { ui.changeTextSize(by: -0.1) }.keyboardShortcut("-")
             Button("Actual Size") { ui.textScale = 1 }.keyboardShortcut("0")
             Divider()
+            Button(session.map { model.isFinished($0.book.id) } == true ? "Mark as Not Finished" : "Mark as Finished") {
+                if let b = session?.book { FinishButton.toggle(b, model: model, undo: NSApp.keyWindow?.undoManager) }
+            }
+            .disabled(session == nil)
+            Divider()
             Button("Activity…") { openWindow(id: "activity") }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
