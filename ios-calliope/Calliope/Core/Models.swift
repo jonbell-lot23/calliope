@@ -61,6 +61,27 @@ struct ReadingState: Codable, Equatable, Sendable {
     var recent: [RecentPlace] = []
     var updatedAt: Date = .now
     var revision: Int = 0
+    /// The furthest you have ever been, by narrator and by reading place. Only ever moves forward, so
+    /// jumping back to an earlier chapter never loses it. Optional, so older saves still read.
+    var furthest: Furthest?
+
+    struct Furthest: Codable, Equatable, Sendable {
+        var narratorTime: Double = 0
+        var reading: TextAnchor = .start
+    }
+
+    /// Raises `furthest` to include this state's own places and any other furthest place given.
+    mutating func raiseFurthest(with other: ReadingState? = nil) {
+        var f = furthest ?? Furthest()
+        let candidates: [(Double, TextAnchor)] = [(narratorTime, reading)]
+            + [other.map { ($0.narratorTime, $0.reading) }, other?.furthest.map { ($0.narratorTime, $0.reading) }].compactMap { $0 }
+        for (t, r) in candidates {
+            if t > f.narratorTime { f.narratorTime = t }
+            if r.word > f.reading.word { f.reading = r }
+        }
+        if let o = furthest?.reading, o.word > f.reading.word { f.reading = o }
+        furthest = f
+    }
 }
 
 struct RecentPlace: Codable, Hashable, Identifiable, Sendable {

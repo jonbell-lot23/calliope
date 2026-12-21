@@ -93,3 +93,22 @@ enum Chapters {
         return (i, min(1, max(0, p)))
     }
 }
+
+/// Tidies a chapter title for display.
+enum ChapterTitle {
+    /// "CHAPTER 8" → "Chapter 8"; trims leader dots, trailing page numbers and doubled spaces.
+    static func clean(_ raw: String) -> String {
+        var s = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"[\s.·…]{2,}\d*\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".:;,")))
+        let letters = s.filter(\.isLetter)
+        if letters.count > 3, letters == letters.uppercased() {
+            let small: Set<String> = ["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]
+            s = s.lowercased().split(separator: " ").enumerated().map { i, w in
+                let word = String(w)
+                return i > 0 && small.contains(word) ? word : word.prefix(1).uppercased() + word.dropFirst()
+            }.joined(separator: " ")
+        }
+        return s.isEmpty ? raw : s
+    }
+}

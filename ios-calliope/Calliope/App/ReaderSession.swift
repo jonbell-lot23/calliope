@@ -238,6 +238,11 @@ final class ReaderSession: Identifiable {
         return min(max(0, t), book.totalDuration)
     }
 
+    /// The word the narrator is on at a playback time, when the book is aligned.
+    func word(atTime t: Double) -> Int? {
+        map?.word(forTime: correction.source(fromPlayback: t))
+    }
+
     private func updateNarratorWord(at t: Double? = nil) {
         guard let map else { narratorWord = nil; return }
         narratorWord = map.word(forTime: correction.source(fromPlayback: t ?? liveNarratorTime))

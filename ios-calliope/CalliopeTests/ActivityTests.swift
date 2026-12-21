@@ -155,3 +155,52 @@ final class CoverTrimTests: XCTestCase {
         XCTAssertEqual(CoverTrim.trim(img).height, 150)
     }
 }
+
+final class FurthestTests: XCTestCase {
+    @MainActor
+    func testFurthestNeverDecreasesAndSurvivesAChapterJump() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("furthest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore(paths: AppPaths(root: root))
+        let id = UUID()
+        var s = ReadingState(bookID: id)
+        s.narratorTime = 31_240
+        s.reading = TextAnchor(word: 92_602, page: 362, quote: "q")
+        store.setState(s, immediately: true)
+        XCTAssertEqual(store.states[id]?.furthest?.reading.word, 92_602)
+
+        // Jump back to chapter 2.
+        var back = store.state(for: id)
+        back.narratorTime = 1_200
+        back.reading = TextAnchor(word: 3_000, page: 12, quote: "c2")
+        back.furthest = nil   // even a save that drops it can't lower it
+        store.setState(back, immediately: true)
+        XCTAssertEqual(store.states[id]?.reading.word, 3_000)
+        XCTAssertEqual(store.states[id]?.furthest?.reading.word, 92_602)
+        XCTAssertEqual(store.states[id]?.furthest?.narratorTime, 31_240)
+    }
+
+    func testRaiseTakesTheFurtherOfEach() {
+        var s = ReadingState(bookID: UUID())
+        s.narratorTime = 100; s.reading = TextAnchor(word: 50, page: 1, quote: "")
+        var other = ReadingState(bookID: s.bookID)
+        other.narratorTime = 90; other.reading = TextAnchor(word: 80, page: 2, quote: "")
+        s.raiseFurthest(with: other)
+        XCTAssertEqual(s.furthest?.narratorTime, 100)
+        XCTAssertEqual(s.furthest?.reading.word, 80)
+    }
+
+    func testOldSavesWithoutFurthestStillDecode() throws {
+        // A save written before `furthest` existed has no such key.
+        var obj = try JSONSerialization.jsonObject(with: JSONEncoder.iso.encode(ReadingState(bookID: UUID()))) as! [String: Any]
+        obj["furthest"] = nil
+        let s = try JSONDecoder.iso.decode(ReadingState.self, from: JSONSerialization.data(withJSONObject: obj))
+        XCTAssertNil(s.furthest)
+    }
+
+    func testRailTitlesAreCleaned() {
+        XCTAssertEqual(ChapterTitle.clean("CHAPTER 8"), "Chapter 8")
+        XCTAssertEqual(ChapterTitle.clean("THE ART OF GATHERING"), "The Art of Gathering")
+        XCTAssertEqual(ChapterTitle.clean("Introduction ....... 12"), "Introduction")
+    }
+}

@@ -38,6 +38,7 @@ enum PlaceSync {
                     guard let s = o.file.states[ob.id], hasRealProgress(s) else { continue }
                     var st = s
                     st.bookID = b.id
+                    st.furthest = nil
                     // Word indexes only carry over when the PDF is the very same file.
                     if b.pdf?.sha256 != ob.pdf?.sha256 { st.reading = .start }
                     // Times only carry over when the audio is the very same.

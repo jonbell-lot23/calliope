@@ -148,6 +148,9 @@ final class LibraryStore {
 
     func setState(_ s: ReadingState, immediately: Bool) {
         var s = s
+        // Whatever this save says, the furthest place never goes back.
+        s.furthest = states[s.bookID]?.furthest ?? s.furthest
+        s.raiseFurthest()
         s.updatedAt = .now
         s.revision = (states[s.bookID]?.revision ?? 0) + 1
         states[s.bookID] = s

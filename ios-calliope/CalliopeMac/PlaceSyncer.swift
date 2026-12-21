@@ -25,6 +25,15 @@ enum PlaceSyncer {
         for (id, place) in PlaceSync.furthest(for: model.store.books, in: others) {
             guard let book = model.store.book(id) else { continue }
             ui.elsewhere[id] = (place.source, place.state.updatedAt)
+            // The other device's furthest place counts as yours here too.
+            var raised = model.store.state(for: id)
+            let before = raised.furthest
+            raised.raiseFurthest(with: place.state)
+            if raised.furthest != before {
+                var keep = model.store.state(for: id)
+                keep.furthest = raised.furthest
+                model.store.setState(keep, immediately: true)
+            }
             let mine = model.store.states[id]
             let pct = Int((place.fraction * 100).rounded())
             if !PlaceSync.hasRealProgress(mine) {
