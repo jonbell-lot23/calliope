@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// Talk about your taste, full window on the 16-column grid: the conversation at Read's measure. Esc or ⌘[
+/// goes back; ⇧⌘N starts again. Grounded in the book collection's folder, Calliope's library, the reading
+/// plan and your activity.
+struct MacTaste: View {
+    @Environment(ReaderUI.self) private var ui
+    @Environment(AppModel.self) private var model
+    @Environment(ActivityStore.self) private var activity
+    @State private var chat = TasteChat()
+
+    var body: some View {
+        GeometryReader { g in
+            let grid = MacGrid(size: g.size)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Your taste").font(.system(size: 30, weight: .semibold, design: .serif))
+                    Spacer()
+                    if !chat.messages.isEmpty {
+                        Button("New conversation") { chat.reset() }
+                            .buttonStyle(.link).font(.callout)
+                            .keyboardShortcut("n", modifiers: [.command, .shift])
+                    }
+                }
+                .frame(width: grid.measure)
+                .offset(x: grid.textX - grid.margin)
+                TasteChatView(chat: chat, measure: grid.measure, gutter: grid.gutter)
+            }
+            .padding(.horizontal, grid.margin)
+            .padding(.top, grid.margin + 28)
+            .padding(.bottom, grid.margin * 0.6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.macGrid, grid)
+        }
+        .background(Theme.paper)
+        .background {
+            Button("") { ui.closeTaste() }.keyboardShortcut(.cancelAction).opacity(0)
+            Button("") { ui.closeTaste() }.keyboardShortcut("[", modifiers: .command).opacity(0)
+        }
+        .task {
+            guard !chat.loaded else { return }
+            let collection = await Task.detached { CollectionBook.load(folder: ReadCollection.folder) }.value
+            chat.load(TasteChat.profile(model: model, activity: activity, collection: collection))
+        }
+    }
+}

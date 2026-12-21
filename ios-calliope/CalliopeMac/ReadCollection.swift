@@ -188,6 +188,9 @@ enum ShelfExport {
         await Task.detached(priority: .utility) {
             let books = ReadCollection.load()
             guard !books.isEmpty else { return }
+            // The collection's notes on each book, and its to-read list, go along for the phone's taste chat.
+            let all = CollectionBook.load(folder: ReadCollection.folder)
+            let notes = Dictionary(all.filter(\.read).map { ($0.title + "|" + $0.author, $0) }, uniquingKeysWith: { a, _ in a })
             let fm = FileManager.default
             let dir = root.appendingPathComponent("shelf/covers", isDirectory: true)
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -202,9 +205,14 @@ enum ShelfExport {
                     }
                     if fm.fileExists(atPath: dest.path) { name = n }
                 }
-                entries.append(.init(title: b.title, author: b.author, group: SharedShelf.group(rating: b.rating), cover: name))
+                let m = notes[b.id]
+                entries.append(.init(title: b.title, author: b.author, group: SharedShelf.group(rating: b.rating), cover: name,
+                                     rating: b.rating, genre: m?.genre, themes: m?.themes, vibe: m?.vibe, why: m?.why))
             }
-            let shelf = SharedShelf(books: entries)
+            let toRead = all.filter { !$0.read }.map {
+                SharedShelf.Entry(title: $0.title, author: $0.author, group: "To read", genre: $0.genre, themes: $0.themes, vibe: $0.vibe, why: $0.why)
+            }
+            let shelf = SharedShelf(books: entries, toRead: toRead.isEmpty ? nil : toRead)
             let url = root.appendingPathComponent("shelf/read.json")
             if let old = try? Data(contentsOf: url), let o = try? JSONDecoder().decode(SharedShelf.self, from: old), o == shelf { return }
             try? JSONEncoder().encode(shelf).write(to: url, options: .atomic)

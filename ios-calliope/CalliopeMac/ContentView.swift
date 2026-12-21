@@ -32,9 +32,9 @@ struct ContentView: View {
                         .frame(width: g.size.width, height: g.size.height)
                         .offset(x: textShift(s, layout))
                         .opacity(listening ? 0 : 1)
-                        .allowsHitTesting(!ui.showingHome && !listening && !ui.showingLibrary && !ui.showingActivity)
-                        // Under Library or Activity the book can't be scrolled or read out from behind.
-                        .accessibilityHidden(ui.showingLibrary || ui.showingActivity)
+                        .allowsHitTesting(!ui.showingHome && !listening && !ui.showingPage)
+                        // Under Library, Activity or Taste the book can't be scrolled or read out from behind.
+                        .accessibilityHidden(ui.showingPage)
                     if !s.isLoading, s.loadError == nil, s.book.hasAudio {
                         ListenLayer(session: s, layout: layout)
                             .opacity(listening ? 1 : 0)
@@ -50,6 +50,12 @@ struct ContentView: View {
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                         .zIndex(2)
                 }
+                if ui.showingTaste {
+                    MacTaste()
+                        .frame(width: g.size.width, height: g.size.height)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .zIndex(2)
+                }
                 if ui.showingLibrary {
                     // Slides in over Home or the reader; Back or Esc slides it away.
                     LibraryView()
@@ -58,7 +64,7 @@ struct ContentView: View {
                         .zIndex(2)
                 }
                 GridDebugOverlay(grid: layout.grid)
-                if let s = model.session, !ui.showingHome, !ui.showingLibrary, !ui.showingActivity, !s.isLoading {
+                if let s = model.session, !ui.showingHome, !ui.showingPage, !s.isLoading {
                     ChromeCorner()
                         .frame(width: g.size.width, height: g.size.height, alignment: .topTrailing)
                 }

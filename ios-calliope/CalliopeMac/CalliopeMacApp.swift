@@ -110,6 +110,8 @@ struct CalliopeCommands: Commands {
             Divider()
             Button("Activity & Motivation") { ui.showingActivity ? ui.closeActivity() : ui.openActivity() }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
+            Button("Talk About Your Taste") { ui.showingTaste ? ui.closeTaste() : ui.openTaste() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
             Button("Text Check…") { TextCheckReport.show(model) }
             Divider()

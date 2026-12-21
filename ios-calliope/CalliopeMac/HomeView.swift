@@ -216,9 +216,14 @@ private struct HomeChrome: View {
                         .font(Self.uiFont.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 3)
                 }
                 .help("Activity & Motivation (⇧⌘Y)")
+                Button { ui.openTaste() } label: {
+                    Label("Your taste", systemImage: "text.bubble").labelStyle(.iconOnly)
+                        .font(Self.uiFont.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 3)
+                }
+                .help("Talk about your taste (⇧⌘T)")
             }
             .buttonStyle(.bordered).controlSize(.large)
-            .disabled(!home || ui.showingLibrary || ui.showingActivity)
+            .disabled(!home || ui.showingPage)
             .offset(x: layout.homeCover == .zero ? layout.margin : layout.homeCover.minX, y: layout.size.height - layout.margin - 34)
             .opacity(home ? 1 : 0)
         }

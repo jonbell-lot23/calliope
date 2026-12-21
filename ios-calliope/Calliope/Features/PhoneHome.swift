@@ -41,6 +41,7 @@ struct PhoneHome: View {
     @Environment(ActivityStore.self) private var activity
     @State private var chapters: (UUID, [Chapter])?
     @State private var showingActivity = false
+    @State private var showingTaste = false
 
     var body: some View {
         ZStack {
@@ -90,9 +91,15 @@ struct PhoneHome: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Activity & Motivation")
+                Button { showingTaste = true } label: {
+                    Image(systemName: "text.bubble").font(.body.weight(.semibold)).padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Your taste")
             }
             .controlSize(.large)
             .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
+            .fullScreenCover(isPresented: $showingTaste) { PhoneTaste() }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
