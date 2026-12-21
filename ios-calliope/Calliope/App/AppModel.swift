@@ -17,6 +17,66 @@ final class AppModel {
         didSet { if let id = selectedBook, id != session?.book.id { open(id) } }
     }
 
+    // MARK: sync
+
+    /// iCloud sync between this device and your others.
+    private(set) var cloud: CloudSync?
+    /// Places on other devices worth offering rather than moving to silently, by book.
+    var syncOffers: [UUID: OutsidePlace] = [:]
+    /// Where and when each book was last read on another device.
+    private(set) var syncSeen: [UUID: (source: String, date: Date)] = [:]
+    /// A one-line note after a place was taken from another device.
+    var syncNote: String?
+
+    func startSync(activity: ActivityStore?, deviceName: String, platform: String, root: URL? = nil) {
+        guard cloud == nil else { return }
+        let c = CloudSync(store: store, activity: activity, deviceName: deviceName, platform: platform, root: root)
+        c.onMerge = { [weak self] results, seen in self?.applySync(results, seen) }
+        cloud = c
+        c.start()
+    }
+
+    /// Takes places from other devices: furthest always raised; newer-and-not-behind adopted (unless that
+    /// book is playing here, when it's offered instead); anything else offered.
+    func applySync(_ results: [UUID: PlaceMerge.Result], _ seen: [UUID: (source: String, date: Date)]) {
+        syncSeen = seen
+        for (id, r) in results {
+            guard store.book(id) != nil else { continue }
+            if let f = r.furthest {
+                var s = store.state(for: id)
+                s.furthest = f
+                store.setState(s, immediately: false)
+            }
+            if let a = r.adopt {
+                if session?.book.id == id, session?.state.wantsPlay == true {
+                    syncOffers[id] = OutsidePlace(source: seen[id]?.source ?? "your other device", state: a, fraction: 0)
+                } else {
+                    adoptPlace(a)
+                    syncOffers[id] = nil
+                    if let b = store.book(id) { syncNote = "Picked up \(b.title) where you left off on \(seen[id]?.source ?? "your other device")." }
+                }
+            } else if let o = r.offer {
+                syncOffers[id] = o
+            }
+        }
+    }
+
+    /// Moves a book to a place from elsewhere (reading place, narrator, mode, speed), keeping this device's
+    /// sync correction and recent places. An open copy is reopened so it can't save over it.
+    func adoptPlace(_ place: ReadingState) {
+        let id = place.bookID
+        var s = store.state(for: id)
+        s.reading = place.reading
+        s.narratorTime = place.narratorTime
+        s.mode = place.mode
+        s.follow = true
+        s.speed = place.speed
+        let reopen = session?.book.id == id
+        if reopen { closeSession() }
+        store.setState(s, immediately: true)
+        if reopen { selectedBook = nil; selectedBook = id }
+    }
+
     /// Shown in the library while books dropped into Calliope's Files folder are being added.
     private(set) var inboxStatus: String?
     private var inboxRunning = false
@@ -221,9 +281,11 @@ final class AppModel {
         guard phase != .active else {
             readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: store.paths))
             Task { await importInbox() }
+            cloud?.pull()
             return
         }
         session?.save(now: true)
         Task { await store.flush() }
+        cloud?.publishNow()
     }
 }

@@ -111,6 +111,9 @@ final class ActivityStore {
     @ObservationIgnored private var legacyLastRead: [String: Date] = [:]
     @ObservationIgnored private var startedOn: String?
     @ObservationIgnored private var cacheDirty = false
+    /// Sessions recorded on other devices (synced), re-keyed to this device's books. Never written to this
+    /// device's journal, so they can't echo back.
+    @ObservationIgnored private var remote: [UUID: ReadingSession] = [:]
 
     struct Cache: Codable { var fingerprint: String; var summary: ActivitySummary }
 
@@ -147,7 +150,19 @@ final class ActivityStore {
     }
 
     /// Every session, latest version of each, oldest first.
-    var sessions: [ReadingSession] { loaded().values.sorted { $0.start < $1.start } }
+    var sessions: [ReadingSession] { merged().values.sorted { $0.start < $1.start } }
+
+    /// Replaces the sessions known from other devices.
+    func setRemote(_ sessions: [ReadingSession]) {
+        let next = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { a, b in a.end >= b.end ? a : b })
+        guard next != remote else { return }
+        remote = next
+        rebuild()
+    }
+
+    private func merged() -> [UUID: ReadingSession] {
+        loaded().merging(remote) { mine, _ in mine }
+    }
 
     /// When the book was last read or listened to on this device.
     func lastRead(_ book: UUID) -> Date? {
@@ -206,5 +221,5 @@ final class ActivityStore {
         return all
     }
 
-    private func rebuild() { summary = ActivitySummary.build(Array(loaded().values), device: device) }
+    private func rebuild() { summary = ActivitySummary.build(Array(merged().values), device: device) }
 }

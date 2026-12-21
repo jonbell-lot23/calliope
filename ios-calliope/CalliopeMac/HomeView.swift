@@ -182,6 +182,20 @@ private struct HomeChrome: View {
             .offset(x: layout.homeTextX, y: layout.margin)
             .opacity(home ? 1 : 0)
 
+            // Another device has a place worth taking (further on, or more recent but earlier).
+            if let o = model.syncOffers[book.id] {
+                Button {
+                    model.adoptPlace(o.state)
+                    model.syncOffers[book.id] = nil
+                } label: {
+                    Label("Pick up where you left off on \(o.source)", systemImage: "arrow.down.forward.circle")
+                }
+                .buttonStyle(.link)
+                .font(Self.uiFont)
+                .offset(x: layout.homeTextX, y: layout.margin + 22)
+                .opacity(home ? 1 : 0)
+            }
+
             Button { ui.open(book.id, model: model) } label: {
                 Text("Keep reading").font(Self.uiFont.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 3)
             }

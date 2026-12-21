@@ -67,6 +67,8 @@ final class LibraryStore {
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private let writer: LibraryWriter
     @ObservationIgnored private var pending: Task<Void, Never>?
+    /// Called after every save, so places can be published to other devices.
+    @ObservationIgnored var onSave: (() -> Void)?
 
     init(paths: AppPaths) {
         self.paths = paths
@@ -148,8 +150,11 @@ final class LibraryStore {
 
     func setState(_ s: ReadingState, immediately: Bool) {
         var s = s
-        // Whatever this save says, the furthest place never goes back.
-        s.furthest = states[s.bookID]?.furthest ?? s.furthest
+        // Whatever this save says, the furthest place never goes back; a furthest place passed in (from
+        // another device) can only raise it.
+        let incoming = s.furthest
+        s.furthest = states[s.bookID]?.furthest ?? incoming
+        if let incoming { var o = ReadingState(bookID: s.bookID); o.furthest = incoming; s.raiseFurthest(with: o) }
         s.raiseFurthest()
         s.updatedAt = .now
         s.revision = (states[s.bookID]?.revision ?? 0) + 1
@@ -187,6 +192,7 @@ final class LibraryStore {
         revision += 1
         let file = snapshot(), rev = revision, writer = writer
         Task.detached(priority: .userInitiated) { try? await writer.write(file, revision: rev) }
+        onSave?()
     }
 
     func scheduleSave() {

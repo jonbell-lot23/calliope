@@ -13,6 +13,7 @@
 		16EBF91D375D48A3CCC50DBB /* Chapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6B0205961721ABD6207EB6 /* Chapters.swift */; };
 		1D24EEFF6B14896C46188086 /* CatalogDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */; };
 		1D9996A7B1ED3D1F11634336 /* CoverTrim.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45F27324B55E211A55FA7AC /* CoverTrim.swift */; };
+		1E4A0AA9D56C0C841605896B /* CloudPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CE2F11547FBA01324795FE /* CloudPlaces.swift */; };
 		1EF2EBCF9C657CDD91B10158 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
 		22CB18405BA8AFDAECCBDEC1 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
 		2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280D252A169E599705AEF1FA /* ContentView.swift */; };
@@ -38,16 +39,19 @@
 		4B9479D8FA2DA761767C3063 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E3D3BCA06C95237CA1B2A9 /* Models.swift */; };
 		4BDEAB7D8F5C1D38547ABCD9 /* ImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25821A90E63915776BA8BA6 /* ImportTests.swift */; };
 		4C3B748447793F65B83264B0 /* sample.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */; };
+		4E4BE3487880681248F018A2 /* SyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE142368F7156FF40A696383 /* SyncTests.swift */; };
 		4EE90AF229DAADFBE93DB6B5 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEDB484A6C7F21402304C0A5 /* Platform.swift */; };
 		4F3AECF33C3AE19748CECBC6 /* LibrarySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A49E98DF87384E324D82D6C /* LibrarySheet.swift */; };
 		50247608949B755223CE6424 /* ActivityLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C91C7B08B21913C49E68DA4 /* ActivityLog.swift */; };
 		5413E9B08F4AFFABFFA4FD87 /* SessionStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */; };
 		5518F51B8874BCBDB5446B61 /* Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD8E3D16DA1CBC7CCCB3663A /* Grid.swift */; };
+		5718BA987AF6BA9A384E0DFB /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 475FFFAE44781077C144B99D /* CloudSync.swift */; };
 		58B14580DF102485AA4A1687 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0969F9CDFDB1B895736B107B /* Transcript.swift */; };
 		5B06F983FC3CF8F8A6218E8C /* SessionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */; };
 		5FC3DF80EB30E3CA81080EA6 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F879265AAB9AF624BBBF4C50 /* LibraryView.swift */; };
 		687172BEFAE9B2AD7F2AFFB1 /* ActivityWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 529F5C2F741504C857ED3661 /* ActivityWindow.swift */; };
 		69A4DFB2A189467A9E41D6CB /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9973647B48010F03D7F0E7 /* CoreTests.swift */; };
+		69C0257FDC6639B5436267F1 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 475FFFAE44781077C144B99D /* CloudSync.swift */; };
 		6ABF2F5C11C80F2B2D69FC05 /* ChapterRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3C9325E59730F5AB6A6665 /* ChapterRail.swift */; };
 		6AC7B22838412B636A66DACD /* ImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25821A90E63915776BA8BA6 /* ImportTests.swift */; };
 		6E93139F12D784C9C27E6C3F /* MacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48F2144E424196AF87178C18 /* MacTheme.swift */; };
@@ -72,6 +76,7 @@
 		A2DCD7C3351E92756588020C /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05572A7400759B00EF3C3773 /* ReaderView.swift */; };
 		A61B646B2F7B0775F455F794 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1038C543236B4DA7B2E5DDE /* SearchView.swift */; };
 		A880A98699C89E079AA229E0 /* PDFReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C08E554E899D25C11DB061D5 /* PDFReaderView.swift */; };
+		A8F911801AB8BDB3CD8FD32D /* SyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE142368F7156FF40A696383 /* SyncTests.swift */; };
 		A983FFBABA12ABCA6BFD378F /* FlowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A4F29850E380D6C00FB39D /* FlowText.swift */; };
 		B098E5363022AC9B69EC2EF0 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B3DFAEBBD5BB552A50DADB9 /* LyricsView.swift */; };
 		B90D91FB113DC40208930871 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEDB484A6C7F21402304C0A5 /* Platform.swift */; };
@@ -85,6 +90,7 @@
 		C6D56F79BCE4F51B9808C7B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */; };
 		C7FF8C218EA77EBB3014D2AF /* CatalogDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */; };
 		C93219B8573C70415A83D688 /* CalliopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */; };
+		CD2A6F4D5009F5E13774D75A /* CloudPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CE2F11547FBA01324795FE /* CloudPlaces.swift */; };
 		CF70E47690BF405381564636 /* ReadingPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37D2D456DE78F783D72FD97 /* ReadingPlanView.swift */; };
 		D0C3E5616F8A5F8E1CF991CD /* ReadingPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D24458231B56DD6F7931F30 /* ReadingPlan.swift */; };
 		D15D8B90D2559E8133B30DD3 /* ReaderUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB8C7429030381908D0D136 /* ReaderUI.swift */; };
@@ -134,6 +140,7 @@
 		1CE9107623066A666A24A74D /* FlowReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowReaderView.swift; sourceTree = "<group>"; };
 		1D06130D5039D35A24F9CF83 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		20DDA4EE62B5F73C5E449A13 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		223AC70B711A4482A2513F9E /* CalliopeMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalliopeMac.entitlements; sourceTree = "<group>"; };
 		2615DC2D1A7C320C19FA78F9 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		264C6D4F234DAC380C21138F /* TransitionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionRecorder.swift; sourceTree = "<group>"; };
 		280D252A169E599705AEF1FA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -145,12 +152,14 @@
 		3BE15B9BA49395ADF7F80FB2 /* ImportReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportReviewView.swift; sourceTree = "<group>"; };
 		407B6A439AFADBF81A74DEB5 /* ImportCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportCoordinator.swift; sourceTree = "<group>"; };
 		429B70B6CFFCB913FEABEA65 /* TransportBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportBar.swift; sourceTree = "<group>"; };
+		475FFFAE44781077C144B99D /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		48F2144E424196AF87178C18 /* MacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTheme.swift; sourceTree = "<group>"; };
 		529F5C2F741504C857ED3661 /* ActivityWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityWindow.swift; sourceTree = "<group>"; };
 		66DA9B3D9164C7A72AC7888A /* ReadingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingSessionTests.swift; sourceTree = "<group>"; };
 		68E1A32EED340E56D923112C /* ReaderSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSessionTests.swift; sourceTree = "<group>"; };
 		6EB8C7429030381908D0D136 /* ReaderUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderUI.swift; sourceTree = "<group>"; };
 		6F6B0205961721ABD6207EB6 /* Chapters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chapters.swift; sourceTree = "<group>"; };
+		71CE2F11547FBA01324795FE /* CloudPlaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudPlaces.swift; sourceTree = "<group>"; };
 		7299387F3FC0974083379AC8 /* BookText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookText.swift; sourceTree = "<group>"; };
 		7D24458231B56DD6F7931F30 /* ReadingPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPlan.swift; sourceTree = "<group>"; };
 		7D7C31E8A6322D57C8A68C17 /* ActivityJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityJournal.swift; sourceTree = "<group>"; };
@@ -186,12 +195,14 @@
 		DEDB484A6C7F21402304C0A5 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
 		E276E3A75141CF8358846193 /* Calliope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Calliope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E568DD9F238F6CF72849C818 /* ReaderSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSession.swift; sourceTree = "<group>"; };
+		E7CAF3085F36C72792AE99B3 /* Calliope.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Calliope.entitlements; sourceTree = "<group>"; };
 		E7DC66052499EC3F4D29C56C /* CalliopeMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalliopeMacApp.swift; sourceTree = "<group>"; };
 		E94EB37217B9992A5DB325E4 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		F45F27324B55E211A55FA7AC /* CoverTrim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTrim.swift; sourceTree = "<group>"; };
 		F78983CE3D7CAC03DFB032EB /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
 		F879265AAB9AF624BBBF4C50 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		FA3C9325E59730F5AB6A6665 /* ChapterRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterRail.swift; sourceTree = "<group>"; };
+		FE142368F7156FF40A696383 /* SyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -219,6 +230,7 @@
 				68E1A32EED340E56D923112C /* ReaderSessionTests.swift */,
 				66DA9B3D9164C7A72AC7888A /* ReadingSessionTests.swift */,
 				89E48BF7C1343C7733FCB096 /* SessionStateTests.swift */,
+				FE142368F7156FF40A696383 /* SyncTests.swift */,
 				DFF8FA4C8A403BE5945AFB7F /* Fixtures */,
 			);
 			path = CalliopeTests;
@@ -228,6 +240,7 @@
 			isa = PBXGroup;
 			children = (
 				1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */,
+				475FFFAE44781077C144B99D /* CloudSync.swift */,
 				407B6A439AFADBF81A74DEB5 /* ImportCoordinator.swift */,
 				E94EB37217B9992A5DB325E4 /* LibraryStore.swift */,
 				8855BECE418CF0FD706F1EF2 /* PlaybackController.swift */,
@@ -253,6 +266,7 @@
 				D014D42D33CC98802E98B544 /* Alignment.swift */,
 				7299387F3FC0974083379AC8 /* BookText.swift */,
 				6F6B0205961721ABD6207EB6 /* Chapters.swift */,
+				71CE2F11547FBA01324795FE /* CloudPlaces.swift */,
 				F45F27324B55E211A55FA7AC /* CoverTrim.swift */,
 				94A4F29850E380D6C00FB39D /* FlowText.swift */,
 				B3E3D3BCA06C95237CA1B2A9 /* Models.swift */,
@@ -292,6 +306,7 @@
 				AEF832E4EB49D95D03161E8B /* ActivityTracker.swift */,
 				529F5C2F741504C857ED3661 /* ActivityWindow.swift */,
 				0F69C9C7361D0BB723487BE7 /* Assets.xcassets */,
+				223AC70B711A4482A2513F9E /* CalliopeMac.entitlements */,
 				E7DC66052499EC3F4D29C56C /* CalliopeMacApp.swift */,
 				FA3C9325E59730F5AB6A6665 /* ChapterRail.swift */,
 				280D252A169E599705AEF1FA /* ContentView.swift */,
@@ -348,6 +363,7 @@
 		E77AAB6EB9E21498482726A6 /* Calliope */ = {
 			isa = PBXGroup;
 			children = (
+				E7CAF3085F36C72792AE99B3 /* Calliope.entitlements */,
 				1C53968FBF10F9FADBD644CA /* Info.plist */,
 				9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */,
 				AA67B5BA9407EF5613886D4D /* App */,
@@ -544,6 +560,8 @@
 				C7FF8C218EA77EBB3014D2AF /* CatalogDownloader.swift in Sources */,
 				6ABF2F5C11C80F2B2D69FC05 /* ChapterRail.swift in Sources */,
 				16EBF91D375D48A3CCC50DBB /* Chapters.swift in Sources */,
+				1E4A0AA9D56C0C841605896B /* CloudPlaces.swift in Sources */,
+				69C0257FDC6639B5436267F1 /* CloudSync.swift in Sources */,
 				2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */,
 				1D9996A7B1ED3D1F11634336 /* CoverTrim.swift in Sources */,
 				EB00B1C3AB971582350E18B1 /* FlowReaderView.swift in Sources */,
@@ -586,6 +604,7 @@
 				2ABAF9D2F9E214ACC3C70EAE /* ReaderSessionTests.swift in Sources */,
 				45DC145A2399B3663198A722 /* ReadingSessionTests.swift in Sources */,
 				029996CA191E47FD796A39CF /* SessionStateTests.swift in Sources */,
+				A8F911801AB8BDB3CD8FD32D /* SyncTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -599,6 +618,7 @@
 				30C520A82953A25C3E551706 /* ReaderSessionTests.swift in Sources */,
 				1479516C3DD98897872DFDCA /* ReadingSessionTests.swift in Sources */,
 				5413E9B08F4AFFABFFA4FD87 /* SessionStateTests.swift in Sources */,
+				4E4BE3487880681248F018A2 /* SyncTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -614,6 +634,8 @@
 				C93219B8573C70415A83D688 /* CalliopeApp.swift in Sources */,
 				1D24EEFF6B14896C46188086 /* CatalogDownloader.swift in Sources */,
 				2AEE490B280E508056784695 /* Chapters.swift in Sources */,
+				CD2A6F4D5009F5E13774D75A /* CloudPlaces.swift in Sources */,
+				5718BA987AF6BA9A384E0DFB /* CloudSync.swift in Sources */,
 				9BE281FCD6F8BE526611D0CC /* CoverTrim.swift in Sources */,
 				9DC9BE1C17466554343E1EDF /* FlowReaderView.swift in Sources */,
 				FDB771FB48C39D73FCFD6111 /* FlowText.swift in Sources */,
@@ -658,7 +680,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_ENTITLEMENTS = CalliopeMac/CalliopeMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -681,6 +704,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Calliope/Calliope.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -879,7 +903,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_ENTITLEMENTS = CalliopeMac/CalliopeMac.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -902,6 +927,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Calliope/Calliope.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;

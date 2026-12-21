@@ -21,7 +21,12 @@ struct CalliopeMacApp: App {
                     tracker?.start(model: model, ui: ui)
                     PlaceSyncer.apply(model: model, ui: ui)
                     activity.seed(fromOtherDevices: PlaceSyncer.folder(model.store.paths), books: model.store.books)
+                    model.startSync(activity: activity, deviceName: Host.current().localizedName ?? "Mac", platform: "mac")
                 }
+                .onChange(of: model.syncSeen.count) { _, _ in
+                    for (id, s) in model.syncSeen { ui.elsewhere[id] = s }
+                }
+                .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
                 .tint(Theme.accent)
                 .frame(minWidth: 640, minHeight: 480)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
