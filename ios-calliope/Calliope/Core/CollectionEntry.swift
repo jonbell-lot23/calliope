@@ -3,7 +3,7 @@ import Foundation
 /// The book collection's list of books (src/data/books.ts in Jon's collection folder): adds a book finished in
 /// Calliope as read. Pure text in, text out, so the rule is a unit test. Nothing about any real book lives here.
 enum CollectionEntry {
-    static let header = #"  // READ - finished in Calliope, added by the Calliope Mac app. Rating 3 ("Also read") is a placeholder, not a rating Jon gave."#
+    static let header = #"  // READ - finished in Calliope, added by the Calliope Mac app. A rating of 3 ("Also read") is a placeholder until Jon rates the book."#
 
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
