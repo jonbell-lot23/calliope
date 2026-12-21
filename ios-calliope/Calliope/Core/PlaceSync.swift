@@ -113,6 +113,9 @@ enum PlaceSync {
 
 /// Finished books: they leave Reading now and go to the top of the Read shelf.
 enum Finish {
+    /// 95% of the way through, by reading place or audio, whichever is further, counts as finished.
+    static let threshold = 0.95
+
     static func isFinished(_ s: ReadingState?) -> Bool { s?.finish?.finished == true }
 
     /// The finished rule fired (here or on another device). Only the first time: once a book has any mark,

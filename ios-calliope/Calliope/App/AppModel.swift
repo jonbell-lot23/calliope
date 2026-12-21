@@ -108,7 +108,7 @@ final class AppModel {
         for b in store.books {
             let s = store.states[b.id]
             guard s?.finish == nil else { continue }
-            let on = finishedOn[b.id] ?? (PlaceSync.furthestFraction(s, book: b) >= 0.995 ? s?.updatedAt : nil)
+            let on = finishedOn[b.id] ?? (PlaceSync.furthestFraction(s, book: b) >= Finish.threshold ? s?.updatedAt : nil)
             guard let on else { continue }
             var st = store.state(for: b.id)
             if Finish.auto(&st, on: on) { store.setState(st, immediately: true, touch: false) }

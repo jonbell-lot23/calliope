@@ -94,4 +94,27 @@ final class FinishStoreTests: XCTestCase {
         XCTAssertTrue(model.isFinished(book.id))
         XCTAssertEqual(model.store.states[book.id]?.finish?.finishedOn, day)
     }
+
+    @MainActor
+    func testNinetyFivePercentByAudioOrPagesIsFinished() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("finish-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = AppModel(paths: AppPaths(root: root))
+        func asset(_ role: AssetRole, duration: Double? = nil, pages: Int? = nil) -> Asset {
+            Asset(id: UUID(), role: role, relativePath: "x", originalFilename: "x", byteCount: 1, sha256: UUID().uuidString, duration: duration, pageCount: pages)
+        }
+        let book = Book(id: UUID(), title: "T", author: "A", createdAt: .now, lastOpenedAt: nil,
+                        pdf: asset(.pdf, pages: 1_000), audio: [asset(.audio, duration: 10_000)], alignment: nil)
+        model.store.add(book)
+        var s = model.store.state(for: book.id)
+        s.narratorTime = 9_490                     // 94.9%
+        model.store.setState(s, immediately: true)
+        model.checkFinishes()
+        XCTAssertFalse(model.isFinished(book.id))
+        s = model.store.state(for: book.id)
+        s.reading = TextAnchor(word: 0, page: 950, quote: "")   // 95.0% by pages
+        model.store.setState(s, immediately: true)
+        model.checkFinishes()
+        XCTAssertTrue(model.isFinished(book.id))
+    }
 }

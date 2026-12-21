@@ -147,13 +147,13 @@ enum BookFinish {
         return last + 1 < g.chapterStarts.count ? g.chapterStarts[last + 1] : g.wordCount
     }
 
-    /// Finished = the furthest place reaches the last 1% of the book (by words or by narrator time) or the
-    /// end of the final chapter.
+    /// Finished = the furthest place reaches 95% of the book (by words or by narrator time) or the end of
+    /// the final chapter.
     static func isFinished(furthestWord: Int, furthestNarrator: Double, geometry g: BookGeometry?) -> Bool {
         guard let g else { return false }
-        if g.totalDuration > 0, furthestNarrator >= g.totalDuration * 0.99 { return true }
+        if g.totalDuration > 0, furthestNarrator >= g.totalDuration * Finish.threshold { return true }
         guard g.wordCount > 0 else { return false }
-        if Double(furthestWord + 1) >= Double(g.wordCount) * 0.99 { return true }
+        if Double(furthestWord + 1) >= Double(g.wordCount) * Finish.threshold { return true }
         if let end = finalChapterEnd(g), end > 0, furthestWord >= end - endSlackWords,
            furthestWord >= (g.chapterStarts.last { $0 < end } ?? 0) { return true }
         return false

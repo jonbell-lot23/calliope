@@ -248,12 +248,12 @@ final class ReadingSessionTests: XCTestCase {
         XCTAssertFalse(BookFinish.isFinished(furthestWord: 80_000, furthestNarrator: 0, geometry: g))
         // The end of the final chapter, before the notes, within a screenful.
         XCTAssertTrue(BookFinish.isFinished(furthestWord: 89_800, furthestNarrator: 0, geometry: g))
-        // The last 1% by words or by narrator.
+        // 95% by words or by narrator: 94.9% isn't finished, 95.0% is.
         let plain = geometry(words: 100_000, chapters: [0, 50_000], duration: 36_000)
-        XCTAssertFalse(BookFinish.isFinished(furthestWord: 98_000, furthestNarrator: 0, geometry: plain))
-        XCTAssertTrue(BookFinish.isFinished(furthestWord: 99_000, furthestNarrator: 0, geometry: plain))
-        XCTAssertTrue(BookFinish.isFinished(furthestWord: 0, furthestNarrator: 35_700, geometry: plain))
-        XCTAssertFalse(BookFinish.isFinished(furthestWord: 0, furthestNarrator: 35_000, geometry: plain))
+        XCTAssertFalse(BookFinish.isFinished(furthestWord: 94_899, furthestNarrator: 0, geometry: plain))
+        XCTAssertTrue(BookFinish.isFinished(furthestWord: 94_999, furthestNarrator: 0, geometry: plain))
+        XCTAssertFalse(BookFinish.isFinished(furthestWord: 0, furthestNarrator: 34_164, geometry: plain))
+        XCTAssertTrue(BookFinish.isFinished(furthestWord: 0, furthestNarrator: 34_200, geometry: plain))
         XCTAssertFalse(BookFinish.isFinished(furthestWord: 99_999, furthestNarrator: 0, geometry: nil))
         XCTAssertTrue(BookFinish.isBackMatter("Acknowledgements"))
         XCTAssertTrue(BookFinish.isBackMatter("NOTES"))
@@ -263,7 +263,7 @@ final class ReadingSessionTests: XCTestCase {
     func testFinishingIsRecordedOnceAndCountedOncePerBook() {
         let g = geometry(words: 10_000, pageSize: 100, chapters: [0, 5000], duration: 0)
         var d = Driver(start: date(2026, 12, 20, 21, tz: auckland), tz: auckland, geometry: g)
-        let places = [9500, 9600, 9650, 9750, 9990]
+        let places = [9000, 9200, 9400, 9600, 9990]
         d.run(places.count, mode: .read, word: { places[$0] })
         d.close()
         // Already finished books don't finish again.
