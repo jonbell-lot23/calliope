@@ -22,6 +22,7 @@ struct CalliopeMacApp: App {
                     PlaceSyncer.apply(model: model, ui: ui)
                     activity.seed(fromOtherDevices: PlaceSyncer.folder(model.store.paths), books: model.store.books)
                     model.startSync(activity: activity, deviceName: Host.current().localizedName ?? "Mac", platform: "mac")
+                    model.warmChapterTimes()
                 }
                 .onChange(of: model.syncSeen.count) { _, _ in
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }

@@ -67,6 +67,25 @@ final class AppModel {
         }
     }
 
+    /// Works out where each chapter starts in the audio for every book that doesn't have it yet, quietly in the
+    /// background one book at a time, so every cover can say how long is left in its chapter.
+    func warmChapterTimes() {
+        let todo = store.books.filter { $0.hasAudio && $0.pdf != nil && chapterTimes.starts[$0.id] == nil }
+        guard !todo.isEmpty else { return }
+        let paths = store.paths
+        let corrections = Dictionary(uniqueKeysWithValues: todo.map { ($0.id, store.state(for: $0.id).correction) })
+        Task.detached(priority: .background) { [weak self] in
+            for b in todo {
+                let r = await ReaderSession.prepare(book: b, paths: paths)
+                guard let text = r.text, let map = r.map, !text.isEmpty else { continue }
+                let chapters = Chapters.build(doc: r.doc, text: text, flow: r.flow)
+                let c = corrections[b.id] ?? SyncCorrection()
+                let times = chapters.map { min(max(0, c.playback(fromSource: map.time(forWord: $0.firstWord))), b.totalDuration) }
+                await MainActor.run { if !times.isEmpty { self?.chapterTimes.record(b.id, times) } }
+            }
+        }
+    }
+
     /// Takes a book off Reading now (not out of the library). It comes back when it's read again.
     func hideFromReadingNow(_ id: UUID) {
         var s = store.state(for: id)

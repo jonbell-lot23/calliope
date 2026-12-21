@@ -435,6 +435,7 @@ struct CoverTile: View {
                     if !available { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).padding(6) }
                 }
             Text(percent).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .task(id: book.id) {
             let b = book, paths = model.store.paths

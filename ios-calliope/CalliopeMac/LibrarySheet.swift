@@ -206,6 +206,7 @@ private struct LibraryCover: View {
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
                     .scaleEffect(hover ? 1.03 : 1)
                 Text(model.coverLabel(book)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: grid.width(1, 2), alignment: .trailing)
                 Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
                 Text(p.short).font(.caption).foregroundStyle(.secondary)
             }
@@ -322,6 +323,7 @@ private struct RecentCover: View {
                     .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 10 : 4, y: hover ? 6 : 2)
                     .scaleEffect(hover ? 1.02 : 1)
                 Text(model.coverLabel(book)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: grid.width(1, 2), alignment: .trailing)
             }
             .contentShape(Rectangle())
         }

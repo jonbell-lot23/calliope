@@ -18,6 +18,7 @@ struct CalliopeApp: App {
                     if tracker == nil { tracker = PhoneActivityTracker(store: activity) }
                     tracker?.start(model: model)
                     model.startSync(activity: activity, deviceName: UIDevice.current.name, platform: "iphone")
+                    model.warmChapterTimes()
                 }
         }
         .onChange(of: phase) { _, p in
