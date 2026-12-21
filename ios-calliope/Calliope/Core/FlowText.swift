@@ -47,6 +47,43 @@ struct FlowText: @unchecked Sendable {
 
     private struct Line { var start: Int; var end: Int; var minX: CGFloat; var maxX: CGFloat; var top: CGFloat }
 
+    /// Whether a new line starts a paragraph, and the block-quote run after it. A first-line indent starts one;
+    /// a run of lines sharing the same indented left edge is a block quote and stays one paragraph; stepping
+    /// back out of a block starts one. A big gap, or a short line ending a sentence, starts one too, except
+    /// inside a block quote, whose lines are short because the block is indented on the right as well.
+    static func lineBreak(prevMinX: CGFloat, prevMaxX: CGFloat, minX: CGFloat, left: CGFloat, right: CGFloat,
+                          indent: CGFloat, width: CGFloat, gap: CGFloat, lineGap: CGFloat,
+                          prevEndsSentence: Bool, blockRun: Int) -> (newParagraph: Bool, blockRun: Int) {
+        let indented = minX > left + indent
+        let prevIndented = prevMinX > left + indent
+        let sameEdge = abs(minX - prevMinX) < indent
+        var run = 0
+        var newPara = gap > lineGap * 1.55
+        if indented && prevIndented && sameEdge {
+            run = blockRun + 1                       // continuing a block quote
+        } else if indented {
+            newPara = true                           // a first-line indent, or a block starting
+        } else if blockRun >= 1 && prevIndented {
+            newPara = true                           // back out of a block quote
+        }
+        let inBlock = run > 0
+        let shortPrev = prevMaxX < right - width * 0.12
+        if !inBlock && !indented && !prevIndented && shortPrev && prevEndsSentence { newPara = true }
+        if !inBlock && prevIndented && !indented && blockRun == 0 && shortPrev && prevEndsSentence { newPara = true }
+        return (newPara, run)
+    }
+
+    /// A heading is short, starts with a capital or a number, doesn't end like a sentence or a broken-off
+    /// phrase (an em dash, a comma), and doesn't continue a sentence the paragraph before left open.
+    static func isHeading(_ body: String, words: Int, previous: String?, previousIsHeading: Bool = false) -> Bool {
+        let t = body.trimmingCharacters(in: .whitespaces)
+        guard words <= 8, let first = t.first, first.isUppercase || first.isNumber else { return false }
+        if let last = t.last, ".!?:;,\"”’)—–-…".contains(last) { return false }
+        if !previousIsHeading, let p = previous?.trimmingCharacters(in: .whitespaces), let end = p.last,
+           !".!?\"”’:)".contains(end) { return false }
+        return true
+    }
+
     /// Punctuation that belongs to the word before it: a closing quote or bracket, or a stray comma.
     static func isClosingOnly(_ t: String) -> Bool {
         !t.isEmpty && t.allSatisfy { "’”\"')]},.;:!?…—–".contains($0) }
@@ -92,7 +129,8 @@ struct FlowText: @unchecked Sendable {
             for p in pending { out.wordStarts[p.word] = utf16Count + p.offset }
             let len = (body as NSString).length
             let wordsIn = lastWord - paraFirst + 1
-            let heading = wordsIn <= 8 && !(body.last.map { ".!?:;,\"”’)".contains($0) } ?? false)
+            let prevBody = out.paragraphs.last.map { (s as NSString).substring(with: $0.range) }
+            let heading = Self.isHeading(body, words: wordsIn, previous: prevBody, previousIsHeading: out.paragraphs.last?.isHeading ?? false)
             s += body
             out.paragraphs.append(.init(firstWord: paraFirst, lastWord: lastWord, page: paraPage,
                                         range: NSRange(location: utf16Count, length: len), isHeading: heading))
@@ -146,6 +184,8 @@ struct FlowText: @unchecked Sendable {
 
             var prevLine: Int? = nil
             var glueNext = false
+            /// How many lines in a row have shared the same indented left edge (a block quote).
+            var blockRun = 0
             for w in a..<b {
                 let li = lineOf(w)
                 if let li, dropped.contains(li) { continue }
@@ -156,13 +196,17 @@ struct FlowText: @unchecked Sendable {
                 var newPara = paraFirst < 0
                 if let li, li != prevLine, !closingOnly {
                     let L = lines[li]
-                    let indented = L.minX > left + box.width * 0.015
+                    let indent = box.width * 0.015
+                    let indented = L.minX > left + indent
                     if let pl = prevLine {
                         let P = lines[pl]
                         let gap = P.top - L.top
-                        let shortPrev = P.maxX < right - box.width * 0.12
                         let endsSentence = lastWord >= 0 && text.text(of: lastWord).last.map { ".!?\"”’:".contains($0) } == true
-                        if indented || gap > lineGap * 1.55 || (shortPrev && endsSentence) { newPara = true }
+                        let b = Self.lineBreak(prevMinX: P.minX, prevMaxX: P.maxX, minX: L.minX, left: left, right: right,
+                                               indent: indent, width: box.width, gap: gap, lineGap: lineGap,
+                                               prevEndsSentence: endsSentence, blockRun: blockRun)
+                        if b.newParagraph { newPara = true }
+                        blockRun = b.blockRun
                     } else if paraFirst >= 0 {
                         // First line on a new page: continue the paragraph unless it clearly starts a new one.
                         let endsSentence = lastWord >= 0 && text.text(of: lastWord).last.map { ".!?\"”’".contains($0) } == true

@@ -244,3 +244,48 @@ final class LyricsTests: XCTestCase {
         XCTAssertEqual(Lyrics.line(of: words.count - 1, in: s), s.count - 1)
     }
 }
+
+final class FlowParagraphTests: XCTestCase {
+    // A page with body text from x=72; lines 14pt apart; right edge 540.
+    func step(_ prevMinX: CGFloat, _ minX: CGFloat, prevMaxX: CGFloat = 540, gap: CGFloat = 14, ends: Bool = false, run: Int) -> (Bool, Int) {
+        let r = FlowText.lineBreak(prevMinX: prevMinX, prevMaxX: prevMaxX, minX: minX, left: 72, right: 540, indent: 9,
+                                   width: 612, gap: gap, lineGap: 14, prevEndsSentence: ends, blockRun: run)
+        return (r.newParagraph, r.blockRun)
+    }
+
+    func testAnIndentedBlockQuoteIsOneParagraph() {
+        // Body line, then six lines all indented to x=108 (short on the right too, some ending sentences).
+        var (brk, run) = step(72, 108, run: 0)
+        XCTAssertTrue(brk, "the block starts a paragraph")
+        var breaks = 0
+        for i in 0..<5 {
+            (brk, run) = step(108, 108, prevMaxX: 480, ends: i % 2 == 0, run: run)
+            if brk { breaks += 1 }
+        }
+        XCTAssertEqual(breaks, 0, "lines sharing the block's left edge continue it")
+        (brk, run) = step(108, 72, prevMaxX: 480, run: run)
+        XCTAssertTrue(brk, "stepping back out of the block starts a paragraph")
+    }
+
+    func testAFirstLineIndentStillStartsAParagraphAndItsNextLineContinues() {
+        var (brk, run) = step(72, 90, prevMaxX: 300, ends: true, run: 0)
+        XCTAssertTrue(brk)
+        (brk, run) = step(90, 72, run: run)
+        XCTAssertFalse(brk, "the paragraph's second line, back at the margin, continues it")
+        _ = run
+    }
+
+    func testHeadings() {
+        XCTAssertFalse(FlowText.isHeading("someone tell you that you can’t do something—", words: 8, previous: "Never let"))
+        XCTAssertFalse(FlowText.isHeading("not even yourself!", words: 3, previous: "something—"))
+        XCTAssertTrue(FlowText.isHeading("Parents in Community", words: 3, previous: "the popular kid or the loner.”"))
+        XCTAssertTrue(FlowText.isHeading("CHAPTER 8", words: 2, previous: "end of the last chapter."))
+        XCTAssertTrue(FlowText.isHeading("The Healing Power", words: 3, previous: "CHAPTER 8", previousIsHeading: true))
+        XCTAssertFalse(FlowText.isHeading("and then they left", words: 4, previous: "It was late."), "starts lower case")
+    }
+
+    func testChapterNumbersAnywhereInTheHeading() {
+        XCTAssertEqual(Chapters.number(in: "SECTION I Making Sense of Loneliness CHAPTER 1"), 1)
+        XCTAssertEqual(Chapters.number(in: "CHAPTER 8"), 8)
+    }
+}

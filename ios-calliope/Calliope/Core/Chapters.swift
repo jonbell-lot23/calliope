@@ -33,6 +33,10 @@ enum Chapters {
                     firstWord: p.firstWord)
         }.filter { $0.title.count >= 3 && $0.title.contains { $0.isLetter } }
         let cleaned = dedupe(heads)
+        // When the book numbers its chapters ("CHAPTER 8"), those are the chapters; the other headings are
+        // sections within them.
+        let numbered = cleaned.filter { number(in: $0.title) != nil && $0.title.range(of: #"\bchapter\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
+        if numbered.count >= 2 { return numbered }
         if cleaned.count <= 80 { return cleaned }
         // Dozens of "headings" means the guess is picking up running heads and captions: keep only the
         // ones that name themselves as chapters or parts, or none.
@@ -69,7 +73,7 @@ enum Chapters {
         let words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
                      "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
         var rest = Substring(t)
-        if rest.hasPrefix("chapter") { rest = rest.dropFirst(7).drop { $0 == " " } }
+        if let r = t.range(of: #"\bchapter\s+"#, options: .regularExpression) { rest = t[r.upperBound...] }
         else if !(rest.first?.isNumber ?? false) { return nil }
         let token = rest.prefix { $0.isLetter || $0.isNumber }
         if let n = Int(token) { return n }
