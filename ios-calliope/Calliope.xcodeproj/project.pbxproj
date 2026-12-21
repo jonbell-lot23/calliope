@@ -86,6 +86,7 @@
 		A983FFBABA12ABCA6BFD378F /* FlowText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A4F29850E380D6C00FB39D /* FlowText.swift */; };
 		B098E5363022AC9B69EC2EF0 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B3DFAEBBD5BB552A50DADB9 /* LyricsView.swift */; };
 		B90D91FB113DC40208930871 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEDB484A6C7F21402304C0A5 /* Platform.swift */; };
+		BA68D14F7BB338B7B764E8AB /* CollectionEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97008C81416238B4722CE92F /* CollectionEntry.swift */; };
 		BC56DCBE1C472AB7A3A322BC /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = A63222A0C0DCBF32EE81B9F8 /* catalog.json */; };
 		BCA96ACB29FED2E67B77713C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2615DC2D1A7C320C19FA78F9 /* HomeView.swift */; };
 		BE0847C42C05A86B233A6D92 /* BookText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7299387F3FC0974083379AC8 /* BookText.swift */; };
@@ -94,6 +95,7 @@
 		C49A1131C294961960C6EEC4 /* ReaderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E568DD9F238F6CF72849C818 /* ReaderSession.swift */; };
 		C531D5E9246DFBA529C930CA /* ActivityJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7C31E8A6322D57C8A68C17 /* ActivityJournal.swift */; };
 		C6D56F79BCE4F51B9808C7B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */; };
+		C7D2ED16290D122F288DC182 /* CollectionEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97008C81416238B4722CE92F /* CollectionEntry.swift */; };
 		C7FF8C218EA77EBB3014D2AF /* CatalogDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9A8A637B9F2F8BF28D17C9 /* CatalogDownloader.swift */; };
 		C93219B8573C70415A83D688 /* CalliopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039135AAEE2C6287F9CC9879 /* CalliopeApp.swift */; };
 		CD2A6F4D5009F5E13774D75A /* CloudPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CE2F11547FBA01324795FE /* CloudPlaces.swift */; };
@@ -186,6 +188,7 @@
 		930AD61BE430602D2FFDBE47 /* KeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMonitor.swift; sourceTree = "<group>"; };
 		94A4F29850E380D6C00FB39D /* FlowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowText.swift; sourceTree = "<group>"; };
 		96C0C3080140CA679DA0F867 /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
+		97008C81416238B4722CE92F /* CollectionEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionEntry.swift; sourceTree = "<group>"; };
 		996B6B8F24DE3E4D2FAA0ACC /* sample.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = sample.mp3; sourceTree = "<group>"; };
 		9B90A5753C5E7A27A1C43763 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9E5719C1693B004F8BFA213D /* ReadingPlanSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPlanSidebar.swift; sourceTree = "<group>"; };
@@ -295,6 +298,7 @@
 				6F6B0205961721ABD6207EB6 /* Chapters.swift */,
 				57356D0529266DBCB58609AF /* ChapterTimes.swift */,
 				71CE2F11547FBA01324795FE /* CloudPlaces.swift */,
+				97008C81416238B4722CE92F /* CollectionEntry.swift */,
 				F45F27324B55E211A55FA7AC /* CoverTrim.swift */,
 				94A4F29850E380D6C00FB39D /* FlowText.swift */,
 				B3E3D3BCA06C95237CA1B2A9 /* Models.swift */,
@@ -594,6 +598,7 @@
 				16EBF91D375D48A3CCC50DBB /* Chapters.swift in Sources */,
 				1E4A0AA9D56C0C841605896B /* CloudPlaces.swift in Sources */,
 				69C0257FDC6639B5436267F1 /* CloudSync.swift in Sources */,
+				C7D2ED16290D122F288DC182 /* CollectionEntry.swift in Sources */,
 				2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */,
 				1D9996A7B1ED3D1F11634336 /* CoverTrim.swift in Sources */,
 				EB00B1C3AB971582350E18B1 /* FlowReaderView.swift in Sources */,
@@ -673,6 +678,7 @@
 				2AEE490B280E508056784695 /* Chapters.swift in Sources */,
 				CD2A6F4D5009F5E13774D75A /* CloudPlaces.swift in Sources */,
 				5718BA987AF6BA9A384E0DFB /* CloudSync.swift in Sources */,
+				BA68D14F7BB338B7B764E8AB /* CollectionEntry.swift in Sources */,
 				9BE281FCD6F8BE526611D0CC /* CoverTrim.swift in Sources */,
 				9DC9BE1C17466554343E1EDF /* FlowReaderView.swift in Sources */,
 				FDB771FB48C39D73FCFD6111 /* FlowText.swift in Sources */,

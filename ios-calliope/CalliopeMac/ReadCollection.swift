@@ -69,10 +69,11 @@ struct ReadShelf: View {
         let finished = model.finishedBooks
         Group {
         if !books.isEmpty || !finished.isEmpty {
+            let shown = books.filter { r in !finished.contains { CollectionEntry.sameTitle($0.title, r.title) } }.count
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Read").font(.system(.title2, design: .serif).weight(.semibold))
-                    Text("\(books.count + finished.count)").foregroundStyle(.secondary)
+                    Text("\(shown + finished.count)").foregroundStyle(.secondary)
                 }
                 if !finished.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -82,7 +83,7 @@ struct ReadShelf: View {
                         }
                     }
                 }
-                ForEach(groups, id: \.0) { name, list in
+                ForEach(groups(without: finished), id: \.0) { name, list in
                     VStack(alignment: .leading, spacing: 10) {
                         Text(name).font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.column), spacing: grid.gutter), count: grid.columns), alignment: .leading, spacing: grid.gutter) {
@@ -98,7 +99,9 @@ struct ReadShelf: View {
         .task { if books.isEmpty { books = await Task.detached { ReadCollection.load() }.value } }
     }
 
-    private var groups: [(String, [ReadBook])] {
+    /// The collection's books, less any also shown as finished in Calliope.
+    private func groups(without finished: [Book]) -> [(String, [ReadBook])] {
+        let books = self.books.filter { r in !finished.contains { CollectionEntry.sameTitle($0.title, r.title) } }
         let loved = books.filter { $0.rating >= 5 }, liked = books.filter { $0.rating == 4 }, rest = books.filter { $0.rating < 4 }
         return [("LOVED", loved), ("LIKED", liked), ("ALSO READ", rest)].filter { !$0.1.isEmpty }
     }
@@ -209,15 +212,49 @@ enum ShelfExport {
     }
 
     /// A cover 300 pixels wide, as JPEG, edge lines trimmed.
-    private static func small(_ img: NSImage) -> Data? {
+    static func small(_ img: NSImage, width w: Int = 300) -> Data? {
         guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let t = CoverTrim.trim(cg)
-        let w = 300, h = Int(Double(t.height) * 300 / Double(max(t.width, 1)))
+        let h = Int(Double(t.height) * Double(w) / Double(max(t.width, 1)))
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.interpolationQuality = .high
         ctx.draw(t, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let out = ctx.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: out).representation(using: .jpeg, properties: [.compressionFactor: 0.8])
+    }
+}
+
+/// Every book finished in Calliope goes into the book collection as read (src/data/books.ts), with its cover
+/// in public/covers, once. Marking a book not finished leaves it there. Only the Mac can reach that folder;
+/// a book finished on the phone arrives here by sync and is written then. Nothing is committed or pushed.
+enum CollectionWriter {
+    struct Item: Sendable { var title: String; var author: String; var finishedOn: Date; var cover: Data? }
+
+    /// Returns a line per change, for a notice.
+    static func write(_ items: [Item], folder: URL = ReadCollection.folder) async -> [String] {
+        await Task.detached(priority: .utility) {
+            let file = folder.appendingPathComponent("src/data/books.ts")
+            guard var text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
+            var notes: [String] = []
+            for it in items {
+                guard let r = CollectionEntry.apply(to: text, title: it.title, author: it.author, finishedOn: it.finishedOn) else { continue }
+                text = r.text
+                notes.append(r.change == .added ? "Added \(it.title) to your book collection" : "Marked \(it.title) read in your book collection")
+                let cover = folder.appendingPathComponent("public/covers/\(ReadCollection.slug(it.title))-\(ReadCollection.slug(it.author))-cover.jpg")
+                if !FileManager.default.fileExists(atPath: cover.path), let d = it.cover { try? d.write(to: cover, options: .atomic) }
+            }
+            if !notes.isEmpty { try? text.write(to: file, atomically: true, encoding: .utf8) }
+            return notes
+        }.value
+    }
+
+    @MainActor static func sync(_ model: AppModel) async -> [String] {
+        let items = model.finishedBooks.map { b in
+            Item(title: b.title, author: b.author, finishedOn: model.store.states[b.id]?.finish?.finishedOn ?? .now,
+                 cover: CoverStore.cachedCover(for: b.id).flatMap { ShelfExport.small($0, width: 400) })
+        }
+        guard !items.isEmpty else { return [] }
+        return await write(items)
     }
 }

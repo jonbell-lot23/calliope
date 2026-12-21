@@ -28,6 +28,10 @@ struct CalliopeMacApp: App {
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }
                 }
                 .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
+                .task(id: model.finishedBooks.map(\.id)) {
+                    let notes = await CollectionWriter.sync(model)
+                    if !notes.isEmpty { ui.notice = notes.joined(separator: ". ") + "." }
+                }
                 // The Read shelf goes to the phone through iCloud once iCloud is ready.
                 .onChange(of: model.cloud?.root) { _, r in if let r { Task { await ShelfExport.publish(root: r) } } }
                 .tint(Theme.accent)

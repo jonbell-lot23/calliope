@@ -118,3 +118,40 @@ final class FinishStoreTests: XCTestCase {
         XCTAssertTrue(model.isFinished(book.id))
     }
 }
+
+final class CollectionEntryTests: XCTestCase {
+    let src = """
+    export const books: Book[] = [
+      { title: "Old", author: "A", source: "apple", status: "read", rating: 5 },
+      { title: "Maybe", author: "B", source: "kindle", status: "unread", rating: 4 },
+    ];
+    """
+    let day = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testAddsOnceUnderItsOwnHeading() {
+        let r = CollectionEntry.apply(to: src, title: "New \"Book\"", author: "C. D.", finishedOn: day, timeZone: TimeZone(identifier: "UTC")!)
+        XCTAssertEqual(r?.change, .added)
+        XCTAssertTrue(r!.text.contains(CollectionEntry.header))
+        XCTAssertTrue(r!.text.contains(#"title: "New \"Book\"", author: "C. D.", source: "calliope", status: "read", rating: 3"#))
+        XCTAssertTrue(r!.text.contains("Finished in Calliope on 15 Jan 2027."))
+        XCTAssertTrue(r!.text.hasSuffix("];"))
+        // Idempotent: a second run changes nothing, even with different case.
+        XCTAssertNil(CollectionEntry.apply(to: r!.text, title: "new \"book\"", author: "c. d.", finishedOn: day))
+        // A second book goes under the same heading.
+        let r2 = CollectionEntry.apply(to: r!.text, title: "Other", author: "E", finishedOn: day)
+        XCTAssertEqual(r2!.text.components(separatedBy: CollectionEntry.header).count, 2)
+    }
+
+    func testAnUnreadEntryIsMarkedReadNotDuplicated() {
+        let r = CollectionEntry.apply(to: src, title: "Maybe", author: "B", finishedOn: day)
+        XCTAssertEqual(r?.change, .markedRead)
+        XCTAssertEqual(r!.text.components(separatedBy: "\"Maybe\"").count, 2)
+        XCTAssertTrue(r!.text.contains(#"{ title: "Maybe", author: "B", source: "kindle", status: "read", rating: 4 }"#))
+        XCTAssertNil(CollectionEntry.apply(to: src, title: "Old", author: "A", finishedOn: day))
+    }
+
+    func testTitlesMatchAcrossDevices() {
+        XCTAssertTrue(CollectionEntry.sameTitle("Together (new sync)", "together"))
+        XCTAssertFalse(CollectionEntry.sameTitle("Together", "Togetherness"))
+    }
+}

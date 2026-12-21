@@ -467,7 +467,8 @@ struct PhoneReadShelf: View {
     @State private var shelf: SharedShelf?
 
     var body: some View {
-        let shared = shelf?.books ?? []
+        // The collection gets Calliope's finished books too: show each once, as finished here.
+        let shared = (shelf?.books ?? []).filter { e in !finished.contains { CollectionEntry.sameTitle($0.title, e.title) } }
         Group {
             if !shared.isEmpty || !finished.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
@@ -483,8 +484,8 @@ struct PhoneReadShelf: View {
                             }
                         }
                     }
-                    if let root, let shelf { ForEach(SharedShelf.groups, id: \.self) { g in
-                        let list = shelf.books.filter { $0.group == g }
+                    if let root { ForEach(SharedShelf.groups, id: \.self) { g in
+                        let list = shared.filter { $0.group == g }
                         if !list.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(g.uppercased()).font(.caption.weight(.semibold)).tracking(1).foregroundStyle(.secondary)
