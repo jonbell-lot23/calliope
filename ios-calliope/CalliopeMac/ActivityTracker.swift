@@ -1,17 +1,20 @@
 import AppKit
 
-/// Counts reading time for streaks: every second the narrator plays, and in Read mode every second the
-/// window is in front with a scroll, key or click in the last 90 seconds. Also counts words moved forward.
+/// Looks at the reader every 5 seconds and feeds the session recorder: listening while the narrator plays,
+/// reading while the window is in front with a scroll, key or click in the last 90 seconds. Sessions close on
+/// pause, book switch, going Home, idling, sleep, screen lock and quit; open ones are checkpointed every 30 s.
 @MainActor
 final class ActivityTracker {
     private let store: ActivityStore
     private weak var model: AppModel?
     private weak var ui: ReaderUI?
+    private var recorder = SessionRecorder(device: .mac)
     private var timer: Timer?
     private var monitor: Any?
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var lastInput = Date.distantPast
-    private var lastWord: (UUID, Int)?
-    private var sinceSave = 0.0
+    private var lastTick = Date()
+    private var geometry: (UUID, BookGeometry)?
     static let tick: TimeInterval = 5
     static let idleAfter: TimeInterval = 90
 
@@ -20,6 +23,7 @@ final class ActivityTracker {
     func start(model: AppModel, ui: ReaderUI) {
         guard timer == nil else { return }
         self.model = model; self.ui = ui
+        lastTick = .now
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .keyDown, .leftMouseDown]) { [weak self] e in
             MainActor.assumeIsolated { self?.lastInput = .now }
             return e
@@ -27,26 +31,63 @@ final class ActivityTracker {
         timer = Timer.scheduledTimer(withTimeInterval: Self.tick, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.step() }
         }
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                  NSWorkspace.sessionDidResignActiveNotification] {
+            observe(ws, n)
+        }
+        observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"))
+        observe(NotificationCenter.default, NSApplication.willTerminateNotification)
+    }
+
+    private func observe(_ center: NotificationCenter, _ name: Notification.Name) {
+        let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closeSession() }
+        }
+        observers.append((center, token))
     }
 
     private func step() {
-        guard let model, let ui, !ui.showingHome, let s = model.session, !s.isLoading else { lastWord = nil; return }
+        let now = Date()
+        let elapsed = now.timeIntervalSince(lastTick)
+        lastTick = now
+        for s in recorder.observe(sample(at: now, elapsed: elapsed)) { store.record(s) }
+    }
+
+    private func sample(at now: Date, elapsed: Double) -> ActivitySample {
+        var x = ActivitySample(date: now, timeZone: .current, elapsed: elapsed)
+        guard let model, let ui, !ui.showingHome, let s = model.session, !s.isLoading else { return x }
+        let book = s.book
+        x.book = book.id
+        x.title = book.title
         let playing = s.state.wantsPlay && s.player.isLoaded
         let windowFront = NSApp.isActive && NSApp.keyWindow != nil
-        let active = windowFront && Date().timeIntervalSince(lastInput) < Self.idleAfter
-        var words = 0
-        let w = ReaderUI.currentWord(s)
-        if let (id, last) = lastWord, id == s.id, w > last, w - last < 4000 { words = w - last }
-        lastWord = (s.id, w)
-        if playing {
-            store.add(listen: Self.tick, words: words, book: s.book.id)
-        } else if s.state.mode != .listen, active {
-            store.add(read: Self.tick, words: words, book: s.book.id)
-        } else {
-            return
+        let reading = windowFront && now.timeIntervalSince(lastInput) < Self.idleAfter
+        x.mode = playing ? .listen : (s.state.mode != .listen && reading ? .read : nil)
+        if let text = s.text, !text.isEmpty {
+            x.word = ReaderUI.currentWord(s)
+            if geometry?.0 != s.id {
+                let chapters = ui.chapters(for: s)
+                geometry = (s.id, BookGeometry(wordCount: text.words.count, pageStarts: text.pageStarts,
+                                               chapterStarts: chapters.map(\.firstWord), chapterTitles: chapters.map(\.title),
+                                               totalDuration: book.totalDuration))
+            }
+            x.geometry = geometry?.1
+        } else if book.hasAudio {
+            x.geometry = BookGeometry(wordCount: 0, pageStarts: [], totalDuration: book.totalDuration)
         }
-        sinceSave += Self.tick
-        if sinceSave >= 30 { sinceSave = 0; store.save() }
+        if book.hasAudio, s.player.isLoaded { x.narratorTime = s.player.time }
+        x.speed = s.speed
+        let furthest = model.store.state(for: book.id).furthest
+        x.furthestWord = furthest?.reading.word
+        x.furthestNarrator = furthest?.narratorTime
+        return x
+    }
+
+    /// Closes the open session now (sleep, screen lock, quit) and writes the summary.
+    func closeSession() {
+        if let s = recorder.close() { store.record(s) }
+        store.save()
     }
 
     func flush() { store.save() }

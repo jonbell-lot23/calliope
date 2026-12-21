@@ -92,36 +92,119 @@ enum Streaks {
     }
 }
 
-/// Loads and saves the log at Application Support/Calliope/activity.json.
+/// Reading history on this device: sessions in Application Support/Calliope/activity/YYYY-MM.jsonl, with a
+/// derived summary cached in activity/summary.json. The old activity.json daily totals are migrated once as
+/// estimated sessions and otherwise left alone. Platform-neutral so the iPhone can adopt it as is.
 @MainActor @Observable
 final class ActivityStore {
-    private(set) var log = ActivityLog()
-    @ObservationIgnored private let url: URL
-    @ObservationIgnored private var dirty = false
+    private(set) var summary = ActivitySummary()
+    /// Daily totals in the shape the streak rules read.
+    var log: ActivityLog { summary.log(startedOn: startedOn) }
 
-    init(paths: AppPaths) {
-        url = paths.root.appendingPathComponent("activity.json")
-        if let d = try? Data(contentsOf: url), let l = try? JSONDecoder().decode(ActivityLog.self, from: d) { log = l }
-        if log.startedOn == nil { log.startedOn = Streaks.key(.now); dirty = true; save() }
+    @ObservationIgnored let journal: ActivityJournal
+    @ObservationIgnored let device: ActivityDevice
+    @ObservationIgnored private let cacheURL: URL
+    @ObservationIgnored private let legacyURL: URL
+    @ObservationIgnored private let migratedMarker: URL
+    /// nil until first needed: a current summary cache means launch doesn't read the journal at all.
+    @ObservationIgnored private var byID: [UUID: ReadingSession]?
+    @ObservationIgnored private var legacyLastRead: [String: Date] = [:]
+    @ObservationIgnored private var startedOn: String?
+    @ObservationIgnored private var cacheDirty = false
+
+    struct Cache: Codable { var fingerprint: String; var summary: ActivitySummary }
+
+    init(paths: AppPaths, device: ActivityDevice = .current, timeZone: TimeZone = .current) {
+        self.device = device
+        let dir = paths.root.appendingPathComponent("activity", isDirectory: true)
+        journal = ActivityJournal(dir: dir)
+        cacheURL = dir.appendingPathComponent("summary.json")
+        legacyURL = paths.root.appendingPathComponent("activity.json")
+        migratedMarker = dir.appendingPathComponent("migrated-activity-json")
+
+        let legacy = (try? Data(contentsOf: legacyURL)).flatMap { try? JSONDecoder.iso.decode(ActivityLog.self, from: $0) }
+        legacyLastRead = legacy?.lastRead ?? [:]
+        startedOn = legacy?.startedOn
+
+        journal.compact()
+        // Migrate the old daily totals, again only if the file has changed since (an older build may still
+        // write it). Ids are stable per day and mode, so a re-run supersedes rather than adds.
+        let attrs = try? FileManager.default.attributesOfItem(atPath: legacyURL.path)
+        let stamp = "\((attrs?[.size] as? NSNumber)?.intValue ?? -1):\((attrs?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+        if (try? String(contentsOf: migratedMarker, encoding: .utf8)) != stamp {
+            for s in ActivitySeed.migrate(legacy ?? ActivityLog(), device: device, timeZone: timeZone) { try? journal.append(s) }
+            try? Data(stamp.utf8).write(to: migratedMarker, options: .atomic)
+        }
+        if let d = try? Data(contentsOf: cacheURL), let c = try? JSONDecoder.iso.decode(Cache.self, from: d),
+           c.fingerprint == journal.fingerprint() {
+            summary = c.summary
+        } else {
+            rebuild()
+            cacheDirty = true
+            save()
+        }
+        if startedOn == nil { startedOn = summary.days.keys.min() }
     }
 
-    func lastRead(_ book: UUID) -> Date? { log.lastRead?[book.uuidString] }
+    /// Every session, latest version of each, oldest first.
+    var sessions: [ReadingSession] { loaded().values.sorted { $0.start < $1.start } }
 
-    func add(read: Double = 0, listen: Double = 0, words: Int = 0, book: UUID? = nil, on date: Date = .now) {
-        if let book { log.lastRead = (log.lastRead ?? [:]).merging([book.uuidString: date]) { $1 } }
-        let k = Streaks.key(date)
-        var d = log.days[k] ?? .init()
-        d.readSeconds += read
-        d.listenSeconds += listen
-        d.words += max(0, words)
-        log.days[k] = d
-        dirty = true
+    /// When the book was last read or listened to on this device.
+    func lastRead(_ book: UUID) -> Date? {
+        [summary.lastRead[book.uuidString], legacyLastRead[book.uuidString]].compactMap { $0 }.max()
     }
 
+    /// Writes a session (a checkpoint or a closed one) and refreshes the summary.
+    func record(_ s: ReadingSession) {
+        try? journal.append(s)
+        var all = loaded()
+        all[s.id] = s
+        byID = all
+        rebuild()
+        cacheDirty = true
+        if s.closed { save() }
+    }
+
+    /// Writes the summary cache if it changed.
     func save() {
-        guard dirty else { return }
-        dirty = false
-        let data = try? JSONEncoder.iso.encode(log)
-        try? data?.write(to: url, options: .atomic)
+        guard cacheDirty else { return }
+        cacheDirty = false
+        let c = Cache(fingerprint: journal.fingerprint(), summary: summary)
+        if let d = try? JSONEncoder.iso.encode(c) { try? d.write(to: cacheURL, options: .atomic) }
     }
+
+    /// Adds estimated history from other devices' library.json copies (read-only). A day already covered by
+    /// a measured session for the same book on this device is skipped, and an estimate never shrinks one
+    /// already written. Returns how many sessions were added or grew.
+    @discardableResult
+    func seed(fromOtherDevices dir: URL, books: [Book], timeZone: TimeZone = .current) -> Int {
+        let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }
+        let all = loaded()
+        var measured = Set<String>()
+        for s in all.values where !s.estimated { for k in s.days.keys { measured.insert("\(s.bookID?.uuidString ?? "")|\(k)") } }
+        var n = 0
+        for f in files {
+            guard let d = try? Data(contentsOf: f), let lib = PlaceSync.decode(d) else { continue }
+            let source = f.deletingPathExtension().lastPathComponent
+            for s in ActivitySeed.fromOtherDevice(lib, source: source, books: books, timeZone: timeZone) {
+                if s.days.keys.contains(where: { measured.contains("\(s.bookID?.uuidString ?? "")|\($0)") }) { continue }
+                if let old = all[s.id], old.activeSeconds + 1 >= s.activeSeconds { continue }
+                record(s)
+                n += 1
+            }
+        }
+        return n
+    }
+
+    func csv() -> String { ActivityExport.csv(sessions) }
+
+    private func loaded() -> [UUID: ReadingSession] {
+        if let byID { return byID }
+        let all = journal.loadAll()
+        byID = all
+        return all
+    }
+
+    private func rebuild() { summary = ActivitySummary.build(Array(loaded().values), device: device) }
 }

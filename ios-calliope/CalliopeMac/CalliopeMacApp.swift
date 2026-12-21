@@ -20,11 +20,13 @@ struct CalliopeMacApp: App {
                     if tracker == nil { tracker = ActivityTracker(store: activity) }
                     tracker?.start(model: model, ui: ui)
                     PlaceSyncer.apply(model: model, ui: ui)
+                    activity.seed(fromOtherDevices: PlaceSyncer.folder(model.store.paths), books: model.store.books)
                 }
                 .tint(Theme.accent)
                 .frame(minWidth: 640, minHeight: 480)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.session?.save(now: true)
+                    tracker?.closeSession()
                     activity.save()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
@@ -34,13 +36,21 @@ struct CalliopeMacApp: App {
         }
         .defaultSize(width: 1100, height: 760)
         .onChange(of: phase) { _, p in model.sceneChanged(p) }
-        .commands { CalliopeCommands(model: model, ui: ui) }
+        .commands { CalliopeCommands(model: model, ui: ui, activity: activity) }
+
+        Window("Activity", id: "activity") {
+            ActivityView()
+                .environment(activity)
+        }
+        .defaultSize(width: 640, height: 720)
     }
 }
 
 struct CalliopeCommands: Commands {
     let model: AppModel
     let ui: ReaderUI
+    let activity: ActivityStore
+    @Environment(\.openWindow) private var openWindow
 
     private var session: ReaderSession? { model.session }
 
@@ -63,6 +73,7 @@ struct CalliopeCommands: Commands {
                 Task { @MainActor in
                     let msg = await Task.detached { await PlaceSyncer.fetchFromPhones(into: dir) }.value
                     let changes = PlaceSyncer.apply(model: model, ui: ui)
+                    activity.seed(fromOtherDevices: dir, books: model.store.books)
                     ui.notice = ([msg] + changes).joined(separator: "\n")
                 }
             }
@@ -82,6 +93,10 @@ struct CalliopeCommands: Commands {
             Button("Bigger Text") { ui.changeTextSize(by: 0.1) }.keyboardShortcut("=")
             Button("Smaller Text") { ui.changeTextSize(by: -0.1) }.keyboardShortcut("-")
             Button("Actual Size") { ui.textScale = 1 }.keyboardShortcut("0")
+            Divider()
+            Button("Activity…") { openWindow(id: "activity") }
+                .keyboardShortcut("y", modifiers: [.command, .shift])
+            Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
             Divider()
             ForEach(Array([ReaderMode.read, .listen].enumerated()), id: \.offset) { i, m in
                 Button(m.title) { session?.send(.selectMode(m)) }
