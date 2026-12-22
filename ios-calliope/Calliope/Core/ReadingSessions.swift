@@ -73,10 +73,13 @@ enum ActivityCalendar {
         return c
     }
 
-    static func key(_ date: Date, _ tz: TimeZone) -> String { Streaks.key(date, calendar: gregorian(tz)) }
+    /// The reading day an instant belongs to (see ReadingDay).
+    static func key(_ date: Date, _ tz: TimeZone) -> String { ReadingDay.key(date, calendar: gregorian(tz)) }
 
     /// Splits `seconds` across the local days that [a, b] covers, in proportion to the time in each.
     static func spread(_ seconds: Double, from a: Date, to b: Date, calendar: Calendar) -> [String: Double] {
+        // Split at the reading-day boundary (4am by default), not midnight.
+        let a = ReadingDay.shift(a), b = ReadingDay.shift(b)
         guard b > a else { return [Streaks.key(b, calendar: calendar): seconds] }
         var out: [String: Double] = [:]
         let total = b.timeIntervalSince(a)
@@ -262,7 +265,7 @@ struct SessionRecorder {
         for (k, sec) in ActivityCalendar.spread(credit, from: s.date.addingTimeInterval(-credit), to: s.date, calendar: cal) {
             o.days[k, default: .init()].seconds += sec
         }
-        let today = Streaks.key(s.date, calendar: cal)
+        let today = ReadingDay.key(s.date, calendar: cal)
         o.days[today, default: .init()].words += words
         o.days[today, default: .init()].pages += pages
         o.days[today, default: .init()].audioSeconds += audio
@@ -490,8 +493,8 @@ enum ActivitySeed {
             let speed = max(0.5, st.speed)
             var perDay: [String: (audio: Double, words: Int, pages: Int, last: Date)] = [:]
             for (p, q) in zip(points, points.dropFirst()) {
-                let k = Streaks.key(q.date, calendar: cal)
-                guard Streaks.key(p.date, calendar: cal) == k else { continue }
+                let k = ReadingDay.key(q.date, calendar: cal)
+                guard ReadingDay.key(p.date, calendar: cal) == k else { continue }
                 let gap = q.date.timeIntervalSince(p.date)
                 var d = perDay[k] ?? (0, 0, 0, q.date)
                 if let a = p.narrator, let b = q.narrator, b > a, b - a <= gap * speed * 1.25 + 5 { d.audio += b - a }
@@ -533,7 +536,7 @@ enum ActivitySeed {
 // MARK: - Export
 
 enum ActivityExport {
-    static let header = ["session", "day", "start", "end", "time_zone", "device", "mode", "book", "book_id",
+    static let header = ["session", "reading_day", "start", "end", "time_zone", "device", "mode", "book", "book_id",
                          "active_minutes", "words", "pages", "audio_minutes", "speed", "chapters_entered",
                          "chapters_finished", "finished_book", "estimated", "source"]
 

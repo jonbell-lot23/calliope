@@ -11,7 +11,7 @@ struct ActivityView: View {
     var body: some View {
         let sum = activity.summary
         let cal = Self.calendar
-        let today = Streaks.key(.now, calendar: cal)
+        let today = ReadingDay.key(.now, calendar: cal)
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 section("Lately") {
@@ -93,7 +93,7 @@ struct ActivityHeatmap: View {
 
     var body: some View {
         let start = Self.firstDay(calendar, weeks: weeks)
-        let todayStart = calendar.startOfDay(for: .now)
+        let todayStart = ReadingDay.day(of: .now, calendar: calendar)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: Self.gap) {
                 ForEach(0..<weeks, id: \.self) { w in
@@ -123,7 +123,8 @@ struct ActivityHeatmap: View {
     }
 
     static func firstDay(_ c: Calendar, weeks: Int) -> Date {
-        let thisWeek = c.dateInterval(of: .weekOfYear, for: .now)?.start ?? c.startOfDay(for: .now)
+        let today = ReadingDay.day(of: .now, calendar: c)
+        let thisWeek = c.dateInterval(of: .weekOfYear, for: today)?.start ?? today
         return c.date(byAdding: .weekOfYear, value: -(weeks - 1), to: thisWeek) ?? thisWeek
     }
 

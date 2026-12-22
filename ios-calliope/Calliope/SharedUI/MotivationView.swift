@@ -26,10 +26,7 @@ struct MotivationView<Export: View>: View {
         let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
             Hero(r: r)
-            VStack(alignment: .leading, spacing: 14) {
-                Heading("Today", detail: nil)
-                TodayTrack(sessions: activity.sessions, calendar: Self.calendar)
-            }
+            RecentDays(sessions: activity.sessions, calendar: Self.calendar)
             // This year's books, in Calliope and elsewhere (Apple Books, paper).
             // Side by side where they fit; one under the other on a phone.
             ViewThatFits(in: .horizontal) {

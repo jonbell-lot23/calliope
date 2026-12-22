@@ -579,9 +579,29 @@ final class TodayTimelineTests: XCTestCase {
         XCTAssertEqual(TodayTimeline.summary([]), "No reading yet today")
     }
 
-    func testEarlySessionStretchesTheTrack() {
-        let v = TodayTimeline.visits([session(at(4, 30), at(5))], day: at(12), now: at(23), calendar: cal)
-        XCTAssertEqual(TodayTimeline.range(v, day: at(12), calendar: cal).lowerBound, at(4))
+    func testTheReadingDayEndsAtFourAM() {
+        ReadingDay.testHour = 4
+        defer { ReadingDay.testHour = 0 }
+        let next = cal.date(byAdding: .day, value: 1, to: at(0))!
+        // 11:30pm, 12:30am and 3:59am are the same reading day; 4:01am is the next.
+        let k = ReadingDay.key(at(23, 30), calendar: cal)
+        XCTAssertEqual(k, "2026-12-21")
+        XCTAssertEqual(ReadingDay.key(next.addingTimeInterval(30 * 60), calendar: cal), k)
+        XCTAssertEqual(ReadingDay.key(next.addingTimeInterval(3 * 3600 + 59 * 60), calendar: cal), k)
+        XCTAssertEqual(ReadingDay.key(next.addingTimeInterval(4 * 3600 + 60), calendar: cal), "2026-12-22")
+        // The track runs 4am to 4am, and a 12:30am session sits at its right-hand end of the evening's day.
+        let late = session(next.addingTimeInterval(30 * 60), next.addingTimeInterval(50 * 60))
+        let v = TodayTimeline.visits([late], day: at(20), now: next.addingTimeInterval(3600), calendar: cal)
+        XCTAssertEqual(v.count, 1)
+        let r = TodayTimeline.range(v, day: at(20), calendar: cal)
+        XCTAssertEqual(r.lowerBound, at(4))
+        XCTAssertGreaterThan(TodayTimeline.x(late.start, in: r, width: 1000), 800)
+        // Time over the boundary is split there, not at midnight.
+        let split = ActivityCalendar.spread(3600, from: at(23, 30), to: next.addingTimeInterval(30 * 60), calendar: cal)
+        XCTAssertEqual(split.keys.sorted(), ["2026-12-21"])
+        let over = ActivityCalendar.spread(3600, from: next.addingTimeInterval(3.5 * 3600), to: next.addingTimeInterval(4.5 * 3600), calendar: cal)
+        XCTAssertEqual(over["2026-12-21"] ?? 0, 1800, accuracy: 1)
+        XCTAssertEqual(over["2026-12-22"] ?? 0, 1800, accuracy: 1)
     }
 
     func testYearGridStartsWithTheData() {

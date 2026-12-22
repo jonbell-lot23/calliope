@@ -65,7 +65,7 @@ struct CalliopeMacApp: App {
         .onChange(of: phase) { _, p in model.sceneChanged(p) }
         .commands { CalliopeCommands(model: model, ui: ui, activity: activity) }
 
-        Settings { SettingsView() }
+        Settings { SettingsView().environment(activity) }
 
 
         .defaultSize(width: 640, height: 720)

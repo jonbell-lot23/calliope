@@ -44,7 +44,7 @@ enum Streaks {
     /// The run of qualifying days ending today, or ending yesterday while today hasn't counted yet:
     /// not having read yet today never breaks a streak.
     static func current(_ log: ActivityLog, today: Date = .now, calendar: Calendar = .current) -> Int {
-        var day = calendar.startOfDay(for: today)
+        var day = ReadingDay.day(of: today, calendar: calendar)
         if !qualifies(log.days[key(day, calendar: calendar)]) {
             guard let y = calendar.date(byAdding: .day, value: -1, to: day) else { return 0 }
             day = y
@@ -59,7 +59,7 @@ enum Streaks {
     }
 
     static func todayCounts(_ log: ActivityLog, today: Date = .now, calendar: Calendar = .current) -> Bool {
-        qualifies(log.days[key(today, calendar: calendar)])
+        qualifies(log.days[ReadingDay.key(today, calendar: calendar)])
     }
 
     static func longest(_ log: ActivityLog, calendar: Calendar = .current) -> Int {
@@ -141,7 +141,7 @@ final class ActivityStore {
             try? Data(stamp.utf8).write(to: migratedMarker, options: .atomic)
         }
         if let d = try? Data(contentsOf: cacheURL), let c = try? JSONDecoder.iso.decode(Cache.self, from: d),
-           c.fingerprint == journal.fingerprint() {
+           c.fingerprint == journal.fingerprint() + "@\(ReadingDay.endsAtHour)" {
             summary = c.summary
         } else {
             rebuild()
@@ -188,7 +188,8 @@ final class ActivityStore {
     func save() {
         guard cacheDirty else { return }
         cacheDirty = false
-        let c = Cache(fingerprint: journal.fingerprint(), summary: summary)
+        // The day boundary is part of the cache key: changing it rebuilds every day total.
+        let c = Cache(fingerprint: journal.fingerprint() + "@\(ReadingDay.endsAtHour)", summary: summary)
         if let d = try? JSONEncoder.iso.encode(c) { try? d.write(to: cacheURL, options: .atomic) }
     }
 
@@ -226,4 +227,11 @@ final class ActivityStore {
     }
 
     private func rebuild() { summary = ActivitySummary.build(Array(merged().values), device: device) }
+
+    /// Recounts every day, after the day boundary changed (Settings › Day ends at).
+    func recountDays() {
+        rebuild()
+        cacheDirty = true
+        save()
+    }
 }

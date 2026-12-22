@@ -18,13 +18,20 @@ enum TodayTimeline {
     static let joinGap = SittingSnapshot.joinGap
     static let minimumSeconds = SittingSnapshot.minimumSeconds
 
+    /// The reading day an instant falls in, start to end (4am to 4am by default).
+    static func bounds(_ day: Date, calendar c: Calendar) -> ClosedRange<Date> {
+        let start = ReadingDay.start(of: ReadingDay.day(of: day, calendar: c), calendar: c)
+        return start...(c.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400))
+    }
+
+    /// The visits of the reading day `day` falls in. A session belongs to the day it started in.
     static func visits(_ sessions: [ReadingSession], day: Date, now: Date = .now, calendar c: Calendar) -> [Visit] {
-        let dayStart = c.startOfDay(for: day)
-        guard let dayEnd = c.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
-        let today = sessions.filter { $0.end > dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
+        let b = bounds(day, calendar: c)
+        let dayStart = b.lowerBound, dayEnd = b.upperBound
+        let today = sessions.filter { $0.start >= dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         var out: [Visit] = []
         for s in today {
-            let start = max(s.start, dayStart), end = min(s.end, dayEnd)
+            let start = s.start, end = min(s.end, dayEnd)
             let title = s.bookTitle.map { [$0] } ?? []
             if var last = out.last, start.timeIntervalSince(last.end) < joinGap {
                 last.end = max(last.end, end)
@@ -38,7 +45,7 @@ enum TodayTimeline {
             }
         }
         out = out.filter { $0.seconds >= minimumSeconds }
-        if var last = out.last, c.isDate(now, inSameDayAs: dayStart), now.timeIntervalSince(last.end) < 90 {
+        if var last = out.last, b.contains(now), now.timeIntervalSince(last.end) < 90 {
             last.live = true
             last.end = max(last.end, now)
             out[out.count - 1] = last
@@ -46,16 +53,9 @@ enum TodayTimeline {
         return out
     }
 
-    /// 6am to midnight, stretched to whole hours to take in anything earlier.
-    static func range(_ visits: [Visit], day: Date, calendar c: Calendar) -> ClosedRange<Date> {
-        let dayStart = c.startOfDay(for: day)
-        var lo = c.date(byAdding: .hour, value: 6, to: dayStart)!
-        let hi = c.date(byAdding: .day, value: 1, to: dayStart)!
-        if let first = visits.map(\.start).min(), first < lo {
-            lo = c.dateInterval(of: .hour, for: first)?.start ?? first
-        }
-        return lo...hi
-    }
+    /// The whole reading day, boundary to boundary (4am to 4am by default), so late-night reading sits at the
+    /// right-hand end rather than wrapping.
+    static func range(_ visits: [Visit], day: Date, calendar c: Calendar) -> ClosedRange<Date> { bounds(day, calendar: c) }
 
     /// Where a time sits across a track `width` wide.
     static func x(_ t: Date, in r: ClosedRange<Date>, width: Double) -> Double {
@@ -72,12 +72,12 @@ enum TodayTimeline {
     }
 
     /// "4 sessions today · 37 min · longest 18 min", or a calm line for an empty day.
-    static func summary(_ visits: [Visit]) -> String {
-        guard !visits.isEmpty else { return "No reading yet today" }
+    static func summary(_ visits: [Visit], today: Bool = true) -> String {
+        guard !visits.isEmpty else { return today ? "No reading yet today" : "No reading that day" }
         let total = visits.reduce(0) { $0 + $1.seconds }
         let longest = visits.map(\.seconds).max() ?? 0
         let n = visits.count
-        var parts = ["\(n) \(n == 1 ? "session" : "sessions") today", minutes(total)]
+        var parts = ["\(n) \(n == 1 ? "session" : "sessions")" + (today ? " today" : ""), minutes(total)]
         if n > 1 { parts.append("longest " + minutes(longest)) }
         return parts.joined(separator: " · ")
     }
@@ -120,7 +120,7 @@ enum ReadingSpan {
         let first = days.filter { $0.value.seconds > 0 }.keys.compactMap { Streaks.date($0, calendar: c) }.min()
         guard let first,
               let a = c.dateInterval(of: .weekOfYear, for: first)?.start,
-              let b = c.dateInterval(of: .weekOfYear, for: today)?.start else { return 1 }
+              let b = c.dateInterval(of: .weekOfYear, for: ReadingDay.day(of: today, calendar: c))?.start else { return 1 }
         let n = (c.dateComponents([.weekOfYear], from: a, to: b).weekOfYear ?? 0) + 1
         return max(1, min(n, fitting))
     }

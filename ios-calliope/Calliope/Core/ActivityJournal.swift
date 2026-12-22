@@ -23,7 +23,8 @@ struct ActivityJournal: Sendable {
     /// session, so every line for one id lands in the same file.
     static func fileName(for s: ReadingSession) -> String {
         let tz = TimeZone(identifier: s.timeZone) ?? .current
-        return String(ActivityCalendar.key(s.start, tz).prefix(7)) + ".jsonl"
+        // Files go by calendar month (not reading day), so a session's file never changes.
+        return String(Streaks.key(s.start, calendar: ActivityCalendar.gregorian(tz)).prefix(7)) + ".jsonl"
     }
 
     var files: [URL] {

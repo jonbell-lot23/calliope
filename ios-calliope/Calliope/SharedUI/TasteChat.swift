@@ -278,7 +278,7 @@ final class TasteChat {
                          minutes: t?.minutes ?? 0, lastRead: a?.lastRead ?? state?.updatedAt,
                          listenShare: (t?.seconds ?? 0) > 0 ? (t!.listenSeconds / t!.seconds) : nil)
         }
-        let since = Streaks.key(calendar.date(byAdding: .day, value: -29, to: now) ?? now, calendar: calendar)
+        let since = ReadingDay.key(calendar.date(byAdding: .day, value: -29, to: now) ?? now, calendar: calendar)
         let recent = summary.days.filter { $0.key >= since }
         p.minutesLast30 = recent.values.reduce(0) { $0 + $1.seconds } / 60
         p.daysLast30 = recent.values.filter { $0.seconds >= 60 }.count

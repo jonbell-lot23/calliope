@@ -42,6 +42,9 @@ struct ReadingRecords: Equatable, Sendable {
     static func build(summary: ActivitySummary, log: ActivityLog, sittings: [Sitting] = [], today now: Date = .now,
                       calendar c: Calendar, finishedElsewhere: [FinishedElsewhere] = []) -> ReadingRecords {
         var r = ReadingRecords()
+        let instant = now
+        // Days are reading days (ending at 4am by default): work from the moment moved back by that much.
+        let now = ReadingDay.shift(instant)
         let todayKey = Streaks.key(now, calendar: c)
         let days = summary.days
         r.hasAnyReading = days.values.contains { $0.seconds > 0 }
@@ -64,12 +67,12 @@ struct ReadingRecords: Equatable, Sendable {
                                 current: (sittings.filter { $0.start >= startOfToday }.map(\.seconds).max() ?? 0) / 60,
                                 unit: .minutes, bestOn: longest.map { df.string(from: $0.start) }))
 
-        let streak = Double(Streaks.current(log, today: now, calendar: c))
+        let streak = Double(Streaks.current(log, today: instant, calendar: c))
         // The longest run that isn't the one going on now.
         var pastLog = log
         if streak > 0 {
             // The run ends today, or yesterday when today hasn't counted yet.
-            let end = Streaks.todayCounts(log, today: now, calendar: c) ? c.startOfDay(for: now)
+            let end = Streaks.todayCounts(log, today: instant, calendar: c) ? c.startOfDay(for: now)
                 : (c.date(byAdding: .day, value: -1, to: c.startOfDay(for: now)) ?? now)
             for i in 0..<Int(streak) {
                 if let d = c.date(byAdding: .day, value: -i, to: end) { pastLog.days[Streaks.key(d, calendar: c)] = nil }

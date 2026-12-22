@@ -329,7 +329,7 @@ final class ReadingSessionTests: XCTestCase {
         s.days = ["2026-12-20": .init(seconds: 600, words: 100, pages: 1), "2026-12-21": .init(seconds: 600, words: 200, pages: 2)]
         let lines = ActivityExport.csv([s]).split(separator: "\n")
         XCTAssertEqual(lines.count, 3)
-        XCTAssertTrue(lines[0].hasPrefix("session,day,start,end"))
+        XCTAssertTrue(lines[0].hasPrefix("session,reading_day,start,end"))
         XCTAssertTrue(lines[1].contains(",2026-12-20,"))
         XCTAssertTrue(lines[1].contains("\"Hello, \"\"World\"\"\""))
         XCTAssertTrue(lines[2].contains(",2026-12-21,"))

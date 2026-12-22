@@ -55,6 +55,8 @@ struct PhoneAppearance: ViewModifier {
 struct PhoneSettings: View {
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
     @AppStorage("sessionRing") private var sessionRing = true
+    @AppStorage(ReadingDay.key) private var dayEnds = ReadingDay.defaultHour
+    @Environment(ActivityStore.self) private var activity
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
@@ -63,6 +65,12 @@ struct PhoneSettings: View {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+                Section {
+                    Picker("Day ends at", selection: $dayEnds) {
+                        ForEach(ReadingDay.choices, id: \.self) { Text(ReadingDay.label($0)).tag($0) }
+                    }
+                    .onChange(of: dayEnds) { _, _ in activity.recountDays() }
+                } footer: { Text("Reading after midnight counts toward the day before, until this time.") }
                 Toggle("Session ring while reading", isOn: $sessionRing)
             }
             .navigationTitle("Settings")
