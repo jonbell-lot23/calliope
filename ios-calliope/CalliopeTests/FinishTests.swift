@@ -538,3 +538,52 @@ final class ReadingElsewhereTests: XCTestCase {
         XCTAssertFalse(r!.text.contains("Jan"))
     }
 }
+
+final class TodayTimelineTests: XCTestCase {
+    var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+    func at(_ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: h, minute: m))! }
+    func session(_ a: Date, _ b: Date, _ device: ActivityDevice = .mac, pages: Int = 0) -> ReadingSession {
+        var s = ReadingSession(id: UUID(), bookID: nil, bookTitle: "Book", device: device, mode: .read, start: a, end: b, timeZone: "UTC")
+        s.activeSeconds = b.timeIntervalSince(a); s.pagesAdvanced = pages
+        return s
+    }
+
+    func testTimeToX() {
+        let r = at(6)...at(24 - 1, 59)
+        XCTAssertEqual(TodayTimeline.x(at(6), in: r, width: 1000), 0)
+        XCTAssertEqual(TodayTimeline.x(at(15), in: r, width: 1000), 500, accuracy: 1)
+        XCTAssertEqual(TodayTimeline.x(at(5), in: r, width: 1000), 0)   // clamped
+    }
+
+    func testShortVisitsKeepAMinimumWidth() {
+        let v = TodayTimeline.Visit(start: at(9), end: at(9, 1), seconds: 60, pages: 0, books: [], devices: [.mac])
+        let f = TodayTimeline.frame(v, in: at(6)...cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: at(6)))!, width: 900)
+        XCTAssertEqual(f.width, 6)
+    }
+
+    func testOverlapAcrossDevicesMergesAndGlancesDrop() {
+        let s = [session(at(9), at(9, 20), .mac, pages: 5), session(at(9, 15), at(9, 30), .iphone, pages: 3),
+                 session(at(14), at(14, 0) + 10, .iphone),                     // a 10-second glance
+                 session(at(20), at(20, 10), .iphone)]
+        let v = TodayTimeline.visits(s, day: at(12), now: at(23), calendar: cal)
+        XCTAssertEqual(v.count, 2)
+        XCTAssertEqual(v[0].start, at(9)); XCTAssertEqual(v[0].end, at(9, 30))
+        XCTAssertEqual(v[0].pages, 8)
+        XCTAssertEqual(Set(v[0].devices), [.mac, .iphone])
+        XCTAssertEqual(TodayTimeline.summary(v), "2 sessions today · 45 min · longest 35 min")
+        XCTAssertEqual(TodayTimeline.summary([]), "No reading yet today")
+    }
+
+    func testEarlySessionStretchesTheTrack() {
+        let v = TodayTimeline.visits([session(at(4, 30), at(5))], day: at(12), now: at(23), calendar: cal)
+        XCTAssertEqual(TodayTimeline.range(v, day: at(12), calendar: cal).lowerBound, at(4))
+    }
+
+    func testYearGridStartsWithTheData() {
+        let days = ["2026-12-12": ActivityTotals(seconds: 600), "2026-12-21": ActivityTotals(seconds: 300)]
+        let w = ReadingSpan.weeks(days: days, today: at(12), calendar: cal, fitting: 60)
+        XCTAssertTrue((2...3).contains(w))
+        XCTAssertEqual(ReadingSpan.weeks(days: days, today: at(12), calendar: cal, fitting: 1), 1)
+        XCTAssertEqual(ReadingSpan.weeks(days: [:], today: at(12), calendar: cal, fitting: 60), 1)
+    }
+}

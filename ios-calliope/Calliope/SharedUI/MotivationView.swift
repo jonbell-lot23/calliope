@@ -26,10 +26,21 @@ struct MotivationView<Export: View>: View {
         let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
             Hero(r: r)
+            VStack(alignment: .leading, spacing: 14) {
+                Heading("Today", detail: nil)
+                TodayTrack(sessions: activity.sessions, calendar: Self.calendar)
+            }
             // This year's books, in Calliope and elsewhere (Apple Books, paper).
-            HStack(alignment: .firstTextBaseline, spacing: gutter * 1.5) {
-                YearCount(value: books.started, label: "started in \(String(year))")
-                YearCount(value: books.finished, label: "finished in \(String(year))")
+            // Side by side where they fit; one under the other on a phone.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: gutter * 1.5) {
+                    YearCount(value: books.started, label: "started in \(String(year))")
+                    YearCount(value: books.finished, label: "finished in \(String(year))")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    YearCount(value: books.started, label: "started in \(String(year))")
+                    YearCount(value: books.finished, label: "finished in \(String(year))")
+                }
             }
             VStack(alignment: .leading, spacing: 14) {
                 Heading("Your records", detail: r.hasAnyReading ? "Each bar is how close you are today, this week or this year." : nil)
@@ -39,17 +50,13 @@ struct MotivationView<Export: View>: View {
                 }
             }
             VStack(alignment: .leading, spacing: 14) {
-                Heading("A year of reading", detail: daysReadLine)
-                // The whole year where it fits; on a phone it scrolls, ending at today.
-                // Where it fits, the squares grow (up to 20pt) so the year runs the full width of the page.
-                let fill = yearWidth > 0 ? min(20, (yearWidth - ActivityHeatmap.gap * 52) / 53) : 11
-                ViewThatFits(in: .horizontal) {
-                    ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53, cell: max(11, fill))
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53)
-                    }
-                    .defaultScrollAnchor(.trailing)
-                }
+                // From the week of the first day read to now (the most recent weeks that fit, once there are
+                // more): no empty months before you started. Few weeks get bigger squares, up to 26pt.
+                let fits = max(1, Int((max(yearWidth, 200) + ActivityHeatmap.gap) / (11 + ActivityHeatmap.gap)))
+                let weeks = ReadingSpan.weeks(days: activity.summary.days, calendar: Self.calendar, fitting: fits)
+                let cell = yearWidth > 0 ? min(26, max(11, (yearWidth - ActivityHeatmap.gap * CGFloat(weeks - 1)) / CGFloat(weeks))) : 11
+                Heading(weeks >= 26 ? "This year" : "Every day so far", detail: daysReadLine)
+                ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: weeks, cell: cell)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { yearWidth = $0 }
             }
@@ -69,8 +76,12 @@ struct MotivationView<Export: View>: View {
 
     private var daysReadLine: String {
         let year = Self.calendar.component(.year, from: .now)
-        let n = activity.summary.days.filter { $0.key.hasPrefix("\(year)-") && $0.value.seconds >= 60 }.count
-        return n == 0 ? "Every day you read lights up a square." : "\(n) \(n == 1 ? "day" : "days") with reading in \(year)."
+        let read = activity.summary.days.filter { $0.key.hasPrefix("\(year)-") && $0.value.seconds >= 60 }
+        let n = read.count
+        guard n > 0 else { return "Every day you read lights up a square." }
+        let first = read.keys.compactMap { Streaks.date($0, calendar: Self.calendar) }.min()
+        let f = DateFormatter(); f.calendar = Self.calendar; f.dateFormat = "d MMM"
+        return "\(n) \(n == 1 ? "day" : "days") with reading" + (first.map { " since you started on \(f.string(from: $0))." } ?? " in \(year).")
     }
 }
 
@@ -403,7 +414,7 @@ private struct YearCount: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text("\(value)").font(.system(size: 34, weight: .semibold, design: .serif)).monospacedDigit()
             Text((value == 1 ? "book " : "books ") + label).font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .combine)
     }
