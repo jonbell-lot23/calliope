@@ -16,11 +16,14 @@ struct MacTaste: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Your taste").font(.system(size: 30, weight: .semibold, design: .serif))
                     Spacer()
-                    if !chat.messages.isEmpty {
-                        Button("New conversation") { chat.reset() }
-                            .buttonStyle(.link).font(.callout)
+                    HStack(spacing: 14) {
+                        TasteMemoryButton(chat: chat)
+                        Button { chat.reset() } label: { Label("New chat", systemImage: "square.and.pencil") }
                             .keyboardShortcut("n", modifiers: [.command, .shift])
+                            .help("New chat (⇧⌘N)")
+                            .disabled(chat.messages.isEmpty)
                     }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).font(.title3)
                 }
                 .frame(width: grid.measure)
                 .offset(x: grid.textX - grid.margin)

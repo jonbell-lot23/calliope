@@ -74,6 +74,11 @@ final class TasteChat {
         session = nil
     }
 
+    #if DEBUG
+    /// For snapshots: a conversation without a model.
+    func showForPreview(_ m: [Message], engine: Engine = .cloud) { messages = m; self.engine = engine; loaded = true }
+    #endif
+
     func reset() {
         task?.cancel()
         messages = []
@@ -121,16 +126,32 @@ final class TasteChat {
 
     // MARK: talking to the model
 
+    static let downloading = "Apple Intelligence is still downloading on this device. Taste can answer once it's finished (Settings › Apple Intelligence & Siri shows the progress)."
+
+    /// Looks again when nothing could answer, e.g. once Apple Intelligence has finished downloading.
+    func recheck() {
+        guard case .unavailable = engine, !busy else { return }
+        engine = Self.bestEngine()
+    }
+
     private static func bestEngine() -> Engine {
         if #available(iOS 27.0, macOS 27.0, *), Entitlements.has(Entitlements.privateCloudCompute) {
             let cloud = PrivateCloudComputeLanguageModel()
-            if case .available = cloud.availability, !cloud.quotaUsage.isLimitReached { return .cloud }
+            if case .available = cloud.availability, !cloud.quotaUsage.isLimitReached {
+                // Private Cloud Compute still checks every request with Apple Intelligence's on-device safety
+                // model; until that has downloaded, every request fails (LanguageModelError -1).
+                switch SystemLanguageModel.default.availability {
+                case .unavailable(.modelNotReady): return .unavailable(downloading)
+                case .unavailable(.appleIntelligenceNotEnabled): return .unavailable("Turn on Apple Intelligence in Settings to talk about your taste.")
+                default: return .cloud
+                }
+            }
         }
         if #available(iOS 26.0, macOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available: return .device
             case .unavailable(.appleIntelligenceNotEnabled): return .unavailable("Turn on Apple Intelligence in Settings to talk about your taste.")
-            case .unavailable(.modelNotReady): return .unavailable("Apple's model is still downloading. Try again in a little while.")
+            case .unavailable(.modelNotReady): return .unavailable(downloading)
             case .unavailable: return .unavailable("This device can't run Apple's model.")
             }
         }
@@ -205,7 +226,29 @@ final class TasteChat {
             default: break
             }
         }
-        return "The model couldn't answer: \(error.localizedDescription)"
+        if needsLocalModel(error) { return downloading }
+        let ns = error as NSError
+        if ns.domain.contains("LanguageModelError") || ns.domain.contains("PrivateCloudCompute") {
+            return "Apple's model couldn't answer just now. Try again in a moment, or start a new conversation."
+        }
+        return "Apple's model couldn't answer just now (\(error.localizedDescription)). Try again in a moment."
+    }
+
+    /// The failure underneath is the on-device safety model not being there yet.
+    private static func needsLocalModel(_ error: Error) -> Bool {
+        var stack: [NSError] = [error as NSError]
+        var seen = 0
+        while let e = stack.popLast(), seen < 20 {
+            seen += 1
+            let text = e.localizedDescription + " " + ((e.userInfo[NSDebugDescriptionErrorKey] as? String) ?? "")
+            if text.contains("required resources are unavailable") || text.contains("does not contain metadata") { return true }
+            if let u = e.userInfo[NSUnderlyingErrorKey] as? NSError { stack.append(u) }
+            if let many = e.userInfo[NSMultipleUnderlyingErrorsKey] as? [NSError] { stack.append(contentsOf: many) }
+        }
+        if #available(iOS 26.0, macOS 26.0, *), case .unavailable(.modelNotReady) = SystemLanguageModel.default.availability {
+            return true
+        }
+        return false
     }
 
     // MARK: what the profile is made of
@@ -261,116 +304,80 @@ struct RememberTool: Tool {
 
 // MARK: - The page
 
-/// Talk about your taste: the conversation at the reading measure, starters when it's empty, the question
-/// field at the foot. The platform wraps it in its own page (grid, title, close).
+/// A plain chat: big bubbles, your messages on the right, a few suggestions when it's empty, the field at the
+/// foot. Everything else (what it remembers) is one button away. The platform adds its title and close.
 struct TasteChatView: View {
     @Bindable var chat: TasteChat
-    /// The width text is set to; nil fills the space.
+    /// The width the conversation is set to; nil fills the space.
     var measure: CGFloat?
     var gutter: CGFloat = 20
     @State private var draft = ""
     @FocusState private var focused: Bool
 
+    #if os(macOS)
+    private let textSize: CGFloat = 17
+    #else
+    private let textSize: CGFloat = 18
+    #endif
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: gutter) {
-                        header
-                        if chat.messages.isEmpty { starters }
-                        ForEach(chat.messages) { MessageRow(message: $0, busy: chat.busy && $0.id == chat.messages.last?.id) }
+                    VStack(alignment: .leading, spacing: 14) {
+                        if chat.messages.isEmpty { empty }
+                        ForEach(chat.messages) { m in
+                            TasteBubble(message: m, busy: chat.busy && m.id == chat.messages.last?.id, size: textSize)
+                        }
                         Color.clear.frame(height: 1).id("end")
                     }
-                    .frame(maxWidth: measure ?? .infinity, alignment: .leading)
+                    .frame(maxWidth: measure ?? .infinity)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, gutter)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: chat.messages.last?.text) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: chat.messages.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("end", anchor: .bottom) } }
             }
-            composer
-                .frame(maxWidth: measure ?? .infinity)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+            VStack(spacing: 8) {
+                if case .unavailable(let why) = chat.engine {
+                    Text(why).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                composer
+            }
+            .frame(maxWidth: measure ?? .infinity)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
         }
         .tint(Theme.accent)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(chat.groundingLine).font(.callout).foregroundStyle(.secondary)
-            remembered
-            HStack(spacing: 6) {
-                Circle().fill(dot).frame(width: 6, height: 6)
-                Text(engineLine).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .padding(.bottom, 4)
-    }
-
-    @State private var showingNotes = false
-
-    /// "Remembers 6 things you've told it", which opens to the notes, each one forgettable.
-    @ViewBuilder private var remembered: some View {
-        let notes = chat.memory.current
-        if notes.isEmpty {
-            Text("Tell it what you love, what you can't stand, what you're in the mood for. It remembers.")
-                .font(.callout).foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Button { withAnimation(.easeOut(duration: 0.2)) { showingNotes.toggle() } } label: {
-                    HStack(spacing: 4) {
-                        Text("Remembers \(notes.count) \(notes.count == 1 ? "thing" : "things") you've told it")
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(showingNotes ? 90 : 0))
-                    }
-                    .font(.callout)
-                }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                if showingNotes {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(notes) { n in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("•").foregroundStyle(.secondary)
-                                Text(n.text).font(.system(.callout, design: .serif)).frame(maxWidth: .infinity, alignment: .leading)
-                                Button { chat.forget(n.id) } label: { Image(systemName: "xmark").font(.caption2.weight(.semibold)) }
-                                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                                    .accessibilityLabel("Forget this")
-                            }
-                        }
-                    }
-                    .padding(.leading, 2)
-                }
+        .task {
+            // While nothing can answer (Apple Intelligence downloading), look again now and then.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                chat.recheck()
             }
         }
     }
 
-    private var dot: Color {
-        switch chat.engine { case .cloud: Theme.accent; case .device: .secondary; case .unavailable: .red.opacity(0.7) }
-    }
-
-    private var engineLine: String {
-        switch chat.engine {
-        case .cloud: "Private Cloud Compute · only what it remembers is kept"
-        case .device: "On-device model · only what it remembers is kept"
-        case .unavailable(let why): why
-        }
-    }
-
-    private var starters: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(TasteChat.starters, id: \.self) { s in
-                Button {
-                    // "Here's what I look for…" is the start of something to say, not a question.
-                    if s.hasSuffix("…") { draft = String(s.dropLast()) + " "; focused = true } else { chat.send(s) }
-                } label: {
-                    Text(s).font(.system(.body, design: .serif)).multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10).padding(.horizontal, 14)
-                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("What are you in the mood to read?")
+                .font(.system(size: textSize + 9, weight: .semibold, design: .serif))
+                .padding(.top, gutter * 2)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(TasteChat.starters, id: \.self) { s in
+                    Button {
+                        // "Here's what I look for…" starts something to say, not a question.
+                        if s.hasSuffix("…") { draft = String(s.dropLast()) + " "; focused = true } else { chat.send(s) }
+                    } label: {
+                        Text(s).font(.system(size: textSize - 1)).multilineTextAlignment(.leading)
+                            .padding(.vertical, 10).padding(.horizontal, 16)
+                            .background(Theme.card, in: Capsule())
+                            .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!usable)
                 }
-                .buttonStyle(.plain)
-                .disabled(!usable)
             }
         }
     }
@@ -381,19 +388,18 @@ struct TasteChatView: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Ask about your taste", text: $draft, axis: .vertical)
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("Message", text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(.body, design: .serif))
-                .lineLimit(1...5)
+                .font(.system(size: textSize))
+                .lineLimit(1...6)
                 .focused($focused)
                 .onSubmit(send)
-                .padding(.vertical, 10).padding(.horizontal, 14)
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 6)
                 .disabled(!usable)
             Button(action: send) {
-                Image(systemName: "arrow.up").font(.body.weight(.semibold))
-                    .frame(width: 34, height: 34)
+                Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
+                    .frame(width: 32, height: 32)
                     .background(canSend ? Theme.accent : Color.secondary.opacity(0.25), in: Circle())
                     .foregroundStyle(.white)
             }
@@ -402,6 +408,9 @@ struct TasteChatView: View {
             .keyboardShortcut(.return, modifiers: .command)
             .accessibilityLabel("Send")
         }
+        .padding(.leading, 18).padding(.trailing, 7).padding(.vertical, 7)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.primary.opacity(0.1)))
         .onAppear { focused = true }
     }
 
@@ -414,30 +423,77 @@ struct TasteChatView: View {
     }
 }
 
-private struct MessageRow: View {
+/// What it remembers, one button away: a list with a way to forget each.
+struct TasteMemoryButton: View {
+    @Bindable var chat: TasteChat
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: { Label("Memory", systemImage: "brain") }
+            .help("What it remembers about your taste")
+            .popover(isPresented: $showing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("What it remembers").font(.headline)
+                    let notes = chat.memory.current
+                    if notes.isEmpty {
+                        Text("Nothing yet. Tell it what you love, or what you can't stand.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(notes) { n in
+                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                        Text(n.text).frame(maxWidth: .infinity, alignment: .leading)
+                                        Button { chat.forget(n.id) } label: { Image(systemName: "xmark.circle.fill") }
+                                            .buttonStyle(.plain).foregroundStyle(.secondary)
+                                            .accessibilityLabel("Forget")
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 320)
+                    }
+                }
+                .padding(18)
+                .frame(width: 340)
+                .presentationCompactAdaptation(.sheet)
+            }
+    }
+}
+
+struct TasteBubble: View {
     let message: TasteChat.Message
     let busy: Bool
+    let size: CGFloat
 
     var body: some View {
         switch message.role {
         case .me:
-            Text(message.text)
-                .font(.system(.body, design: .serif).italic())
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) { Rectangle().fill(Theme.accent.opacity(0.6)).frame(width: 2) }
-                .textSelection(.enabled)
-        case .calliope:
-            if message.text.isEmpty && busy {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(Self.rendered(message.text))
-                    .font(.system(.body, design: .serif))
-                    .lineSpacing(4)
-                    .foregroundStyle(message.failed ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Spacer(minLength: 60)
+                Text(message.text)
+                    .font(.system(size: size))
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 11).padding(.horizontal, 16)
+                    .background(Theme.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .textSelection(.enabled)
+            }
+        case .calliope:
+            HStack {
+                Group {
+                    if message.text.isEmpty && busy {
+                        ProgressView().controlSize(.small).padding(.vertical, 4)
+                    } else {
+                        Text(Self.rendered(message.text))
+                            .font(.system(size: size, design: .serif))
+                            .lineSpacing(4)
+                            .foregroundStyle(message.failed ? .secondary : .primary)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.vertical, 12).padding(.horizontal, 16)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                Spacer(minLength: 40)
             }
         }
     }

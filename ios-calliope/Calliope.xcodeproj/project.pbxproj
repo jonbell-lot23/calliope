@@ -23,6 +23,7 @@
 		1FB3FD051DCFCE8EA48B6FD1 /* TextRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7916695A2267ED9B3A63CD /* TextRegressionTests.swift */; };
 		20E9C5137302F4D652848F10 /* ReaderChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7D5197E21E50811BAFA02C /* ReaderChrome.swift */; };
 		22CB18405BA8AFDAECCBDEC1 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
+		24A263D1F57BF95F8D12E92B /* TasteSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */; };
 		25F55A2C7C245F11E037ADA7 /* TastePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F956CE1680E8303AB2304CB0 /* TastePage.swift */; };
 		2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280D252A169E599705AEF1FA /* ContentView.swift */; };
 		2ABAF9D2F9E214ACC3C70EAE /* ReaderSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E1A32EED340E56D923112C /* ReaderSessionTests.swift */; };
@@ -146,6 +147,7 @@
 		D8115223E5A37A82FF96E437 /* ReaderSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E568DD9F238F6CF72849C818 /* ReaderSession.swift */; };
 		DB39E41C3EC0C9C0C059D56C /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C4FA776A99FFAC82C449FB6D /* sample.pdf */; };
 		DC597FEF7917F1A7710C8679 /* TextQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718F60594C9A8C98F244D7F2 /* TextQuality.swift */; };
+		DE08B3C9ECEFE71673AE6211 /* TasteSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */; };
 		E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0969F9CDFDB1B895736B107B /* Transcript.swift */; };
 		E2C398735CAB7BC0A7A1D575 /* ChapterTimes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57356D0529266DBCB58609AF /* ChapterTimes.swift */; };
 		E4E429BF0DB5EBD68D9359AB /* PhoneTaste.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2E7B99A1BAB33BC947793D /* PhoneTaste.swift */; };
@@ -201,6 +203,7 @@
 		223AC70B711A4482A2513F9E /* CalliopeMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CalliopeMac.entitlements; sourceTree = "<group>"; };
 		2615DC2D1A7C320C19FA78F9 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		264C6D4F234DAC380C21138F /* TransitionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitionRecorder.swift; sourceTree = "<group>"; };
+		2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteSnapshotTests.swift; sourceTree = "<group>"; };
 		280D252A169E599705AEF1FA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		283BC8F80D19F912608F02FB /* sample.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = sample.pdf; sourceTree = "<group>"; };
 		2AEDFD0A9B2432FBC503F1A5 /* SessionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionState.swift; sourceTree = "<group>"; };
@@ -339,6 +342,7 @@
 				FE142368F7156FF40A696383 /* SyncTests.swift */,
 				7C47A726475FD921C00D6B10 /* TasteMemoryTests.swift */,
 				771DAFCD23B960C66290A544 /* TasteProfileTests.swift */,
+				2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */,
 				9B7916695A2267ED9B3A63CD /* TextRegressionTests.swift */,
 				DFF8FA4C8A403BE5945AFB7F /* Fixtures */,
 			);
@@ -755,6 +759,7 @@
 				A8F911801AB8BDB3CD8FD32D /* SyncTests.swift in Sources */,
 				FE8B4EADAD9772CA65318B71 /* TasteMemoryTests.swift in Sources */,
 				84D8516580760F6641EBF0DB /* TasteProfileTests.swift in Sources */,
+				24A263D1F57BF95F8D12E92B /* TasteSnapshotTests.swift in Sources */,
 				1FB3FD051DCFCE8EA48B6FD1 /* TextRegressionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -774,6 +779,7 @@
 				4E4BE3487880681248F018A2 /* SyncTests.swift in Sources */,
 				08383220A3743EF89563BADE /* TasteMemoryTests.swift in Sources */,
 				620F57D387F7166E7D5AC36E /* TasteProfileTests.swift in Sources */,
+				DE08B3C9ECEFE71673AE6211 /* TasteSnapshotTests.swift in Sources */,
 				4395191E21A18A8477F3A478 /* TextRegressionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

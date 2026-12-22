@@ -18,8 +18,10 @@ struct PhoneTaste: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                    if !chat.messages.isEmpty {
-                        ToolbarItem(placement: .cancellationAction) { Button("New") { chat.reset() } }
+                    ToolbarItem(placement: .cancellationAction) { TasteMemoryButton(chat: chat) }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { chat.reset() } label: { Label("New chat", systemImage: "square.and.pencil") }
+                            .disabled(chat.messages.isEmpty)
                     }
                 }
         }
