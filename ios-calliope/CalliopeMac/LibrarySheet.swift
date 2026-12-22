@@ -9,39 +9,50 @@ struct LibraryView: View {
     @Environment(ActivityStore.self) private var activity
 
     var body: some View {
+        // One screen, nothing to scroll: the book you're reading on the left; on the right, big covers of
+        // what's current and what's next, and a box to ask. Past reading (Read, finished, everything else in
+        // Calliope) isn't shown here; its views stay in this file for later.
         GeometryReader { g in
-        let grid = MacGrid(size: g.size)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 44) {
+            let grid = MacGrid(size: g.size)
+            VStack(alignment: .leading, spacing: 28) {
                 header
-                LibraryHero(current: current)
-                let others = readingNow.filter { $0.id != current?.id }
-                if !others.isEmpty { RecentGrid(books: others) }
-                if let plan = model.readingPlan, !plan.next.isEmpty { UpNext(items: plan.next) }
-                if !otherBooks.isEmpty { InCalliope(books: otherBooks) }
-                ReadShelf()
-                if !model.downloadableBooks.isEmpty { hosted }
+                LibraryHero(current: current, upcoming: upcoming, height: g.size.height - grid.margin * 2 - 28 - 64)
             }
             .padding(.horizontal, grid.margin)
             .padding(.top, grid.margin + 28)
             .padding(.bottom, grid.margin)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .environment(\.macGrid, grid)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
     }
 
-    /// The book you're reading: the one open (or on Home), else the most recent from Reading now.
-    private var current: Book? {
-        (model.session?.book).flatMap { b in model.isFinished(b.id) ? nil : b } ?? readingNow.first
+    /// What's current and what's next, in order: other books in progress, then books pinned On my mind,
+    /// then the reading plan's Up next, each once.
+    private var upcoming: [ShelfItem] {
+        var out: [ShelfItem] = [], seen = Set<String>()
+        func key(_ t: String) -> String { MindList.key(title: t, author: "") }
+        if let c = current { seen.insert(key(c.title)) }
+        for b in readingNow where seen.insert(key(b.title)).inserted { out.append(ShelfItem(title: b.title, author: b.author, book: b, upNext: false)) }
+        for p in model.mind.pins where seen.insert(key(p.title)).inserted {
+            let b = model.store.books.first { key($0.title) == key(p.title) }
+            out.append(ShelfItem(title: p.title, author: p.author, book: b, upNext: true))
+        }
+        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+            out.append(ShelfItem(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store), upNext: true))
+        }
+        return out
     }
+
+    /// The book you're reading: the one most recently read on any device (this Mac's reading, or a place
+    /// saved on the other device), not just whichever happens to be open here.
+    private var current: Book? { readingNow.first }
 
     /// Reading now: books in progress (started, not finished) or read lately, plus the plan's Now books,
     /// most recently read first, each once.
     private var readingNow: [Book] {
         func when(_ b: Book) -> Date {
-            [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, b.lastOpenedAt, model.store.states[b.id]?.updatedAt]
+            [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, model.syncSeen[b.id]?.date, model.store.states[b.id]?.updatedAt]
                 .compactMap { $0 }.max() ?? .distantPast
         }
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: model.store)?.id })
@@ -408,10 +419,21 @@ private struct RecentCover: View {
 
 // MARK: Hero
 
-/// The top of the Library: the book you're reading on the left, large, as on Home; on the right, the books
-/// you've chosen to keep on your mind, and a box to ask what to read next.
+/// A book on the right of the Library: one in progress, or one coming up.
+struct ShelfItem: Identifiable {
+    var title: String
+    var author: String
+    var book: Book?
+    var upNext: Bool
+    var id: String { MindList.key(title: title, author: "") }
+}
+
+/// The Library: the book you're reading on the left, large, as on Home; on the right, big covers of what's
+/// current and coming up, as many as fit without scrolling, and a box to ask what to read next.
 private struct LibraryHero: View {
     let current: Book?
+    let upcoming: [ShelfItem]
+    let height: CGFloat
     @Environment(\.macGrid) private var grid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
@@ -419,12 +441,11 @@ private struct LibraryHero: View {
     @State private var hover = false
 
     var body: some View {
-        let leftCols = grid.columns >= 16 ? 6 : 3
+        let leftCols = grid.columns >= 16 ? 5 : 3
         HStack(alignment: .top, spacing: grid.gutter) {
             VStack(alignment: .leading, spacing: 14) {
                 if let b = current {
-                    // As big as Home's, but short enough that Keep reading stays on screen.
-                    let w = min(grid.width(1, leftCols - 1), grid.size.height * 0.5 / 1.5)
+                    let w = min(grid.width(1, leftCols), (height - 150) / 1.5)
                     Button { ui.open(b.id, model: model) } label: {
                         CoverView(book: b)
                             .frame(width: w, height: w * 1.5)
@@ -434,9 +455,10 @@ private struct LibraryHero: View {
                     .buttonStyle(.plain)
                     .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
                     .help("Open \(b.title)")
+                    .contextMenu { MindButton(title: b.title, author: b.author) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(b.title).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(3)
-                        if !b.author.isEmpty { Text(b.author).foregroundStyle(.secondary) }
+                        Text(b.title).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(2)
+                        if !b.author.isEmpty { Text(b.author).foregroundStyle(.secondary).lineLimit(1) }
                         Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
                     }
                     .frame(width: w, alignment: .leading)
@@ -445,71 +467,95 @@ private struct LibraryHero: View {
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                 } else {
-                    Text("Nothing on the go. Pick a book below to start.").foregroundStyle(.secondary)
+                    Text("Nothing on the go. Pick a book on the right to start.").foregroundStyle(.secondary)
                 }
             }
-            .frame(width: grid.width(1, leftCols), alignment: .leading)
+            .frame(width: grid.width(1, leftCols), alignment: .topLeading)
 
-            VStack(alignment: .leading, spacing: 18) {
-                Text("On my mind").font(.system(.title2, design: .serif).weight(.semibold))
-                if model.mind.pins.isEmpty {
-                    Text("Right-click a book to keep it on your mind.").foregroundStyle(.secondary)
-                } else {
-                    let per = grid.columns >= 16 ? 4 : 3
-                    let w = (grid.width(leftCols + 1, grid.columns) - grid.gutter * CGFloat(per - 1)) / CGFloat(per)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(min(w, grid.width(1, 2))), spacing: grid.gutter, alignment: .top), count: per),
+            GeometryReader { g in
+                let fit = Self.fit(count: upcoming.count, width: g.size.width, height: g.size.height - 64, gap: grid.gutter)
+                VStack(alignment: .leading, spacing: 0) {
+                    if upcoming.isEmpty {
+                        Text("Right-click a book to keep it on your mind; your next books appear here.").foregroundStyle(.secondary)
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(fit.width), spacing: grid.gutter, alignment: .top), count: max(1, fit.columns)),
                               alignment: .leading, spacing: grid.gutter) {
-                        ForEach(model.mind.pins) { MindCover(pin: $0, width: min(w, grid.width(1, 2))) }
+                        ForEach(upcoming.prefix(fit.capacity)) { ShelfCover(item: $0, width: fit.width) }
+                    }
+                    Spacer(minLength: 0)
+                    AskBox(question: $question) {
+                        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !q.isEmpty else { return }
+                        model.tasteQuestion = q
+                        question = ""
+                        ui.openTaste()
                     }
                 }
-                AskBox(question: $question) {
-                    let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !q.isEmpty else { return }
-                    model.tasteQuestion = q
-                    question = ""
-                    ui.openTaste()
-                }
-                .frame(maxWidth: grid.width(leftCols + 1, grid.columns))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: height)
         }
+    }
+
+    /// The biggest covers that fit the space with everything showing; if they can't all fit at a sensible
+    /// size, as many as fit.
+    static func fit(count: Int, width: CGFloat, height: CGFloat, gap: CGFloat) -> (columns: Int, width: CGFloat, capacity: Int) {
+        let label: CGFloat = 22
+        // Every arrangement that shows them all: take the one with the biggest covers.
+        var all: (columns: Int, width: CGFloat, capacity: Int)?
+        for cols in 1...7 {
+            let rows = Int((Double(max(count, 1)) / Double(cols)).rounded(.up))
+            let w = min((width - gap * CGFloat(cols - 1)) / CGFloat(cols),
+                        ((height - gap * CGFloat(rows - 1)) / CGFloat(rows) - label) / 1.5)
+            if w >= 110, w > (all?.width ?? 0) { all = (cols, w, cols * rows) }
+        }
+        if let all { return all }
+        // Too many to show at a good size: covers of about 130pt, as many as fit.
+        let cols = max(1, Int((width + gap) / (130 + gap)))
+        let w = (width - gap * CGFloat(cols - 1)) / CGFloat(cols)
+        let rows = max(1, Int((height + gap) / (w * 1.5 + label + gap)))
+        return (cols, min(w, ((height - gap * CGFloat(rows - 1)) / CGFloat(rows) - label) / 1.5), cols * rows)
     }
 }
 
-/// One pinned book: its cover (from Calliope, the plan or the Read shelf), the percentage if started.
-private struct MindCover: View {
-    let pin: MindPin
+/// A big cover on the right: just the cover, with a small percentage or "Up next".
+private struct ShelfCover: View {
+    let item: ShelfItem
     let width: CGFloat
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var hover = false
 
     var body: some View {
-        let book = model.store.books.first { MindList.key(title: $0.title, author: "") == MindList.key(title: pin.title, author: "") }
+        let book = item.book
         VStack(alignment: .trailing, spacing: 6) {
             Group {
                 if let book { CoverView(book: book) } else {
-                    PlanCover(title: pin.title, author: pin.author, book: nil, size: CGSize(width: width, height: width * 1.5))
+                    PlanCover(title: item.title, author: item.author, book: nil, size: CGSize(width: width, height: width * 1.5))
                 }
             }
             .frame(width: width, height: width * 1.5)
-            .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
-            if let book, PlaceSync.hasRealProgress(model.store.states[book.id]) {
-                Text(PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[book.id], book: book)))
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-            }
+            .shadow(color: .black.opacity(hover ? 0.22 : 0.12), radius: hover ? 10 : 5, y: 3)
+            .scaleEffect(hover ? 1.015 : 1)
+            Text(badge).font(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .onTapGesture { if let book { ui.open(book.id, model: model) } }
-        .help(pin.title)
+        .help(item.title)
         .contextMenu {
             if let book { Button("Open") { ui.open(book.id, model: model) } }
-            MindButton(title: pin.title, author: pin.author)
-            if let i = model.mind.pins.firstIndex(of: pin), i > 0 {
+            MindButton(title: item.title, author: item.author)
+            if let i = model.mind.pins.firstIndex(where: { $0.id == MindList.key(title: item.title, author: item.author) || MindList.key(title: $0.title, author: "") == item.id }), i > 0 {
                 Button("Move to Front") { withAnimation { model.moveMind(from: [i], to: 0) } }
             }
         }
+    }
+
+    private var badge: String {
+        if let book = item.book, PlaceSync.hasRealProgress(model.store.states[book.id]) {
+            return PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[book.id], book: book))
+        }
+        return item.upNext ? "Up next" : ""
     }
 }
 

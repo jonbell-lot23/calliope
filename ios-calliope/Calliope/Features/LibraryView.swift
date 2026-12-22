@@ -116,51 +116,36 @@ struct LibraryView: View {
                     if matches.isEmpty { ContentUnavailableView.search(text: q) }
                     else { shelf("Matching", matches) }
                 } else {
-                    // The book you're reading, the books on your mind, a box to ask what's next; then the rest.
-                    let current = (model.session?.book).flatMap { model.isFinished($0.id) ? nil : $0 } ?? now.first
+                    // The book you're reading, then big covers of what's current and coming up, and a box to ask.
+                    // Past reading (Read, finished, the rest of Calliope) isn't shown here for now; search finds it.
+                    let current = now.first
                     if let current { hero(current) }
-                    mindRow
+                    let next = upcoming(after: current, now: now)
+                    if !next.isEmpty {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)],
+                                  alignment: .leading, spacing: 18) {
+                            ForEach(next) { item in
+                                if let b = item.book { tile(b, width: nil) } else {
+                                    VStack(alignment: .trailing, spacing: 6) {
+                                        TypeCover(title: item.title, author: item.author)
+                                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                            .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+                                        Text("Up next").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .contextMenu { mindToggle(item.title, item.author) }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Long-press a book to keep it on your mind; your next books appear here.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     AskLine(question: $question) {
                         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !q.isEmpty else { return }
                         model.tasteQuestion = q
                         question = ""
                         showingTaste = true
-                    }
-                    let alsoReading = now.filter { $0.id != current?.id }
-                    if !alsoReading.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .firstTextBaseline) {
-                                title("Also reading")
-                                Spacer()
-                                if model.readingPlan != nil {
-                                    Button { showPlan = true } label: { Image(systemName: "info.circle") }
-                                        .accessibilityLabel("Reading plan")
-                                }
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(alignment: .top, spacing: 16) {
-                                    ForEach(alsoReading) { tile($0, width: 120) }
-                                }
-                                .padding(.horizontal, 20)
-                            }
-                            .padding(.horizontal, -20)
-                        }
-                    }
-                    if let plan = model.readingPlan {
-                        let next = plan.next.compactMap { ReadingPlan.book(for: $0, in: store) }.filter { b in !now.contains { $0.id == b.id } }
-                        if !next.isEmpty { shelf("Up next", next) }
-                    }
-                    let shown = Set((model.readingPlan?.next ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
-                    let others = rest.filter { !shown.contains($0.id) }
-                    if !others.isEmpty { shelf(now.isEmpty ? "Books" : "Also in Calliope", others) }
-                    PhoneReadShelf(root: model.cloud?.root, finished: model.finishedBooks) { AnyView(tile($0, width: nil)) }
-                    if !model.downloadableBooks.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            title("Ready to download")
-                            ForEach(model.downloadableBooks) { CatalogRow(book: $0) }
-                            Text("Downloads keep going if you lock the phone.").font(.caption).foregroundStyle(.secondary)
-                        }
                     }
                 }
             }
@@ -177,7 +162,7 @@ struct LibraryView: View {
     private var readingNow: [Book] {
         let store = model.store
         func when(_ b: Book) -> Date {
-            [model.activity?.lastRead(b.id), model.syncSeen[b.id]?.date, b.lastOpenedAt, store.states[b.id]?.updatedAt]
+            [model.activity?.lastRead(b.id), model.syncSeen[b.id]?.date, store.states[b.id]?.updatedAt]
                 .compactMap { $0 }.max() ?? .distantPast
         }
         let plan = Set((model.readingPlan?.now ?? []).compactMap { ReadingPlan.book(for: $0, in: store)?.id })
@@ -221,6 +206,23 @@ struct LibraryView: View {
             }
             .padding(.bottom, 24)
         }
+    }
+
+    struct UpcomingItem: Identifiable { var title: String; var author: String; var book: Book?; var id: String { MindList.key(title: title, author: "") } }
+
+    /// Other books in progress, then pinned books, then the plan's Up next, each once.
+    private func upcoming(after current: Book?, now: [Book]) -> [UpcomingItem] {
+        var out: [UpcomingItem] = [], seen = Set<String>()
+        func key(_ t: String) -> String { MindList.key(title: t, author: "") }
+        if let current { seen.insert(key(current.title)) }
+        for b in now where seen.insert(key(b.title)).inserted { out.append(.init(title: b.title, author: b.author, book: b)) }
+        for p in model.mind.pins where seen.insert(key(p.title)).inserted {
+            out.append(.init(title: p.title, author: p.author, book: model.store.books.first { key($0.title) == key(p.title) }))
+        }
+        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+            out.append(.init(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store)))
+        }
+        return out
     }
 
     /// On my mind: only the books pinned, in a row; a quiet line until there are any.
@@ -573,6 +575,23 @@ struct PhoneReadShelf: View {
     }
 }
 
+/// A one-line box in the library: ask the taste chat what to read next.
+private struct AskLine: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .submitLabel(.send)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+    }
+}
+
 private struct ReadCoverTile: View {
     let entry: SharedShelf.Entry
     let root: URL
@@ -607,23 +626,6 @@ private struct ReadCoverTile: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
-    }
-}
-
-/// A one-line box in the library: ask the taste chat what to read next.
-private struct AskLine: View {
-    @Binding var question: String
-    let submit: () -> Void
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "text.bubble").foregroundStyle(.secondary)
-            TextField("Ask about what to read next…", text: $question)
-                .submitLabel(.send)
-                .onSubmit(submit)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
 }
 
