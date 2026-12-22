@@ -83,15 +83,26 @@ private struct Heading: View {
 private struct Hero: View {
     let r: ReadingRecords
 
+    private var big: some View {
+        Text(Minutes.short(r.today)).font(.system(size: 64, weight: .semibold, design: .serif)).monospacedDigit()
+            .lineLimit(1).fixedSize()
+    }
+    private var today: some View {
+        Text("today").font(.system(.title3, design: .serif)).foregroundStyle(.secondary).fixedSize()
+    }
+    @ViewBuilder private var best: some View {
+        if r.bestDay > 0 {
+            Text("·  best day \(Minutes.short(r.bestDay))" + (r.bestDayOn.map { ", \($0)" } ?? ""))
+                .font(.system(.title3, design: .serif)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Minutes.short(r.today)).font(.system(size: 64, weight: .semibold, design: .serif)).monospacedDigit()
-                Text("today").font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
-                if r.bestDay > 0 {
-                    Text("·  best day \(Minutes.short(r.bestDay))" + (r.bestDayOn.map { ", \($0)" } ?? ""))
-                        .font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
-                }
+            // One line where it fits; on a phone the big number keeps its line and the rest goes under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) { big; today; best }
+                VStack(alignment: .leading, spacing: 2) { big; HStack(alignment: .firstTextBaseline, spacing: 10) { today; best } }
             }
             RecordBar(progress: r.bestDay > 0 ? min(1, r.today / r.bestDay) : (r.today > 0 ? 1 : 0),
                       broken: r.today > r.bestDay && r.bestDay > 0, height: 10)
@@ -130,11 +141,14 @@ private struct RecordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
+                // One line each: the label and the figure shrink a little rather than wrap in a narrow card.
                 Text(record.title.uppercased()).font(.caption.weight(.semibold)).tracking(0.8).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if record.broken { Image(systemName: "sparkles").font(.caption).foregroundStyle(Theme.accent) }
             }
             Text(record.broken ? value(record.current) : (record.best > 0 ? value(record.best) : "—"))
                 .font(.system(size: 34, weight: .semibold, design: .serif)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             RecordBar(progress: record.progress, broken: record.broken)
             Text(caption).font(.callout).foregroundStyle(record.broken ? Theme.accent : .secondary)

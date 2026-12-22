@@ -418,7 +418,14 @@ struct TasteChatView: View {
         .padding(.leading, 18).padding(.trailing, 7).padding(.vertical, 7)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.primary.opacity(0.1)))
-        .onAppear { focused = true; takePrefill() }
+        // The Mac puts you straight in the field; on the phone the keyboard waits for a tap, since the Taste
+        // tab is always there and shouldn't throw a keyboard over the page whenever it shows.
+        .onAppear {
+            #if os(macOS)
+            focused = true
+            #endif
+            takePrefill()
+        }
         .onChange(of: chat.prefill) { _, _ in takePrefill() }
     }
 

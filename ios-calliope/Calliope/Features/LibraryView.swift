@@ -97,11 +97,14 @@ struct LibraryView: View {
                     Button { importing = true } label: { Label("Import", systemImage: "plus") }
                         .disabled(flow.isBusy)
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { if let strip { strip.go(.activity) } else { showingActivity = true } } label: { Label("Activity", systemImage: "chart.bar.xaxis") }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { if let strip { strip.go(.taste) } else { showingTaste = true } } label: { Label("Your taste", systemImage: "text.bubble") }
+                // Activity and Taste are tabs of their own; these only show where there are no tabs.
+                if strip == nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { showingActivity = true } label: { Label("Activity", systemImage: "chart.bar.xaxis") }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { showingTaste = true } label: { Label("Your taste", systemImage: "text.bubble") }
+                    }
                 }
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) { Button("Done", action: onClose) }
@@ -231,7 +234,7 @@ struct LibraryView: View {
     private func hero(_ b: Book) -> some View {
         Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
             HStack(alignment: .top, spacing: 18) {
-                CoverTile(book: b, percent: "", available: model.store.isAvailable(b)).frame(width: 150)
+                CoverTile(book: b, percent: "", available: model.store.isAvailable(b)).frame(width: 176)
                     .shadow(color: .black.opacity(0.14), radius: 10, y: 6)
                 if let s = model.session, s.book.id == b.id, let activity = model.activity {
                     HomeFactsBlock(facts: PhoneHome.facts(s, model: model, activity: activity))

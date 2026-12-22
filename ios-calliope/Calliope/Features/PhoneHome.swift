@@ -20,7 +20,7 @@ struct PhoneRoot: View {
             Tab("Read", systemImage: "book", value: AppSection.read) {
                 readPage
                     // Reading stays quiet: the tab bar comes and goes with the rest of the reader's chrome.
-                    .toolbar(ReaderChrome.shared.revealed || model.session == nil ? .visible : .hidden, for: .tabBar)
+                    .toolbar(strip.section != .read || ReaderChrome.shared.revealed || model.session == nil ? .visible : .hidden, for: .tabBar)
             }
             Tab("Library", systemImage: "books.vertical", value: AppSection.library) {
                 LibraryView(onOpen: { id in
