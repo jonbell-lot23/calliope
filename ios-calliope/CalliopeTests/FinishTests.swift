@@ -294,3 +294,24 @@ final class SessionCountdownTests: XCTestCase {
         XCTAssertFalse(d.isVisible(now: t0))
     }
 }
+
+final class TypeCoverTests: XCTestCase {
+    func testEveryBookGetsAStableColourAndBalancedTitle() {
+        XCTAssertEqual(TypeCover.colorIndex("Tomorrow, and Tomorrow, and Tomorrow"), TypeCover.colorIndex("tomorrow, and tomorrow, and tomorrow"))
+        XCTAssertTrue((0..<TypeCover.palette.count).contains(TypeCover.colorIndex("")))
+        XCTAssertEqual(TypeCover.lines("Agency"), ["Agency"])
+        let lines = TypeCover.lines("Tomorrow, and Tomorrow, and Tomorrow")
+        XCTAssertGreaterThan(lines.count, 1)
+        XCTAssertLessThanOrEqual(lines.count, 4)
+        XCTAssertEqual(lines.joined(separator: " "), "Tomorrow, and Tomorrow, and Tomorrow")
+    }
+
+    /// A book with no PDF has no picture; the cover slot then draws the typographic cover (CoverView's
+    /// fallback), so it is never empty.
+    @MainActor
+    func testABookWithNoPictureStillHasACover() {
+        let b = Book(id: UUID(), title: "No Picture", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        XCTAssertNil(CoverStore.cover(for: b, paths: AppPaths(root: FileManager.default.temporaryDirectory)))
+        XCTAssertFalse(TypeCover.lines(b.title).isEmpty)
+    }
+}

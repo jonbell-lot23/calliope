@@ -116,13 +116,7 @@ private struct ReadCover: View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
-                else {
-                    ZStack {
-                        Color.primary.opacity(0.08)
-                        Text(book.title).font(.system(size: 10, design: .serif).weight(.semibold))
-                            .multilineTextAlignment(.center).padding(5).foregroundStyle(.secondary)
-                    }
-                }
+                else { TypeCover(title: book.title, author: book.author) }
             }
             .aspectRatio(2 / 3, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
@@ -160,16 +154,7 @@ struct PlanCover: View {
     var body: some View {
         Group {
             if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
-            else {
-                ZStack {
-                    Theme.card
-                    VStack(spacing: 6) {
-                        Text(title).font(.system(size: max(8, size.width / 9), weight: .semibold, design: .serif))
-                        Text(author).font(.system(size: max(7, size.width / 13), design: .serif)).foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.center).padding(size.width / 10)
-                }
-            }
+            else { TypeCover(title: title, author: author) }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))

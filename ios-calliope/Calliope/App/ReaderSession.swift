@@ -334,26 +334,54 @@ enum CoverStore {
         return caches.appendingPathComponent("covers-v2/\(id.uuidString).jpg")
     }
 
-    /// Disposable thumbnail of the first page, rebuilt if the cache is cleared.
+    /// Makes the cached cover for every book that doesn't have one yet, in the background.
+    nonisolated static func warm(_ books: [Book], paths: AppPaths) async {
+        await Task.detached(priority: .utility) {
+            for b in books where !FileManager.default.fileExists(atPath: url(for: b.id).path) {
+                _ = cover(for: b, paths: paths)
+            }
+        }.value
+    }
+
+    /// Somewhere else to find a book's real cover when its own first page isn't one (on the Mac, the book
+    /// collection's covers). Set once at launch.
+    nonisolated(unsafe) static var alternate: (@Sendable (Book) -> URL?)?
+
+    /// The book's cover, cached. In order: a cover kept from before (a cover.jpg that came with the book),
+    /// the PDF's first page if it looks like a cover, another source's cover, nil (the typographic cover).
     static func cover(for book: Book, doc: PDFDocument? = nil, paths: AppPaths) -> PlatformImage? {
         let u = url(for: book.id)
         if let img = PlatformImage(contentsOfFile: u.path) { return img }
-        guard let pdf = book.pdf else { return nil }
-        guard let d = doc ?? PDFDocument(url: paths.url(for: pdf, in: book.id)), let page = d.page(at: 0) else { return nil }
-        // The page drawn at its own shape (no letterbox), then any pale margin around the picture cropped off.
-        let box = page.bounds(for: .mediaBox)
-        let scale = 600 / max(box.height, 1)
-        var img = page.thumbnail(of: CGSize(width: box.width * scale, height: 600), for: .mediaBox)
-        #if canImport(UIKit)
-        if let cg = img.cgImage { img = UIImage(cgImage: CoverTrim.trimMatte(cg)) }
-        #else
-        if let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+        func keep(_ cg: CGImage) -> PlatformImage {
             let t = CoverTrim.trimMatte(cg)
-            img = NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
+            #if canImport(UIKit)
+            let img = UIImage(cgImage: t)
+            #else
+            let img = NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
+            #endif
+            try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? img.jpegData(compressionQuality: 0.85)?.write(to: u)
+            return img
         }
-        #endif
-        try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? img.jpegData(compressionQuality: 0.8)?.write(to: u)
-        return img
+        func cg(_ img: PlatformImage) -> CGImage? {
+            #if canImport(UIKit)
+            img.cgImage
+            #else
+            img.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            #endif
+        }
+        // The previous cache: may hold the cover.jpg imported with the book.
+        let old = u.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("covers/\(book.id.uuidString).jpg")
+        if let img = PlatformImage(contentsOfFile: old.path), let c = cg(img), CoverTrim.looksLikeCover(c) { return keep(c) }
+        // The first page, drawn at its own shape (no letterbox).
+        var page: CGImage?
+        if let pdf = book.pdf, let d = doc ?? PDFDocument(url: paths.url(for: pdf, in: book.id)), let p = d.page(at: 0) {
+            let box = p.bounds(for: .mediaBox)
+            let scale = 600 / max(box.height, 1)
+            page = cg(p.thumbnail(of: CGSize(width: box.width * scale, height: 600), for: .mediaBox))
+        }
+        if let page, CoverTrim.looksLikeCover(page) { return keep(page) }
+        if let url = alternate?(book), let img = PlatformImage(contentsOfFile: url.path), let c = cg(img) { return keep(c) }
+        return nil
     }
 }

@@ -20,7 +20,8 @@ struct HomeLayout {
     /// Home's cover fills columns 1 up to the gap before the text, as tall as a 2:3 cover allows.
     /// Top-aligned, leaving the bottom row for the Library button (level with Keep reading).
     var homeCover: CGRect {
-        var r = cover(in: 1, homeFirst - 2, maxHeight: contentHeight - Self.buttonRow)
+        // Shrinks with the window but never disappears.
+        var r = cover(in: 1, homeFirst - 2, maxHeight: contentHeight - Self.buttonRow, minHeight: 48)
         if r != .zero { r.origin.y = margin }
         return r
     }
@@ -80,11 +81,11 @@ struct HomeLayout {
     }
 
     /// A 2:3 cover filling columns a…b, or as tall as allowed, top-left on the column edge, centred vertically.
-    func cover(in a: Int, _ b: Int, maxHeight: CGFloat) -> CGRect {
+    func cover(in a: Int, _ b: Int, maxHeight: CGFloat, minHeight: CGFloat = 160) -> CGRect {
         guard b >= a else { return .zero }
         var w = grid.width(a, b), h = w * 1.5
         if h > maxHeight { h = maxHeight; w = h * 2 / 3 }
-        guard h >= 160 else { return .zero }
+        guard h >= minHeight else { return .zero }
         return CGRect(x: grid.x(a), y: margin + (contentHeight - h) / 2, width: w, height: h)
     }
 }

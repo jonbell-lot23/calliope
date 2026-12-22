@@ -21,6 +21,17 @@ enum CoverTrim {
         return image.cropping(to: rect) ?? image
     }
 
+    /// Whether a first page looks like a cover rather than a title page: a title page is nearly all white
+    /// paper with a little type; a cover is mostly picture or colour.
+    static func looksLikeCover(_ image: CGImage) -> Bool {
+        guard let px = Pixels(image) else { return false }
+        var pale = 0, total = 0
+        for y in stride(from: 0, to: px.height, by: 4) {
+            for v in px.row(y).enumerated() where v.offset % 4 == 0 { total += 1; if v.element > 0.9 { pale += 1 } }
+        }
+        return total > 0 && Double(pale) / Double(total) < 0.8
+    }
+
     /// A cover laid out on a page with a pale margin all round (an EPUB's cover page): crops to the picture.
     /// Only when every side has the margin and what's left is book-shaped, so a cover that is itself pale
     /// at the edges is left alone.

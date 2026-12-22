@@ -25,6 +25,10 @@ struct CalliopeMacApp: App {
                     activity.seed(fromOtherDevices: PlaceSyncer.folder(model.store.paths), books: model.store.books)
                     model.startSync(activity: activity, deviceName: Host.current().localizedName ?? "Mac", platform: "mac")
                     model.warmChapterTimes()
+                    // Covers for every book (the cache is per version), so no slot waits on a book being opened.
+                    CoverStore.alternate = { ReadCollection.coverURL(title: $0.title, author: $0.author) }
+                    let books = model.store.books, paths = model.store.paths
+                    Task { await CoverStore.warm(books, paths: paths); CoverCache.shared.generation += 1 }
                 }
                 .onChange(of: model.syncSeen.count) { _, _ in
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }

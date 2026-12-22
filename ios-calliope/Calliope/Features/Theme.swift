@@ -43,15 +43,8 @@ struct CoverView: View {
             if let image {
                 Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
-                ZStack {
-                    Theme.accent.opacity(0.85)
-                    VStack(spacing: 4) {
-                        Text(book.title).font(.system(.caption, design: .serif).weight(.semibold))
-                            .multilineTextAlignment(.center).lineLimit(4)
-                        if !book.author.isEmpty { Text(book.author).font(.system(.caption2, design: .serif)).lineLimit(2) }
-                    }
-                    .foregroundStyle(.white).padding(6)
-                }
+                // No picture: a typographic cover, never an empty slot.
+                TypeCover(title: book.title, author: book.author)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))

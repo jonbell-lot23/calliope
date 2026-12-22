@@ -507,13 +507,7 @@ private struct ReadCoverTile: View {
     var body: some View {
         Group {
             if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) }
-            else {
-                ZStack {
-                    Theme.card
-                    Text(entry.title).font(.system(size: 9, weight: .semibold, design: .serif))
-                        .multilineTextAlignment(.center).padding(4).foregroundStyle(.secondary)
-                }
-            }
+            else { TypeCover(title: entry.title, author: entry.author) }
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))

@@ -29,24 +29,27 @@ enum Theme {
 }
 
 /// A simple typographic cover when there's no PDF to draw one from.
+/// Bumped when the cover cache has been filled, so a cover drawn before its picture existed redraws.
+@MainActor @Observable
+final class CoverCache {
+    static let shared = CoverCache()
+    var generation = 0
+}
+
 struct CoverView: View {
     let book: Book
     var image: NSImage?
 
     var body: some View {
+        // A picture passed in, or else the cached one (made at launch), or else the typographic cover.
+        let _ = CoverCache.shared.generation
+        let image = image ?? CoverStore.cachedCover(for: book.id)
         Group {
             if let image {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
-                ZStack {
-                    Theme.accent.opacity(0.85)
-                    VStack(spacing: 4) {
-                        Text(book.title).font(.system(.caption, design: .serif).weight(.semibold))
-                            .multilineTextAlignment(.center).lineLimit(4)
-                        if !book.author.isEmpty { Text(book.author).font(.system(.caption2, design: .serif)).lineLimit(2) }
-                    }
-                    .foregroundStyle(.white).padding(6)
-                }
+                // No picture: a typographic cover, never an empty slot.
+                TypeCover(title: book.title, author: book.author)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
