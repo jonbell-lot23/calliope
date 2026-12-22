@@ -448,19 +448,22 @@ private struct LibraryHero: View {
     }
 
     private var layout: Layout {
-        // On the grid: the book you're reading spans columns 1–5 (1–3 of 8), one empty column, then covers
-        // two columns wide across the rest (7–16, or 5–8), gaps equal to the gutter. The hero's cover top
-        // lines up with the first row; its Keep reading row with the ask box at the bottom.
+        // On the grid: the book you're reading spans columns 1–5 (1–3 of 8); the covers fill columns 6–16
+        // (4–8), one gutter after it and a gutter apart. The hero's cover top lines up with the first row;
+        // its Keep reading row with the ask box at the bottom.
         let heroCols = grid.columns >= 16 ? 5 : 3
-        let firstCover = heroCols + 2
-        let across = (grid.columns - firstCover + 1) / 2
+        // The covers start one gutter after the hero (no empty column), so the alley matches the gaps
+        // between covers; five across (two in a narrow window) share the rest of the columns exactly.
+        let firstCover = heroCols + 1
+        let across = grid.columns >= 16 ? 5 : 2
         let badge: CGFloat = 20
-        let coverW = min(grid.width(1, 2), (height - Layout.ask - grid.gutter - badge) / 1.5)
+        let span = grid.width(firstCover, grid.columns)
+        let coverW = min((span - grid.gutter * CGFloat(across - 1)) / CGFloat(across), (height - Layout.ask - grid.gutter - badge) / 1.5)
         let rowH = coverW * 1.5 + badge + grid.gutter
         let rows = max(1, Int((height - Layout.ask) / rowH))
         let heroW = grid.width(1, heroCols)
         let heroH = min(heroW * 1.5, height - Layout.ask - grid.gutter)
-        return Layout(heroW: heroW, heroH: heroH, gap: grid.gutter * 2 + grid.column,
+        return Layout(heroW: heroW, heroH: heroH, gap: grid.gutter,
                       rightW: grid.width(firstCover, grid.columns), coverW: coverW, across: across, rows: rows)
     }
 
@@ -468,7 +471,7 @@ private struct LibraryHero: View {
         let l = layout
         HStack(alignment: .top, spacing: 0) {
             heroColumn(l)
-            Color.clear.frame(width: l.gap, height: 1)     // the empty column between
+            Color.clear.frame(width: l.gap, height: 1)     // the alley: one gutter, like the gaps between covers
             coversColumn(l)
         }
     }
