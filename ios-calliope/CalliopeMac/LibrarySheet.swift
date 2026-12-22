@@ -34,6 +34,10 @@ struct LibraryView: View {
         func key(_ t: String) -> String { MindList.key(title: t, author: "") }
         if let c = current { seen.insert(key(c.title)) }
         for b in readingNow where seen.insert(key(b.title)).inserted { out.append(ShelfItem(title: b.title, author: b.author, book: b, upNext: false)) }
+        // Then books being read elsewhere (Apple Books), furthest along first.
+        for e in model.mind.readingElsewhere where seen.insert(key(e.title)).inserted {
+            out.append(ShelfItem(title: e.title, author: e.author, book: nil, upNext: false, elsewhere: e))
+        }
         for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
             let b = ReadingPlan.book(for: it, in: model.store)
             guard model.showsUpcoming(title: it.title, book: b?.id) else { continue }
@@ -421,6 +425,8 @@ struct ShelfItem: Identifiable {
     var author: String
     var book: Book?
     var upNext: Bool
+    /// Being read outside Calliope: how far, and where.
+    var elsewhere: ReadingElsewhere? = nil
     var id: String { MindList.key(title: title, author: "") }
 }
 
@@ -733,6 +739,7 @@ private struct ShelfCover: View {
     }
 
     private var badge: String {
+        if let e = item.elsewhere { return PlaceSync.percentLabel(e.progress) + " · " + e.source }
         if let book = item.book, PlaceSync.hasRealProgress(model.store.states[book.id]) {
             return PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[book.id], book: book))
         }

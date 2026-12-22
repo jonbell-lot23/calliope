@@ -18,6 +18,13 @@ struct MindList: Codable, Equatable, Sendable {
     var hidden: [MindPin]? = nil
     /// Books finished that aren't in Calliope (an Up next book read on paper, say), newest first.
     var finished: [FinishedElsewhere]? = nil
+    /// Books being read outside Calliope (in Apple Books, say), with how far through they are.
+    var elsewhere: [ReadingElsewhere]? = nil
+
+    /// Books being read elsewhere that still belong on the Library: not finished, not taken off, highest % first.
+    var readingElsewhere: [ReadingElsewhere] {
+        (elsewhere ?? []).filter { !isFinishedElsewhere($0.title) && !isHidden($0.title) }.sorted { $0.progress > $1.progress }
+    }
 
     /// "Together (new sync)" and "together" are the same book.
     static func key(title: String, author: String) -> String {
@@ -72,6 +79,8 @@ extension AppModel {
         func inCalliope(_ t: String) -> Bool { store.books.contains { MindList.key(title: $0.title, author: "") == MindList.key(title: t, author: "") } }
         var wanted: [(title: String, author: String)] = []
         for it in (readingPlan?.now ?? []) + (readingPlan?.next ?? []) where !inCalliope(it.title) { wanted.append((it.title, it.author)) }
+        for b in mind.elsewhere ?? [] where !inCalliope(b.title) { wanted.append((b.title, b.author)) }
+        for f in mind.finished ?? [] where !inCalliope(f.title) { wanted.append((f.title, f.author)) }
         let todo = wanted.filter { CoverFetcher.cached(title: $0.title, author: $0.author) == nil && !extraHas($0.title, $0.author) }
         guard !todo.isEmpty else { return }
         Task { [weak self] in
@@ -122,10 +131,22 @@ extension MindList {
     }
 
     /// Marks a book that isn't in Calliope as finished: unpinned, off the Library, onto the Read shelf.
-    mutating func finishElsewhere(title: String, author: String, on date: Date = .now) {
+    mutating func finishElsewhere(title: String, author: String, on date: Date = .now, yearOnly: Bool = false, source: String? = nil) {
         unpin(title: title, now: date)
-        if !isFinishedElsewhere(title) { finished = [FinishedElsewhere(title: title, author: author, finishedOn: date)] + (finished ?? []) }
+        if !isFinishedElsewhere(title) {
+            finished = [FinishedElsewhere(title: title, author: author, finishedOn: date, yearOnly: yearOnly ? true : nil, source: source)] + (finished ?? [])
+        }
         updated = date
+    }
+
+    /// Adds or updates a book being read elsewhere (matched by title); a finished one is left finished.
+    mutating func readElsewhere(_ b: ReadingElsewhere, now: Date = .now) {
+        guard !isFinishedElsewhere(b.title) else { return }
+        let k = MindList.key(title: b.title, author: "")
+        var list = (elsewhere ?? []).filter { MindList.key(title: $0.title, author: "") != k }
+        list.append(b)
+        elsewhere = list
+        updated = now
     }
 
     /// Takes a book off the Library: unpinned, and hidden from Up next.
@@ -142,6 +163,21 @@ struct FinishedElsewhere: Codable, Equatable, Hashable, Sendable {
     var title: String
     var author: String
     var finishedOn: Date
+    /// Only the year is known (finishedOn is then 1 January of it); never shown as a day.
+    var yearOnly: Bool? = nil
+    /// Where it was read, e.g. "Apple Books".
+    var source: String? = nil
+}
+
+/// A book being read outside Calliope, as last told: how far through, where, and when that was recorded.
+struct ReadingElsewhere: Codable, Equatable, Hashable, Sendable, Identifiable {
+    var title: String
+    var author: String
+    /// 0…1.
+    var progress: Double
+    var source: String
+    var recordedOn: Date
+    var id: String { MindList.key(title: title, author: "") }
 }
 
 /// What a drag onto Remove or Finish did, so Undo can put it back.
@@ -207,6 +243,7 @@ extension AppModel {
     /// Whether a pinned or up-next book belongs in the Library's covers: not taken off, not finished.
     func showsUpcoming(title: String, book: UUID?) -> Bool {
         !mind.isHidden(title) && !mind.isFinishedElsewhere(title) && !(book.map(isFinished) ?? false)
+            && !mind.readingElsewhere.contains { MindList.key(title: $0.title, author: "") == MindList.key(title: title, author: "") }
     }
 
     /// Puts it all back as it was.

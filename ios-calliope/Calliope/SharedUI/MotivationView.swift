@@ -7,6 +7,7 @@ import SwiftUI
 /// marks instead of legends.
 struct MotivationView<Export: View>: View {
     @Environment(ActivityStore.self) private var activity
+    @Environment(AppModel.self) private var model
     /// Columns for the records grid: more on a wide Mac window, two on a phone.
     var columns = 3
     /// Space between things, from the platform's grid.
@@ -18,10 +19,18 @@ struct MotivationView<Export: View>: View {
 
     var body: some View {
         let sittings = SittingSnapshot.build(activity.sessions).sittings
-        let r = ReadingRecords.build(summary: activity.summary, log: activity.log, sittings: sittings, calendar: Self.calendar)
+        let r = ReadingRecords.build(summary: activity.summary, log: activity.log, sittings: sittings, calendar: Self.calendar,
+                                     finishedElsewhere: model.mind.finished ?? [])
+        let year = Self.calendar.component(.year, from: .now)
+        let books = YearBooks.counts(summary: activity.summary, mind: model.mind, year: year, calendar: Self.calendar)
         let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
             Hero(r: r)
+            // This year's books, in Calliope and elsewhere (Apple Books, paper).
+            HStack(alignment: .firstTextBaseline, spacing: gutter * 1.5) {
+                YearCount(value: books.started, label: "started in \(String(year))")
+                YearCount(value: books.finished, label: "finished in \(String(year))")
+            }
             VStack(alignment: .leading, spacing: 14) {
                 Heading("Your records", detail: r.hasAnyReading ? "Each bar is how close you are today, this week or this year." : nil)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .top), count: columns),
@@ -383,5 +392,19 @@ private struct SessionChart: View {
         case let (nil, b?): return "\(HomeFacts.sitting(b)) last week. Sit down today to start this week’s."
         default: return "Sessions of 20 seconds or more count; pauses under two minutes join them."
         }
+    }
+}
+
+/// "17 books started in 2026": a figure and a word.
+private struct YearCount: View {
+    let value: Int
+    let label: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("\(value)").font(.system(size: 34, weight: .semibold, design: .serif)).monospacedDigit()
+            Text((value == 1 ? "book " : "books ") + label).font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

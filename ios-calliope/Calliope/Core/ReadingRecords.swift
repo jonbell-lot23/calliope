@@ -40,7 +40,7 @@ struct ReadingRecords: Equatable, Sendable {
     var hasAnyReading = false
 
     static func build(summary: ActivitySummary, log: ActivityLog, sittings: [Sitting] = [], today now: Date = .now,
-                      calendar c: Calendar) -> ReadingRecords {
+                      calendar c: Calendar, finishedElsewhere: [FinishedElsewhere] = []) -> ReadingRecords {
         var r = ReadingRecords()
         let todayKey = Streaks.key(now, calendar: c)
         let days = summary.days
@@ -99,6 +99,8 @@ struct ReadingRecords: Equatable, Sendable {
         for b in summary.books.values {
             if let f = b.finishedOn, let d = Streaks.date(f, calendar: c) { byYear[c.component(.year, from: d), default: 0] += 1 }
         }
+        // Books finished outside Calliope count too.
+        for f in finishedElsewhere { byYear[c.component(.year, from: f.finishedOn), default: 0] += 1 }
         let bestYear = byYear.filter { $0.key < year }.max { $0.value < $1.value }
         r.records.append(Record(id: "books", title: "Books finished this year", best: Double(bestYear?.value ?? 0),
                                 current: Double(byYear[year] ?? 0), unit: .books, bestOn: bestYear.map { "in \($0.key)" }))
@@ -134,5 +136,24 @@ struct ReadingRecords: Equatable, Sendable {
         if today > bestDay { return "A new record. Every minute from here adds to it." }
         let left = Int((bestDay - today).rounded(.up))
         return "\(left) min to beat your best day."
+    }
+}
+
+/// This year's books, in Calliope and elsewhere: how many started and how many finished, each counted once.
+enum YearBooks {
+    static func counts(summary: ActivitySummary, mind: MindList, year: Int, calendar c: Calendar) -> (started: Int, finished: Int) {
+        func key(_ t: String) -> String { MindList.key(title: t, author: "") }
+        var started = Set<String>(), finished = Set<String>()
+        for b in summary.books.values {
+            if let f = b.firstRead, c.component(.year, from: f) == year { started.insert(key(b.title)) }
+            if let f = b.finishedOn, let d = Streaks.date(f, calendar: c), c.component(.year, from: d) == year {
+                finished.insert(key(b.title)); started.insert(key(b.title))
+            }
+        }
+        for e in mind.elsewhere ?? [] where c.component(.year, from: e.recordedOn) == year { started.insert(key(e.title)) }
+        for f in mind.finished ?? [] where c.component(.year, from: f.finishedOn) == year {
+            finished.insert(key(f.title)); started.insert(key(f.title))
+        }
+        return (started.count, finished.count)
     }
 }

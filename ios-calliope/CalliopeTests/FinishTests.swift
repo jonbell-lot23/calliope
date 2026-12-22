@@ -502,3 +502,39 @@ final class AppearanceTests: XCTestCase {
         XCTAssertEqual(AppAppearance.current(d), .system)
     }
 }
+
+final class ReadingElsewhereTests: XCTestCase {
+    func testElsewhereListOrderAndFinishes() {
+        var m = MindList()
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.02, source: "Apple Books", recordedOn: day))
+        m.readElsewhere(ReadingElsewhere(title: "High", author: "B", progress: 0.76, source: "Apple Books", recordedOn: day))
+        XCTAssertEqual(m.readingElsewhere.map(\.title), ["High", "Low"])
+        // Updating a book replaces it rather than adding a second.
+        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.05, source: "Apple Books", recordedOn: day))
+        XCTAssertEqual(m.elsewhere?.count, 2)
+        // Finished or not interested: off the list.
+        m.finishElsewhere(title: "High", author: "B", on: day, yearOnly: true, source: "Apple Books")
+        m.hide(title: "Low", author: "A")
+        XCTAssertTrue(m.readingElsewhere.isEmpty)
+        // A finished book isn't put back as being read.
+        m.readElsewhere(ReadingElsewhere(title: "High", author: "B", progress: 0.9, source: "Apple Books", recordedOn: day))
+        XCTAssertTrue(m.isFinishedElsewhere("High"))
+        XCTAssertFalse(m.readingElsewhere.contains { $0.title == "High" })
+    }
+
+    func testYearCountsAndYearOnlyCollectionText() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let jan = cal.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        var m = MindList()
+        m.readElsewhere(ReadingElsewhere(title: "Started", author: "A", progress: 0.1, source: "Apple Books", recordedOn: jan))
+        m.finishElsewhere(title: "Done", author: "B", on: jan, yearOnly: true, source: "Apple Books")
+        let c = YearBooks.counts(summary: ActivitySummary(), mind: m, year: 2026, calendar: cal)
+        XCTAssertEqual(c.started, 2)
+        XCTAssertEqual(c.finished, 1)
+        let src = "export const books = [\n];"
+        let r = CollectionEntry.apply(to: src, title: "Done", author: "B", finishedOn: jan, whyRead: "Finished in 2026, in Apple Books.")
+        XCTAssertTrue(r!.text.contains("whyRead: \"Finished in 2026, in Apple Books.\""))
+        XCTAssertFalse(r!.text.contains("Jan"))
+    }
+}

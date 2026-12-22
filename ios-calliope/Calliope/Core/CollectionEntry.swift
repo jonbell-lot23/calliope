@@ -14,7 +14,7 @@ enum CollectionEntry {
     /// Adds the book as read, or marks an existing unread entry read (matched on title and author, ignoring
     /// case). nil when it's already there as read, or the file isn't the shape expected.
     static func apply(to src: String, title: String, author: String, finishedOn: Date,
-                      timeZone: TimeZone = .current) -> (text: String, change: Change)? {
+                      timeZone: TimeZone = .current, whyRead: String? = nil) -> (text: String, change: Change)? {
         var lines = src.components(separatedBy: "\n")
         let t = "title: \"\(escape(title))\"", a = "author: \"\(escape(author))\""
         if let i = lines.firstIndex(where: {
@@ -28,7 +28,7 @@ enum CollectionEntry {
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = timeZone; f.dateFormat = "d MMM yyyy"
         let entry = "  { \(t), \(a), source: \"calliope\", status: \"read\", rating: 3, genrePrimary: \"\", "
             + "genreSecondary: \"\", themes: [], vibe: \"\", energyLevel: \"\", "
-            + "whyRead: \"Finished in Calliope on \(f.string(from: finishedOn)).\", goodreadsUrl: \"https://www.goodreads.com/\" },"
+            + "whyRead: \"\(escape(whyRead ?? "Finished in Calliope on \(f.string(from: finishedOn))."))\", goodreadsUrl: \"https://www.goodreads.com/\" },"
         func end() -> Int? { lines.lastIndex { $0.trimmingCharacters(in: .whitespaces) == "];" } }
         guard var e = end() else { return nil }
         if !lines.contains(header) {

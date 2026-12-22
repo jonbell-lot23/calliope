@@ -226,7 +226,7 @@ enum ShelfExport {
 /// in public/covers, once. Marking a book not finished leaves it there. Only the Mac can reach that folder;
 /// a book finished on the phone arrives here by sync and is written then. Nothing is committed or pushed.
 enum CollectionWriter {
-    struct Item: Sendable { var title: String; var author: String; var finishedOn: Date; var cover: Data? }
+    struct Item: Sendable { var title: String; var author: String; var finishedOn: Date; var cover: Data?; var whyRead: String? = nil }
 
     /// What the last write for a book changed, so an Undo can take it back out: the file before and after
     /// that book's edit, and a cover it added.
@@ -240,7 +240,7 @@ enum CollectionWriter {
             guard var text = try? String(contentsOf: file, encoding: .utf8) else { return ([], [:]) }
             var notes: [String] = [], made: [String: Edit] = [:]
             for it in items {
-                guard let r = CollectionEntry.apply(to: text, title: it.title, author: it.author, finishedOn: it.finishedOn) else { continue }
+                guard let r = CollectionEntry.apply(to: text, title: it.title, author: it.author, finishedOn: it.finishedOn, whyRead: it.whyRead) else { continue }
                 var edit = Edit(before: text, after: r.text, cover: nil)
                 text = r.text
                 notes.append(r.change == .added ? "Added \(it.title) to your book collection" : "Marked \(it.title) read in your book collection")
@@ -279,7 +279,10 @@ enum CollectionWriter {
         for f in model.mind.finished ?? [] {
             let cover = (CoverFetcher.cached(title: f.title, author: f.author) ?? ReadCollection.coverURL(title: f.title, author: f.author))
                 .flatMap { NSImage(contentsOf: $0) }.flatMap { ShelfExport.small($0, width: 400) }
-            items.append(Item(title: f.title, author: f.author, finishedOn: f.finishedOn, cover: cover))
+            // Only a year known: say so, never a made-up day.
+            let year = Calendar.current.component(.year, from: f.finishedOn)
+            let why = f.yearOnly == true ? "Finished in \(year)" + (f.source.map { ", in \($0)" } ?? "") + "." : nil
+            items.append(Item(title: f.title, author: f.author, finishedOn: f.finishedOn, cover: cover, whyRead: why))
         }
         guard !items.isEmpty else { return [] }
         return await write(items)

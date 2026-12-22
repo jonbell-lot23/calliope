@@ -162,7 +162,8 @@ struct LibraryView: View {
                                         FetchedCover(title: item.title, author: item.author, tick: model.coversFetched)
                                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                                             .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
-                                        Text("Up next").font(.caption).foregroundStyle(.secondary)
+                                        Text(item.elsewhere.map { PlaceSync.percentLabel($0.progress) + " · " + $0.source } ?? "Up next")
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                     .contextMenu {
                                         Button { offerUndo(model.finishFromLibrary(title: item.title, author: item.author, book: nil)) } label: {
@@ -246,7 +247,11 @@ struct LibraryView: View {
         .buttonStyle(.plain)
     }
 
-    struct UpcomingItem: Identifiable { var title: String; var author: String; var book: Book?; var id: String { MindList.key(title: title, author: "") } }
+    struct UpcomingItem: Identifiable {
+        var title: String; var author: String; var book: Book?
+        var elsewhere: ReadingElsewhere? = nil
+        var id: String { MindList.key(title: title, author: "") }
+    }
 
     /// Other books in progress, then pinned books, then the plan's Up next, each once.
     private func upcoming(after current: Book?, now: [Book]) -> [UpcomingItem] {
@@ -254,6 +259,10 @@ struct LibraryView: View {
         func key(_ t: String) -> String { MindList.key(title: t, author: "") }
         if let current { seen.insert(key(current.title)) }
         for b in now where seen.insert(key(b.title)).inserted { out.append(.init(title: b.title, author: b.author, book: b)) }
+        // Then books being read elsewhere (Apple Books), furthest along first.
+        for e in model.mind.readingElsewhere where seen.insert(key(e.title)).inserted {
+            out.append(.init(title: e.title, author: e.author, book: nil, elsewhere: e))
+        }
         for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
             let b = ReadingPlan.book(for: it, in: model.store)
             if model.showsUpcoming(title: it.title, book: b?.id) { out.append(.init(title: it.title, author: it.author, book: b)) }
