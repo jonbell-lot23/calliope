@@ -507,12 +507,15 @@ final class ReadingElsewhereTests: XCTestCase {
     func testElsewhereListOrderAndFinishes() {
         var m = MindList()
         let day = Date(timeIntervalSince1970: 1_800_000_000)
-        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.02, source: "Apple Books", recordedOn: day))
+        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.12, source: "Apple Books", recordedOn: day))
         m.readElsewhere(ReadingElsewhere(title: "High", author: "B", progress: 0.76, source: "Apple Books", recordedOn: day))
         XCTAssertEqual(m.readingElsewhere.map(\.title), ["High", "Low"])
         // Updating a book replaces it rather than adding a second.
-        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.05, source: "Apple Books", recordedOn: day))
+        m.readElsewhere(ReadingElsewhere(title: "Low", author: "A", progress: 0.15, source: "Apple Books", recordedOn: day))
         XCTAssertEqual(m.elsewhere?.count, 2)
+        m.readElsewhere(ReadingElsewhere(title: "Barely", author: "C", progress: 0.03, source: "Apple Books", recordedOn: day))
+        XCTAssertFalse(m.readingElsewhere.contains { $0.title == "Barely" })   // recorded, not on the Library
+        m.hide(title: "Barely", author: "C")
         // Finished or not interested: off the list.
         m.finishElsewhere(title: "High", author: "B", on: day, yearOnly: true, source: "Apple Books")
         m.hide(title: "Low", author: "A")
@@ -533,6 +536,8 @@ final class ReadingElsewhereTests: XCTestCase {
         XCTAssertEqual(c.started, 2)
         XCTAssertEqual(c.finished, 1)
         let src = "export const books = [\n];"
+        let apple = #"{"results":[{"trackName":"Done","artistName":"B Writer","artworkUrl100":"https://x/1.jpg/100x100bb.jpg"}]}"#
+        XCTAssertEqual(CoverLookup.appleCover(Data(apple.utf8), title: "Done", author: "B Writer")?.absoluteString, "https://x/1.jpg/1000x1000bb.jpg")
         let r = CollectionEntry.apply(to: src, title: "Done", author: "B", finishedOn: jan, whyRead: "Finished in 2026, in Apple Books.")
         XCTAssertTrue(r!.text.contains("whyRead: \"Finished in 2026, in Apple Books.\""))
         XCTAssertFalse(r!.text.contains("Jan"))

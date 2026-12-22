@@ -21,9 +21,11 @@ struct MindList: Codable, Equatable, Sendable {
     /// Books being read outside Calliope (in Apple Books, say), with how far through they are.
     var elsewhere: [ReadingElsewhere]? = nil
 
-    /// Books being read elsewhere that still belong on the Library: not finished, not taken off, highest % first.
+    /// Books being read elsewhere that still belong on the Library: not finished, not taken off, past 10%
+    /// (the rest stay recorded and count in Activity), highest % first.
     var readingElsewhere: [ReadingElsewhere] {
-        (elsewhere ?? []).filter { !isFinishedElsewhere($0.title) && !isHidden($0.title) }.sorted { $0.progress > $1.progress }
+        (elsewhere ?? []).filter { !isFinishedElsewhere($0.title) && !isHidden($0.title) && $0.progress > 0.10 }
+            .sorted { $0.progress > $1.progress }
     }
 
     /// "Together (new sync)" and "together" are the same book.

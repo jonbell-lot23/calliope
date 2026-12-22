@@ -65,6 +65,30 @@ enum CoverLookup {
         return nil
     }
 
+    struct AppleResponse: Decodable {
+        struct Result: Decodable { var trackName: String?; var artistName: String?; var artworkUrl100: String? }
+        var results: [Result]
+    }
+
+    /// Apple Books' artwork for the book, asked for at 1000px.
+    static func appleCover(_ data: Data, title: String, author: String) -> URL? {
+        guard let r = try? JSONDecoder().decode(AppleResponse.self, from: data) else { return nil }
+        let t = normal(title)
+        for x in r.results {
+            guard normal(x.trackName ?? "") == t || normal(x.trackName ?? "").hasPrefix(t + " "),
+                  author.isEmpty || authorMatches(author, [x.artistName ?? ""]),
+                  let art = x.artworkUrl100 else { continue }
+            return URL(string: art.replacingOccurrences(of: "100x100bb", with: "1000x1000bb"))
+        }
+        return nil
+    }
+
+    static func appleSearch(title: String, author: String) -> URL? {
+        var c = URLComponents(string: "https://itunes.apple.com/search")!
+        c.queryItems = [.init(name: "term", value: title + " " + author), .init(name: "entity", value: "ebook"), .init(name: "limit", value: "5")]
+        return c.url
+    }
+
     static func openLibrarySearch(title: String, author: String) -> URL? {
         var c = URLComponents(string: "https://openlibrary.org/search.json")!
         c.queryItems = [.init(name: "title", value: title), .init(name: "author", value: author),

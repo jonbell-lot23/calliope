@@ -76,6 +76,10 @@ actor CoverFetcher {
            let u = CoverLookup.googleCover(d, title: title, author: author), let img = await get(u), Self.usable(img) {
             return img
         }
+        if let s = CoverLookup.appleSearch(title: title, author: author), let d = await get(s),
+           let u = CoverLookup.appleCover(d, title: title, author: author), let img = await get(u), Self.usable(img) {
+            return img
+        }
         return nil
     }
 }
