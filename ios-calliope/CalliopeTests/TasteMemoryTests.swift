@@ -39,7 +39,7 @@ final class TasteMemoryTests: XCTestCase {
         let compact = p.text(.compact)
         XCTAssertFalse(compact.contains("- note 3\n"))
         XCTAssertTrue(compact.contains("- note 15"))
-        XCTAssertLessThan(compact.range(of: "WHAT JON HAS TOLD YOU")!.lowerBound, compact.range(of: "BOOKS JON HAS READ")!.lowerBound)
+        XCTAssertLessThan(compact.range(of: "WHAT THE READER HAS TOLD YOU")!.lowerBound, compact.range(of: "BOOKS THE READER HAS READ")!.lowerBound)
         XCTAssertTrue(p.text(.full).contains("- note 1\n"))
     }
 }

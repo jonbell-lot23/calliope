@@ -272,7 +272,7 @@ struct LibraryView: View {
         .accessibilityLabel(b.title)
         .contextMenu {
             if model.isFinished(b.id) {
-                Button { toggleFinished(b) } label: { Label("Mark as Not Finished", systemImage: "arrow.uturn.backward.circle") }
+                Button { toggleFinished(b) } label: { Label("Mark as not complete", systemImage: "arrow.uturn.backward.circle") }
             } else {
                 Button { offerUndo(model.finishFromLibrary(title: b.title, author: b.author, book: b.id)) } label: { Label("Mark as complete", systemImage: "checkmark.circle") }
             }
@@ -280,7 +280,7 @@ struct LibraryView: View {
             Divider()
             Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
             Button { details = b } label: { Label("Details", systemImage: "info.circle") }
-            Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
+            Button(role: .destructive) { removing = b } label: { Label("Delete from Calliope…", systemImage: "trash") }
         } preview: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(b.title).font(.system(.headline, design: .serif))
@@ -303,7 +303,7 @@ struct LibraryView: View {
         let was = model.isFinished(b.id)
         let before = withAnimation { model.setFinished(b.id, !was) }
         undoManager?.registerUndo(withTarget: model) { m in withAnimation { m.restoreFinish(b.id, before) } }
-        undoManager?.setActionName(was ? "Mark as Not Finished" : "Mark as Finished")
+        undoManager?.setActionName(was ? "Mark as not complete" : "Mark as complete")
     }
 
     private func row(_ b: Book, continuing: Bool) -> some View {
@@ -316,7 +316,8 @@ struct LibraryView: View {
             .contextMenu {
                 Button { model.selectedBook = b.id } label: { Label("Open", systemImage: "book") }
                 Button { details = b } label: { Label("Details", systemImage: "info.circle") }
-                Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
+                // Not the same as not interested: this deletes Calliope's copy of the files.
+                Button(role: .destructive) { removing = b } label: { Label("Delete from Calliope…", systemImage: "trash") }
             }
             .swipeActions {
                 Button(role: .destructive) { removing = b } label: { Label("Remove", systemImage: "trash") }

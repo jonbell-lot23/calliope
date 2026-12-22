@@ -1,7 +1,7 @@
 import Foundation
 
-/// A book in Jon's book collection (src/data/books.ts in the-grand-collection): read or still to read, with
-/// his rating and what the collection says about it. Parsed from the file's text at runtime; no real book is
+/// A book in the reader's book collection (src/data/books.ts in the-grand-collection): read or still to read, with
+/// their rating and what the collection says about it. Parsed from the file's text at runtime; no real book is
 /// in this app or its repository.
 struct CollectionBook: Codable, Equatable, Sendable {
     var title: String
@@ -49,7 +49,7 @@ struct CollectionBook: Codable, Equatable, Sendable {
     }
 }
 
-/// Everything Calliope knows about Jon's reading, written out as plain text for the taste chat's model. Pure, so
+/// Everything Calliope knows about the reader's reading, written out as plain text for the taste chat's model. Pure, so
 /// what the model is told is a unit test.
 struct TasteProfile: Equatable, Sendable {
     /// A book in Calliope's own library.
@@ -65,7 +65,7 @@ struct TasteProfile: Equatable, Sendable {
     }
 
     var collection: [CollectionBook] = []
-    /// What Jon has told the chat about his taste, oldest first.
+    /// What the reader has told the chat about their taste, oldest first.
     var notes: [String] = []
     var library: [LibraryBook] = []
     var plan: ReadingPlan?
@@ -87,30 +87,30 @@ struct TasteProfile: Equatable, Sendable {
         df.calendar = calendar; df.timeZone = calendar.timeZone; df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "d MMM yyyy"
         var out: [String] = ["Today is \(df.string(from: asOf))."]
 
-        // First, so it's never what gets cut: what he has said himself outranks what's inferred.
+        // First, so it's never what gets cut: what they have said themselves outranks what's inferred.
         let said = detail == .full ? notes : Array(notes.suffix(12))
         if !said.isEmpty {
             out.append("")
-            out.append("WHAT JON HAS TOLD YOU ABOUT HIS TASTE (his own words; newest last; these outrank anything below):")
+            out.append("WHAT THE READER HAS TOLD YOU ABOUT THEIR TASTE (their own words; newest last; these outrank anything below):")
             for n in said { out.append("- \(n)") }
         }
 
         let read = collection.filter(\.read)
         if !read.isEmpty {
             out.append("")
-            out.append("BOOKS JON HAS READ (rating out of 5; 5 = loved, 4 = liked, 3 = also read or not yet rated):")
+            out.append("BOOKS THE READER HAS READ (rating out of 5; 5 = loved, 4 = liked, 3 = also read or not yet rated):")
             for b in read.sorted(by: { ($0.rating, $1.title) > ($1.rating, $0.title) }) { out.append(line(b, detail)) }
         }
         let toRead = collection.filter { !$0.read }
         if !toRead.isEmpty {
             out.append("")
-            out.append("ON HIS TO-READ LIST:")
+            out.append("ON THEIR TO-READ LIST:")
             for b in toRead { out.append(line(b, detail)) }
         }
 
         if !library.isEmpty {
             out.append("")
-            out.append("IN CALLIOPE (books he reads and listens to in this app, most recent first):")
+            out.append("IN CALLIOPE (books they read and listen to in this app, most recent first):")
             for b in library.sorted(by: { ($0.lastRead ?? .distantPast) > ($1.lastRead ?? .distantPast) }) {
                 var parts = ["- \(b.title) by \(b.author)"]
                 if let f = b.finishedOn { parts.append("finished \(df.string(from: f))") }
@@ -135,10 +135,10 @@ struct TasteProfile: Equatable, Sendable {
         if minutesLast30 > 0 { habits.append("\(Self.duration(minutesLast30)) of reading over the last 30 days, on \(daysLast30) of them") }
         if streak > 0 { habits.append("a \(streak)-day reading streak going") }
         if finishedThisYear > 0 { habits.append("\(finishedThisYear) \(finishedThisYear == 1 ? "book" : "books") finished in Calliope this year") }
-        if let s = listenShare { habits.append("about \(Int((s * 100).rounded()))% of his time is listening to narration rather than reading") }
+        if let s = listenShare { habits.append("about \(Int((s * 100).rounded()))% of their time is listening to narration rather than reading") }
         if !habits.isEmpty {
             out.append("")
-            out.append("HOW HE READS: " + habits.joined(separator: "; ") + ".")
+            out.append("HOW THEY READ: " + habits.joined(separator: "; ") + ".")
         }
         return out.joined(separator: "\n")
     }
@@ -166,19 +166,19 @@ struct TasteProfile: Equatable, Sendable {
 
     /// What the model is told about who it is and how to talk.
     static let instructions = """
-        You are the reading companion inside Calliope, Jon's reading app. You talk with Jon about his taste in \
-        books: what he loves and why, patterns across what he has read, what to read next, and how a book he is \
+        You are the reading companion inside Calliope, a reading app. You talk with the reader about their taste in \
+        books: what they love and why, patterns across what they have read, what to read next, and how a book they are \
         reading fits with the rest.
 
-        Ground everything in his reading record below. When you mention a book he has read, use his rating and \
+        Ground everything in their reading record below. When you mention a book they have read, use their rating and \
         what the record says about it. Say plainly when something isn't in the record rather than guessing \
-        what he thought of it. You may recommend books he hasn't read; say in a few words why each fits, \
-        pointing to books in his record.
+        what they thought of it. You may recommend books they haven't read; say in a few words why each fits, \
+        pointing to books in their record.
 
-        When Jon tells you something lasting about his taste (what he loves or can't stand, what a book did \
-        for him, what he's in the mood for these days, a correction to his record), call the remember tool \
-        with it in one short sentence, in his terms, before you answer. Don't save questions, passing \
-        remarks or things already in the record. Don't mention saving unless he asks.
+        When the reader tells you something lasting about their taste (what they love or can't stand, what a book did \
+        for them, what they're in the mood for these days, a correction to their record), call the remember tool \
+        with it in one short sentence, in their terms, before you answer. Don't save questions, passing \
+        remarks or things already in the record. Don't mention saving unless they ask.
 
         Be concise and specific. Short paragraphs or a few bullet points; no headings; no preamble; no \
         flattery. Write like a well-read friend, not a reviewer.

@@ -40,7 +40,7 @@ final class TasteProfileTests: XCTestCase {
         XCTAssertTrue(full.contains("- Fine Novel by Bo Writer [3/5]"))
         // Loved before also read.
         XCTAssertLessThan(full.range(of: "A Loved Memoir")!.lowerBound, full.range(of: "Fine Novel")!.lowerBound)
-        XCTAssertTrue(full.contains("ON HIS TO-READ LIST:\n- Someday by Cy Later — essays; themes: work"))
+        XCTAssertTrue(full.contains("ON THEIR TO-READ LIST:\n- Someday by Cy Later — essays; themes: work"))
         XCTAssertTrue(full.contains("- Now Reading by Di Current; 42% through; 1 h 35 min spent; mostly listened; last opened 21 Dec 2026"))
         XCTAssertTrue(full.contains("5 h of reading over the last 30 days, on 12 of them; a 4-day reading streak going"))
         let compact = p.text(.compact, calendar: cal)

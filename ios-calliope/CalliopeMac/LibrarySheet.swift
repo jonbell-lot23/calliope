@@ -234,12 +234,14 @@ private struct LibraryCover: View {
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .contextMenu {
-            Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
+            Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
             Divider()
+            Button("Open") { ui.open(book.id, model: model) }
             Button("Show Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.paths.folder(for: book.id)]) }
             Divider()
-            Button("Remove from Library", role: .destructive) { model.remove(book.id) }
+            // Not the same as not interested: this deletes Calliope's copy of the files.
+            Button("Delete from Calliope", role: .destructive) { model.remove(book.id) }
         }
     }
 }
@@ -255,7 +257,7 @@ struct FinishButton: View {
 
     var body: some View {
         let finished = model.isFinished(book.id)
-        Button(finished ? "Mark as Not Finished" : "Mark as Finished") {
+        Button(finished ? "Mark as not complete" : "Mark as complete") {
             FinishButton.toggle(book, model: model, undo: undo)
         }
     }
@@ -266,7 +268,7 @@ struct FinishButton: View {
         undo?.registerUndo(withTarget: model) { m in
             withAnimation { m.restoreFinish(book.id, before) }
         }
-        undo?.setActionName(finished ? "Mark as Not Finished" : "Mark as Finished")
+        undo?.setActionName(finished ? "Mark as not complete" : "Mark as complete")
     }
 }
 
@@ -294,8 +296,10 @@ struct FinishedCover: View {
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
         .help("\(book.title) — \(model.coverLabel(book))")
         .contextMenu {
-            Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
+            Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
+            Divider()
+            Button("Open") { ui.open(book.id, model: model) }
         }
     }
 }
@@ -399,9 +403,10 @@ private struct RecentCover: View {
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .help(book.title)
         .contextMenu {
-            Button("Open") { ui.open(book.id, model: model) }
-            Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
             FinishButton(book: book)
+            Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
+            Divider()
+            Button("Open") { ui.open(book.id, model: model) }
         }
     }
 

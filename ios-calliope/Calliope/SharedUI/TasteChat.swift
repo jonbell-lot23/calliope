@@ -3,7 +3,7 @@ import FoundationModels
 import Observation
 import SwiftUI
 
-/// A conversation with Apple's model about Jon's taste, grounded in his reading record (`TasteProfile`).
+/// A conversation with Apple's model about the reader's taste, grounded in their reading record (`TasteProfile`).
 /// Private Cloud Compute when this build is entitled to it and Apple can serve it; the on-device model when
 /// not, with the shorter profile it has room for. Nothing is kept once the page closes.
 @MainActor @Observable
@@ -126,7 +126,7 @@ final class TasteChat {
         savedThisTurn = 0
         task = Task {
             await answer(text)
-            // When the model didn't keep anything but Jon said something about himself, keep his words.
+            // When the model didn't keep anything but the reader said something about themselves, keep their words.
             if savedThisTurn == 0, !TasteChat.starters.contains(text), TasteMemory.worthKeeping(text) { remember(text) }
         }
     }
@@ -168,7 +168,7 @@ final class TasteChat {
     @available(iOS 26.0, macOS 26.0, *)
     private func makeSession(_ engine: Engine) -> LanguageModelSession? {
         let instructions: (TasteProfile.Detail) -> String = { [profile] d in
-            TasteProfile.instructions + "\n\nJON'S READING RECORD\n\n" + profile.text(d)
+            TasteProfile.instructions + "\n\nTHE READER'S READING RECORD\n\n" + profile.text(d)
         }
         let tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }]
         switch engine {
@@ -290,16 +290,16 @@ final class TasteChat {
     }
 }
 
-/// Lets the model keep what Jon says about his taste.
+/// Lets the model keep what the reader says about their taste.
 @available(iOS 26.0, macOS 26.0, *)
 struct RememberTool: Tool {
     let name = "remember"
-    let description = "Save something lasting Jon has told you about his reading taste, so you know it in every later conversation."
+    let description = "Save something lasting the reader has told you about their reading taste, so you know it in every later conversation."
     let save: @Sendable (String) async -> Void
 
     @Generable
     struct Arguments {
-        @Guide(description: "One short sentence in Jon's terms, e.g. \"Loves voice-driven memoirs; can't stand slow literary fantasy.\"")
+        @Guide(description: "One short sentence in the reader's terms, e.g. \"Loves voice-driven memoirs; can't stand slow literary fantasy.\"")
         var note: String
     }
 

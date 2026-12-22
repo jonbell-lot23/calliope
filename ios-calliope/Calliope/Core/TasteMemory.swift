@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Jon has told the taste chat about himself, kept so every later conversation starts knowing it.
+/// What the reader has told the taste chat about themselves, kept so every later conversation starts knowing it.
 /// One small JSON file; in iCloud (Sync/taste/notes.json) when there is a Sync folder, so the Mac and the
 /// phone remember the same things, else in Calliope's own folder. Forgetting keeps the id, so a note
 /// forgotten on one device doesn't come back from the other.
@@ -44,7 +44,7 @@ struct TasteMemory: Codable, Equatable, Sendable {
         return out
     }
 
-    /// Whether something Jon typed is worth keeping as it is: a statement about himself, not a question.
+    /// Whether something the reader typed is worth keeping as it is: a statement about themselves, not a question.
     static func worthKeeping(_ message: String) -> Bool {
         let t = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.count >= 12, !t.hasSuffix("?") else { return false }
