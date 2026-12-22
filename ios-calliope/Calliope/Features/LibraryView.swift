@@ -7,6 +7,7 @@ struct LibraryView: View {
     var onClose: (() -> Void)? = nil
     @Environment(AppModel.self) private var model
     @State private var showingActivity = false
+    @State private var showingTaste = false
     @State private var importing = false
     @State private var flow = ImportFlow()
     @State private var removing: Book?
@@ -42,6 +43,7 @@ struct LibraryView: View {
         }
         .sheet(item: $details) { b in BookDetailsView(book: b) }
         .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
+        .fullScreenCover(isPresented: $showingTaste) { PhoneTaste() }
         .sheet(isPresented: $showPlan) {
             if let plan = model.readingPlan { ReadingPlanSheet(plan: plan) }
         }
@@ -67,6 +69,9 @@ struct LibraryView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showingActivity = true } label: { Label("Activity & Motivation", systemImage: "chart.bar.xaxis") }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showingTaste = true } label: { Label("Your taste", systemImage: "text.bubble") }
                 }
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) { Button("Done", action: onClose) }

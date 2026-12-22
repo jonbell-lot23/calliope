@@ -24,7 +24,7 @@ final class KeyMonitor {
         if let r = NSApp.keyWindow?.firstResponder as? NSText, r.isEditable { return false }
         if NSApp.keyWindow?.sheetParent != nil || ui.searching { return false }
         // Home and the library have their own keys (Return keeps reading).
-        if ui.showingHome || ui.showingLibrary || ui.showingActivity || NSApp.keyWindow?.attachedSheet != nil { return false }
+        if ui.showingHome || ui.showingPage || NSApp.keyWindow?.attachedSheet != nil { return false }
         guard let s = model.session, !s.isLoading else { return false }
         switch e.keyCode {
         case 49: // space

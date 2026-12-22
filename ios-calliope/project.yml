@@ -11,6 +11,8 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: P53TP5M578
+    # Talk about your taste uses FoundationModels (iOS/macOS 26+); the apps still run on 18 / 15.
+    OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
 targets:
   Calliope:
     type: application
@@ -34,9 +36,14 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.lot23.calliope]
         com.apple.developer.icloud-services: [CloudDocuments]
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.lot23.calliope]
+        # Talk about your taste runs on Private Cloud Compute. Granted to the team (Kiwi, Parlando).
+        com.apple.developer.private-cloud-compute: true
     info:
       path: Calliope/Info.plist
       properties:
+        # Read by `Entitlements.has` on App Store builds, which carry no provisioning profile. Must list
+        # exactly what Calliope.entitlements asks for.
+        CalliopeEntitlementsGranted: [com.apple.developer.private-cloud-compute]
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
@@ -85,6 +92,7 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.lot23.calliope]
         com.apple.developer.icloud-services: [CloudDocuments]
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.lot23.calliope]
+        com.apple.developer.private-cloud-compute: true
   CalliopeMacTests:
     type: bundle.unit-test
     platform: macOS

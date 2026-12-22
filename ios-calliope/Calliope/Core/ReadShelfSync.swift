@@ -10,10 +10,28 @@ struct SharedShelf: Codable, Equatable, Sendable {
         var group: String
         /// File name in Sync/shelf/covers, if there's a cover.
         var cover: String?
+        /// What the collection says about it, for talking about taste. Optional: older shelves don't have it.
+        var rating: Int?
+        var genre: String?
+        var themes: [String]?
+        var vibe: String?
+        var why: String?
         var id: String { title + "|" + author }
     }
     var version = 1
     var books: [Entry]
+    /// The collection's to-read list, for talking about taste. Not shown as a shelf.
+    var toRead: [Entry]?
+
+    /// The shelf as collection books, read and to read, for the taste chat.
+    var collection: [CollectionBook] {
+        func book(_ e: Entry, read: Bool) -> CollectionBook {
+            CollectionBook(title: e.title, author: e.author, read: read,
+                           rating: e.rating ?? (e.group == "Loved" ? 5 : e.group == "Liked" ? 4 : read ? 3 : 0),
+                           genre: e.genre, themes: e.themes, vibe: e.vibe, why: e.why)
+        }
+        return books.map { book($0, read: true) } + (toRead ?? []).map { book($0, read: false) }
+    }
 
     static func group(rating: Int) -> String { rating >= 5 ? "Loved" : rating == 4 ? "Liked" : "Also read" }
     static let groups = ["Loved", "Liked", "Also read"]

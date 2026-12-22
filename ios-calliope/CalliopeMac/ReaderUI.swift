@@ -52,10 +52,16 @@ final class ReaderUI {
     /// Where and when each book was last read on another device.
     var elsewhere: [UUID: (source: String, date: Date)] = [:]
 
-    func openLibrary() { withAnimation(Self.libraryAnimation) { showingActivity = false; showingLibrary = true } }
+    func openLibrary() { withAnimation(Self.libraryAnimation) { showingActivity = false; showingTaste = false; showingLibrary = true } }
     /// Activity & Motivation, full window like the library.
     var showingActivity = false
-    func openActivity() { withAnimation(Self.libraryAnimation) { showingLibrary = false; showingActivity = true } }
+    func openActivity() { withAnimation(Self.libraryAnimation) { showingLibrary = false; showingTaste = false; showingActivity = true } }
+    /// Talk about your taste, full window like the library.
+    var showingTaste = false
+    func openTaste() { withAnimation(Self.libraryAnimation) { showingLibrary = false; showingActivity = false; showingTaste = true } }
+    func closeTaste() { withAnimation(Self.libraryAnimation) { showingTaste = false } }
+    /// Library, Activity or Taste is over the book.
+    var showingPage: Bool { showingLibrary || showingActivity || showingTaste }
     func closeActivity() { withAnimation(Self.libraryAnimation) { showingActivity = false } }
     func closeLibrary() { withAnimation(Self.libraryAnimation) { showingLibrary = false } }
     static let libraryAnimation = Animation.spring(response: 0.5, dampingFraction: 0.9)

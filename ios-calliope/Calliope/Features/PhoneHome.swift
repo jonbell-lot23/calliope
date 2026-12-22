@@ -73,6 +73,7 @@ struct PhoneHome: View {
     @Environment(ActivityStore.self) private var activity
     @State private var chapters: (UUID, [Chapter])?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showingTaste = false
 
     var body: some View {
         ZStack {
@@ -148,6 +149,10 @@ struct PhoneHome: View {
             .buttonStyle(HomeButtonStyle(primary: false))
             .accessibilityLabel("Activity & Motivation")
             .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
+        Button { showingTaste = true } label: { HomeButtonLabel(text: "Taste", symbol: "text.bubble") }
+            .buttonStyle(HomeButtonStyle(primary: false))
+            .accessibilityLabel("Your taste")
+            .fullScreenCover(isPresented: $showingTaste) { PhoneTaste() }
     }
 
     /// The page you stopped on, in the reader's serif, your paragraph in full ink.
