@@ -406,7 +406,7 @@ private struct RecentCover: View {
         .help(book.title)
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
-            Button("Remove from Reading now") { withAnimation { model.hideFromReadingNow(book.id) } }
+            Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
             FinishButton(book: book)
             MindButton(title: book.title, author: book.author)
         }
@@ -526,17 +526,19 @@ private struct LibraryHero: View {
             }
             .onEnded { v in
                 let t = target(at: v.location, l, total: l.heroW + l.gap + l.rightW, item: item)
-                withAnimation(.spring(duration: 0.35, bounce: 0.1)) {
-                    drag = nil
-                    switch t {
-                    case .remove?:
-                        show(model.removeFromLibrary(title: item.title, author: item.author, book: item.book?.id, reading: reading))
-                    case .finish?:
-                        show(model.finishFromLibrary(title: item.title, author: item.author, book: item.book?.id))
-                    case nil: break
-                    }
-                }
+                withAnimation(.spring(duration: 0.35, bounce: 0.1)) { drag = nil }
+                if let t { act(t, item, reading: reading) }
             }
+    }
+
+    /// Mark as complete (.finish) or Mark as not interested (.remove), from the menu or a drag; Undo for 5 s.
+    private func act(_ t: Target, _ item: ShelfItem, reading: Bool) {
+        withAnimation(.spring(duration: 0.35, bounce: 0.1)) {
+            switch t {
+            case .remove: show(model.removeFromLibrary(title: item.title, author: item.author, book: item.book?.id, reading: reading))
+            case .finish: show(model.finishFromLibrary(title: item.title, author: item.author, book: item.book?.id))
+            }
+        }
     }
 
     private func show(_ u: LibraryUndo) {
@@ -547,8 +549,8 @@ private struct LibraryHero: View {
     private func targets(_ l: Layout, total: CGFloat) -> some View {
         let over = drag.flatMap { target(at: $0.at, l, total: total, item: $0.item) }
         return VStack(spacing: grid.gutter) {
-            targetPill("Remove", symbol: "minus.circle", tint: Color(red: 0.62, green: 0.36, blue: 0.33), on: over == .remove)
-            targetPill("Finish", symbol: "checkmark.circle.fill", tint: Theme.accent, on: over == .finish)
+            targetPill("Not interested", symbol: "minus.circle", tint: Color(red: 0.62, green: 0.36, blue: 0.33), on: over == .remove)
+            targetPill("Complete", symbol: "checkmark.circle.fill", tint: Theme.accent, on: over == .finish)
         }
         .frame(width: targetWidth(l), height: height)
     }
@@ -610,7 +612,14 @@ private struct LibraryHero: View {
                     .gesture(dragGesture(ShelfItem(title: b.title, author: b.author, book: b, upNext: false), reading: true, l))
                 .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
                 .help("Open \(b.title)")
-                .contextMenu { MindButton(title: b.title, author: b.author) }
+                .contextMenu {
+                    let item = ShelfItem(title: b.title, author: b.author, book: b, upNext: false)
+                    Button("Mark as complete") { act(.finish, item, reading: true) }
+                    Button("Mark as not interested") { act(.remove, item, reading: true) }
+                    Divider()
+                    Button("Open") { ui.open(b.id, model: model) }
+                    MindButton(title: b.title, author: b.author)
+                }
                 Text(model.coverLabel(b)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                     .frame(width: l.heroW, height: 14, alignment: .trailing)
                     .padding(.top, 6 - grid.gutter)
@@ -632,7 +641,9 @@ private struct LibraryHero: View {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(l.coverW), spacing: grid.gutter, alignment: .top), count: l.across),
                       alignment: .leading, spacing: grid.gutter) {
                 ForEach(shown) { item in
-                    ShelfCover(item: item, width: l.coverW)
+                    ShelfCover(item: item, width: l.coverW,
+                               complete: { act(.finish, item, reading: !item.upNext) },
+                               notInterested: { act(.remove, item, reading: !item.upNext) })
                         .opacity(drag?.item.id == item.id ? 0.35 : 1)
                         .gesture(dragGesture(item, reading: !item.upNext, l))
                 }
@@ -676,6 +687,9 @@ private struct LibraryHero: View {
 private struct ShelfCover: View {
     let item: ShelfItem
     let width: CGFloat
+    /// Mark as complete / Mark as not interested, done by the Library (which offers Undo).
+    var complete: () -> Void = {}
+    var notInterested: () -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
     @State private var hover = false
@@ -701,6 +715,9 @@ private struct ShelfCover: View {
         .onTapGesture { if let book { ui.open(book.id, model: model) } }
         .help(item.title)
         .contextMenu {
+            Button("Mark as complete", action: complete)
+            Button("Mark as not interested", action: notInterested)
+            Divider()
             if let book { Button("Open") { ui.open(book.id, model: model) } }
             MindButton(title: item.title, author: item.author)
             if let i = model.mind.pins.firstIndex(where: { $0.id == MindList.key(title: item.title, author: item.author) || MindList.key(title: $0.title, author: "") == item.id }), i > 0 {

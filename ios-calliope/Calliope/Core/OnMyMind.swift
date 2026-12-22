@@ -168,7 +168,7 @@ struct LibraryUndo: Equatable {
     /// When it had last been taken off Reading now before this, if ever.
     var priorHidden: Date?
 
-    var message: String { kind == .finished || kind == .finishedElsewhere ? "Finished \(title)" : "Removed \(title)" }
+    var message: String { kind == .finished || kind == .finishedElsewhere ? "Completed \(title)" : "Not interested: \(title)" }
 }
 
 extension MindList {

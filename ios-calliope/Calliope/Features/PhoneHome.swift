@@ -14,28 +14,24 @@ struct PhoneRoot: View {
     private var route: AppRoute { strip.section.route(book: model.session?.book.id) }
 
     var body: some View {
-        // The four sections side by side, paged: Read, Library, Activity, Taste. Swipe between them (in the
-        // reader, only from the right edge, so its own gestures keep working) or tap the dots.
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                readPage.containerRelativeFrame(.horizontal).id(AppSection.read)
+        // The four sections as tabs: Read, Library, Activity, Taste. Plain switching; every tab stays alive,
+        // so the reader keeps its place.
+        TabView(selection: Binding(get: { strip.section }, set: { strip.section = $0 })) {
+            Tab("Read", systemImage: "book", value: AppSection.read) {
+                readPage
+                    // Reading stays quiet: the tab bar comes and goes with the rest of the reader's chrome.
+                    .toolbar(ReaderChrome.shared.revealed || model.session == nil ? .visible : .hidden, for: .tabBar)
+            }
+            Tab("Library", systemImage: "books.vertical", value: AppSection.library) {
                 LibraryView(onOpen: { id in
                     model.selectedBook = id
                     strip.go(.read)
-                }).containerRelativeFrame(.horizontal).id(AppSection.library)
-                PhoneMotivation().containerRelativeFrame(.horizontal).id(AppSection.activity)
-                PhoneTaste().containerRelativeFrame(.horizontal).id(AppSection.taste)
+                })
             }
-            .scrollTargetLayout()
+            Tab("Activity", systemImage: "chart.bar", value: AppSection.activity) { PhoneMotivation() }
+            Tab("Taste", systemImage: "bubble.left", value: AppSection.taste) { PhoneTaste() }
         }
-        .scrollTargetBehavior(.paging)
-        .scrollIndicators(.hidden)
-        .scrollPosition(id: Binding(get: { strip.position }, set: { if let s = $0 { strip.position = s; strip.section = s } }))
-        .scrollDisabled(strip.section == .read)
-        .ignoresSafeArea(.keyboard)
-        .overlay(alignment: .bottom) { SectionDots(strip: strip) }
         .environment(strip)
-        .background(Theme.paper)
         .onAppear {
             guard !restored else { return }
             restored = true
@@ -51,13 +47,6 @@ struct PhoneRoot: View {
     @ViewBuilder private var readPage: some View {
         if let s = model.session {
             NavigationStack { ReaderView(session: s).id(s.id) }
-                // A swipe in from the right edge goes to the Library; the reader keeps every other gesture.
-                .overlay(alignment: .trailing) {
-                    Color.clear.frame(width: 18).contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 16).onEnded { v in
-                            if v.translation.width < -50 { strip.go(.library) }
-                        })
-                }
         } else {
             VStack(spacing: 14) {
                 Text("Pick a book").font(.system(.title, design: .serif).weight(.semibold))
@@ -69,42 +58,18 @@ struct PhoneRoot: View {
     }
 }
 
-/// Which section of the strip is showing, and moving between them: one slide through any in between.
+/// Which tab is showing.
 @MainActor @Observable
 final class SectionStrip {
     var section: AppSection = .read
     var position: AppSection? = .read
 
-    func go(_ s: AppSection) {
-        guard s != section else { return }
-        section = s
-        withAnimation(.spring(response: 0.6, dampingFraction: 0.92)) { position = s }
-    }
+    func go(_ s: AppSection) { section = s; position = s }
 
     /// No motion: launch.
     func jump(_ s: AppSection) {
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { section = s; position = s }
-    }
-}
-
-/// Four small dots at the bottom, one per section; tap to go there.
-private struct SectionDots: View {
-    let strip: SectionStrip
-    var body: some View {
-        HStack(spacing: 10) {
-            ForEach(AppSection.allCases, id: \.self) { s in
-                Button { strip.go(s) } label: {
-                    Circle().fill(s == strip.section ? Theme.accent : Color.secondary.opacity(0.35))
-                        .frame(width: 7, height: 7)
-                        .padding(5)
-                }
-                .accessibilityLabel(s.title)
-            }
-        }
-        .padding(.horizontal, 6)
-        .background(.ultraThinMaterial, in: Capsule())
-        .padding(.bottom, 2)
     }
 }
 

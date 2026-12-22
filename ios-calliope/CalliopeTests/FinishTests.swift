@@ -433,7 +433,7 @@ final class FinishElsewhereTests: XCTestCase {
         XCTAssertTrue(model.showsUpcoming(title: "Paper Book", book: nil))
         let u = model.finishFromLibrary(title: "Paper Book", author: "Someone", book: nil)
         XCTAssertEqual(u.kind, .finishedElsewhere)
-        XCTAssertEqual(u.message, "Finished Paper Book")
+        XCTAssertEqual(u.message, "Completed Paper Book")
         XCTAssertFalse(model.showsUpcoming(title: "Paper Book", book: nil))
         XCTAssertFalse(model.onMind("Paper Book", "Someone"))
         XCTAssertEqual(model.mind.finished?.first?.title, "Paper Book")

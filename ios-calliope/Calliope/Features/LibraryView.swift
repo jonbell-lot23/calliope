@@ -157,13 +157,14 @@ struct LibraryView: View {
                                         Text("Up next").font(.caption).foregroundStyle(.secondary)
                                     }
                                     .contextMenu {
-                                        mindToggle(item.title, item.author)
                                         Button { offerUndo(model.finishFromLibrary(title: item.title, author: item.author, book: nil)) } label: {
-                                            Label("Mark as Finished", systemImage: "checkmark.circle")
+                                            Label("Mark as complete", systemImage: "checkmark.circle")
                                         }
                                         Button { offerUndo(model.removeFromLibrary(title: item.title, author: item.author, book: nil, reading: false)) } label: {
-                                            Label("Remove from Library", systemImage: "minus.circle")
+                                            Label("Mark as not interested", systemImage: "minus.circle")
                                         }
+                                        Divider()
+                                        mindToggle(item.title, item.author)
                                     }
                                 }
                             }
@@ -297,17 +298,16 @@ struct LibraryView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(b.title)
         .contextMenu {
-            Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
-            Button { details = b } label: { Label("Details", systemImage: "info.circle") }
-            mindToggle(b.title, b.author)
-            if readingNow.contains(where: { $0.id == b.id }) {
-                Button { offerUndo(model.removeFromLibrary(title: b.title, author: b.author, book: b.id, reading: true)) } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
-            }
             if model.isFinished(b.id) {
                 Button { toggleFinished(b) } label: { Label("Mark as Not Finished", systemImage: "arrow.uturn.backward.circle") }
             } else {
-                Button { offerUndo(model.finishFromLibrary(title: b.title, author: b.author, book: b.id)) } label: { Label("Mark as Finished", systemImage: "checkmark.circle") }
+                Button { offerUndo(model.finishFromLibrary(title: b.title, author: b.author, book: b.id)) } label: { Label("Mark as complete", systemImage: "checkmark.circle") }
             }
+            Button { offerUndo(model.removeFromLibrary(title: b.title, author: b.author, book: b.id, reading: true)) } label: { Label("Mark as not interested", systemImage: "minus.circle") }
+            Divider()
+            Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
+            Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+            mindToggle(b.title, b.author)
             Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
         } preview: {
             VStack(alignment: .leading, spacing: 4) {
