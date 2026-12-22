@@ -138,3 +138,51 @@ final class PageOverlapTests: XCTestCase {
         XCTAssertEqual(TextQuality.check(flow: f, chapters: []).count(.duplicatedText), 0)
     }
 }
+
+/// Tomorrow, and Tomorrow, and Tomorrow: the rail listed copyright lines and the novel's in-story headlines,
+/// not its ten parts ("IX" over a letter-spaced "P I O N E E R S"). Made-up stand-ins.
+final class PartRailTests: XCTestCase {
+    func flow(_ paras: [(String, Bool, String?)]) -> (FlowText, BookText) {
+        var f = FlowText(), word = 0
+        var text = BookText()
+        for (body, heading, part) in paras {
+            if !f.string.isEmpty { f.string += "\n" }
+            let loc = (f.string as NSString).length
+            f.string += body
+            let n = max(1, body.split(separator: " ").count)
+            f.paragraphs.append(.init(firstWord: word, lastWord: word + n - 1, page: 0,
+                                      range: NSRange(location: loc, length: (body as NSString).length), isHeading: heading, partLabel: part))
+            word += n
+        }
+        BookText.tokenize(f.string, page: 0, into: &text)
+        text.pageStarts = [0]
+        text.pageStrings = [f.string]
+        return (f, text)
+    }
+
+    func testPartsAreTheRailAndHeadlinesAreNot() {
+        let (f, text) = flow([
+            ("X FALLING WATERS", true, "X"),                // a contents page that looks like a part
+            ("I FIRST LIGHT", true, "I"),
+            ("Some story.", false, nil),
+            ("LOCAL BAKER WINS PRIZE", true, nil),          // an in-story headline
+            ("More story.", false, nil),
+            ("II THE NPC", true, "II"),
+            ("X FALLING WATERS", true, "X"),
+        ])
+        let titles = Chapters.build(doc: nil, text: text, flow: f).map(\.title)
+        XCTAssertEqual(titles, ["I. First Light", "II. The NPC", "X. Falling Waters"])
+    }
+
+    func testFrontMatterAndLetterSpacingAreFlagged() {
+        XCTAssertTrue(TextQuality.isFrontMatterPage("Library of Congress Cataloging-in-Publication Data\nISBN 978-0-00-000000-0"))
+        XCTAssertFalse(TextQuality.isFrontMatterPage("She walked through another gate."))
+        var f = FlowText()
+        f.string = "P I O N E E R S"
+        f.paragraphs = [.init(firstWord: 0, lastWord: 7, page: 0, range: NSRange(location: 0, length: (f.string as NSString).length), isHeading: true)]
+        let q = TextQuality.check(flow: f, chapters: [Chapter(title: "Library of Congress Cataloging-in-Publication Data", firstWord: 0)])
+        XCTAssertEqual(q.count(.letterSpaced), 1)
+        XCTAssertEqual(q.count(.frontMatterChapter), 1)
+        XCTAssertEqual(ChapterTitle.clean("THE NPC"), "The NPC")
+    }
+}

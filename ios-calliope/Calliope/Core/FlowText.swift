@@ -14,6 +14,8 @@ struct FlowText: @unchecked Sendable {
         var isHeading: Bool
         /// A chapter opening the book numbers itself ("2." over "COPPER LANTERN"): its number.
         var chapterNumber: Int? = nil
+        /// A part opening the book marks itself ("IX" over "P I O N E E R S"): its numeral.
+        var partLabel: String? = nil
     }
     var string: String = ""
     var paragraphs: [Paragraph] = []
@@ -144,6 +146,9 @@ struct FlowText: @unchecked Sendable {
         var forceHeading = false
         var dropCap = false
         var titleNumber: Int?
+        var partNumeral: String?
+        /// The page before was a part opening: the next page starts afresh.
+        var afterPart = false
         var utf16Count = 0
         /// Words in the open paragraph and their UTF-16 offsets within it.
         var pending: [(word: Int, offset: Int)] = []
@@ -173,11 +178,12 @@ struct FlowText: @unchecked Sendable {
             let prevBody = out.paragraphs.last.map { (s as NSString).substring(with: $0.range) }
             let heading = forceHeading || Self.isHeading(body, words: wordsIn, previous: prevBody, previousIsHeading: out.paragraphs.last?.isHeading ?? false)
             let number = forceHeading ? titleNumber : nil
-            forceHeading = false; titleNumber = nil
+            let part = forceHeading ? partNumeral : nil
+            forceHeading = false; titleNumber = nil; partNumeral = nil
             s += body
             out.paragraphs.append(.init(firstWord: paraFirst, lastWord: lastWord, page: paraPage,
                                         range: NSRange(location: utf16Count, length: len), isHeading: heading,
-                                        chapterNumber: number))
+                                        chapterNumber: number, partLabel: part))
             utf16Count += len
             paraFirst = -1; pieces = []
         }
@@ -249,6 +255,34 @@ struct FlowText: @unchecked Sendable {
 
             // A chapter opening: a lone centred number ("2.") at the top, then a short title in capitals. The
             // number is dropped with the running header; the title becomes a heading of its own.
+            // Letter-spaced lines ("P I O N E E R S"): every letter is its own word. They're joined, with a
+            // space kept only where the gap is a word gap, so they read as words.
+            var spacedStarts: [Int: Set<Int>] = [:]
+            for (k, ws) in wordsByLine where k >= 0 && ws.count >= 4 && !dropped.contains(k) {
+                let ordered = ws.sorted()
+                guard ordered.allSatisfy({ let t = text.text(of: $0); return t.count == 1 && t.first!.isLetter }) else { continue }
+                let xs = ordered.map { w -> (CGFloat, CGFloat) in
+                    let b = page.selection(for: text.words[w].range)?.bounds(for: page) ?? .zero
+                    return (b.minX, b.maxX)
+                }
+                let gaps = zip(xs, xs.dropFirst()).map { $1.0 - $0.1 }
+                let median = gaps.sorted()[gaps.count / 2]
+                var starts: Set<Int> = [ordered[0]]
+                for (i, g) in gaps.enumerated() where g > median * 1.8 + 0.5 { starts.insert(ordered[i + 1]) }
+                spacedStarts[k] = starts
+            }
+            // A part opening: a page with only a Roman numeral and a title in capitals (often letter-spaced).
+            let bodyLineSet = (0..<lines.count).filter { !dropped.contains($0) && (wordsByLine[$0]?.isEmpty == false) }
+            func capitalTitle(_ k: Int) -> Bool {
+                let t = lineText(k)
+                return spacedStarts[k] != nil || (t.count >= 3 && t.split(separator: " ").count <= 8
+                    && t.contains(where: \.isLetter) && !t.contains(where: \.isLowercase))
+            }
+            var partNumber: String? = nil
+            if bodyLineSet.count <= 3, bodyLineSet.contains(where: { capitalTitle($0) && lineText($0).range(of: #"^[IVXLC]{1,6}\.?$"#, options: .regularExpression) == nil }),
+               let k = bodyLineSet.first(where: { lineText($0).range(of: #"^[IVXLC]{1,6}\.?$"#, options: .regularExpression) != nil }) {
+                partNumber = lineText(k).replacingOccurrences(of: ".", with: "")
+            }
             var titleLine: Int? = nil
             var pageNumber: Int? = nil
             let firstLine = (wordsByLine[0] ?? []).map { text.text(of: $0) }.joined()
@@ -274,7 +308,17 @@ struct FlowText: @unchecked Sendable {
                 let closingOnly = (Self.isClosingOnly(raw) || Self.isContractionTail(raw)) && paraFirst >= 0
                 var newPara = paraFirst < 0
                 var opensTitle = false
-                if dropCap {
+                if let partNumber {
+                    // The whole part page is one heading; the page after starts afresh.
+                    if paraFirst < 0 || !(forceHeading && partNumeral == partNumber) {
+                        newPara = true; opensTitle = true
+                    }
+                    if let li { prevLine = li }
+                } else if afterPart {
+                    newPara = true
+                    afterPart = false
+                    if let li { prevLine = li }
+                } else if dropCap {
                     // The rest of a drop-capital word ("E" + "very"): same paragraph, no space.
                 } else if let li, li != prevLine, !closingOnly, let t = titleLine, li == t || prevLine == t {
                     // The chapter title, and the text after it, each start afresh.
@@ -310,7 +354,11 @@ struct FlowText: @unchecked Sendable {
                     prevLine = li
                 }
                 if dropCap, let li { prevLine = li }
-                if newPara { closeParagraph(); paraFirst = w; paraPage = p; forceHeading = opensTitle; if opensTitle { titleNumber = pageNumber } }
+                if newPara {
+                    closeParagraph(); paraFirst = w; paraPage = p; forceHeading = opensTitle
+                    if opensTitle { titleNumber = partNumber == nil ? pageNumber : nil; partNumeral = partNumber }
+                }
+                if partNumber != nil { afterPart = true }
                 var t = raw.replacingOccurrences(of: "\u{00AD}", with: "")
                 // The word so far, however PDFKit split it ("they" + "’").
                 let tail = pieces.suffix(3).joined().split(separator: " ").last.map(String.init) ?? ""
@@ -319,12 +367,14 @@ struct FlowText: @unchecked Sendable {
                    !["and", "or", "to", "nor"].contains(t) {
                     pieces[pieces.count - 1] = String(last.dropLast())
                     paraLen -= 1
+                } else if let li, let starts = spacedStarts[li], !starts.contains(w), !pieces.isEmpty {
+                    // A letter of a letter-spaced word: no space before it.
                 } else if !pieces.isEmpty, !closingOnly, !glueNext, !dropCap,
                           !Self.isSplitContraction(previous: tail, raw) {
                     t = " " + t
                 }
                 // A drop capital: one capital letter (not A or I) alone on its line, then the rest of the word.
-                dropCap = raw.count == 1 && raw.first!.isUppercase && raw != "A" && raw != "I"
+                dropCap = partNumber == nil && raw.count == 1 && raw.first!.isUppercase && raw != "A" && raw != "I"
                     && li.map { (wordsByLine[$0]?.count ?? 0) == 1 } == true
                 glueNext = Self.isOpeningOnly(raw)
                 pending.append((w, paraLen + (t.hasPrefix(" ") ? 1 : 0)))

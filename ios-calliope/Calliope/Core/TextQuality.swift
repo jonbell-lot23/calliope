@@ -14,6 +14,8 @@ struct TextQuality: Codable, Equatable, Sendable {
         case implausibleChapters = "Implausible chapters"
         case repeatedLine = "Repeated running head or page number"
         case duplicatedText = "Sentence repeated back to back"
+        case letterSpaced = "Letter-spaced word not joined"
+        case frontMatterChapter = "Chapter taken from the copyright page"
     }
     struct Issue: Codable, Equatable, Sendable {
         var kind: Kind
@@ -74,6 +76,17 @@ struct TextQuality: Codable, Equatable, Sendable {
             let f = chapters.map(\.title).first(where: isFragmentHeading)
             note(.implausibleChapters, "\(chapters.count) chapters" + (f.map { ", e.g. “\($0)”" } ?? ""))
         }
+        // Letter-spaced words left as single letters ("P I O N E E R S").
+        let spaced = try! NSRegularExpression(pattern: #"(?<![\p{L}\d])(\p{Lu} ){4,}\p{Lu}(?![\p{L}\d])"#)
+        for p in flow.paragraphs {
+            let body = ns.substring(with: p.range)
+            for m in spaced.matches(in: body, range: NSRange(location: 0, length: (body as NSString).length)) {
+                note(.letterSpaced, (body as NSString).substring(with: m.range))
+            }
+        }
+        for c in chapters where c.title.range(of: #"Library of Congress|Cataloging|ISBN|Copyright|Description:"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            note(.frontMatterChapter, c.title)
+        }
         // The same sentence twice in a row (a line the PDF repeats across a page break, a doubled text layer).
         var lastSentence = ""
         flow.string.enumerateSubstrings(in: flow.string.startIndex..., options: .bySentences) { sub, _, _, _ in
@@ -83,6 +96,12 @@ struct TextQuality: Codable, Equatable, Sendable {
         }
         q.issues = Kind.allCases.compactMap { k in found[k].map { Issue(kind: k, count: $0.0, examples: $0.1) } }
         return q
+    }
+
+    /// A copyright, cataloguing or ISBN page: never a source of chapters.
+    static func isFrontMatterPage(_ s: String) -> Bool {
+        s.range(of: #"Library of Congress|Cataloging-in-Publication|ISBN|All rights reserved|Copyright ©|©\s*\d{4}"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// Fake chapters: fragments, the same title three times, or far too many (unless the book numbers them).

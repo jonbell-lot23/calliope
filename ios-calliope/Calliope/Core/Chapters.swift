@@ -28,6 +28,18 @@ enum Chapters {
             if cleaned.count >= 2 { return cleaned }
         }
         guard let flow else { return [] }
+        // The book's own part openings ("IX" over a letter-spaced "PIONEERS"): those are its sections, and
+        // anything else that looks like a heading (in-story headlines, copyright lines) is not.
+        let parts = flow.paragraphs.compactMap { p -> Chapter? in
+            guard let label = p.partLabel else { return nil }
+            var body = (flow.string as NSString).substring(with: p.range).trimmingCharacters(in: .whitespaces)
+            if body.hasPrefix(label) { body = String(body.dropFirst(label.count)).trimmingCharacters(in: .whitespaces.union(.punctuationCharacters)) }
+            return Chapter(title: body.isEmpty ? label : "\(label). \(ChapterTitle.clean(body))", firstWord: p.firstWord)
+        }
+        // A contents page can look like a part opening too: each part counts once, at its last appearance.
+        let lastOfEach = Dictionary(parts.map { ($0.title, $0) }, uniquingKeysWith: { a, b in a.firstWord > b.firstWord ? a : b })
+        let distinct = parts.filter { lastOfEach[$0.title]?.firstWord == $0.firstWord }
+        if distinct.count >= 2 { return distinct }
         // The book's own numbered chapter openings, however many.
         let opened = flow.paragraphs.compactMap { p -> Chapter? in
             guard let n = p.chapterNumber else { return nil }
@@ -35,7 +47,8 @@ enum Chapters {
             return Chapter(title: "\(n). \(title)", firstWord: p.firstWord)
         }
         if opened.count >= 2 { return opened }
-        let heads = flow.paragraphs.filter(\.isHeading).map { p in
+        // Never from the copyright, cataloguing or ISBN pages.
+        let heads = flow.paragraphs.filter { $0.isHeading && !TextQuality.isFrontMatterPage(text.pageStrings.indices.contains($0.page) ? text.pageStrings[$0.page] : "") }.map { p in
             Chapter(title: (flow.string as NSString).substring(with: p.range).trimmingCharacters(in: .whitespacesAndNewlines),
                     firstWord: p.firstWord)
         }.filter { $0.title.count >= 3 && $0.title.contains { $0.isLetter } && !TextQuality.isFragmentHeading($0.title) }
@@ -120,7 +133,10 @@ enum ChapterTitle {
             let small: Set<String> = ["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]
             s = s.lowercased().split(separator: " ").enumerated().map { i, w in
                 let word = String(w)
-                return i > 0 && small.contains(word) ? word : word.prefix(1).uppercased() + word.dropFirst()
+                if i > 0 && small.contains(word) { return word }
+                // An acronym (no vowels: NPC, TV) stays in capitals.
+                if word.count <= 4, !word.contains(where: { "aeiouy".contains($0) }), word.allSatisfy(\.isLetter) { return word.uppercased() }
+                return word.prefix(1).uppercased() + word.dropFirst()
             }.joined(separator: " ")
         }
         return s.isEmpty ? raw : s
