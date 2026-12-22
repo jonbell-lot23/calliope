@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var importing = false
     @State private var dropTargeted = false
     @State private var keys = KeyMonitor()
+    @State private var swipe = SectionSwipe()
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Where the reader's text sits: beside the cover on Home, centred in Read. In Listen it stays where it was
@@ -22,14 +23,41 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { g in
             let layout = HomeLayout(size: g.size)
-            ZStack(alignment: .topLeading) {
+            let w = g.size.width, h = g.size.height
+            // The four sections side by side, a window wide each: Read, Library, Activity, Taste. Changing
+            // section slides the whole strip, through any in between. All four stay alive, so nothing is
+            // rebuilt and the reader's text never reflows.
+            HStack(spacing: 0) {
+                readSection(layout, size: g.size).frame(width: w, height: h).clipped()
+                LibraryView().frame(width: w, height: h)
+                MacMotivation().frame(width: w, height: h)
+                MacTaste().frame(width: w, height: h)
+            }
+            .frame(width: w * CGFloat(AppSection.allCases.count), height: h, alignment: .leading)
+            .offset(x: -CGFloat(ui.section.rawValue) * w)
+            .frame(width: w, height: h, alignment: .leading)
+            .clipped()
+            .overlay { GridDebugOverlay(grid: layout.grid) }
+        }
+        .ignoresSafeArea(.container, edges: .top)
+        .onAppear { MacWindow.quietTitleBar() }
+        .animation(.spring(response: 0.55, dampingFraction: 0.9), value: model.session?.state.mode)
+        .animation(ReaderUI.listenSpring, value: ui.hideListenText)
+        .animation(ReaderUI.listenSpring, value: ui.hideListenCover)
+        .modifier(ImportHandling(importing: $importing, dropTargeted: $dropTargeted, add: add, chooseFolder: chooseLibraryFolder))
+        .onAppear { keys.install(model: model, ui: ui); swipe.install(ui: ui) }
+    }
+
+    /// Section 1: the book you're reading, at your place (or, with none open, a way to the Library).
+    @ViewBuilder private func readSection(_ layout: HomeLayout, size: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
                 Theme.paper
                 // Home's page IS the reader: the book is opened at your place under Home and its text shifted
                 // right beside the cover. Keep reading slides it back to centre while the cover leaves.
                 if let s = model.session {
                     let listening = isListening(s)
                     ReaderShell(session: s, grid: layout.grid)
-                        .frame(width: g.size.width, height: g.size.height)
+                        .frame(width: size.width, height: size.height)
                         .offset(x: textShift(s, layout))
                         .opacity(listening ? 0 : 1)
                         .allowsHitTesting(!ui.showingHome && !listening && !ui.showingPage)
@@ -42,39 +70,32 @@ struct ContentView: View {
                     }
                     CoverLayer(session: s, layout: layout)
                 }
+                // Home's code stays (it also picks the book to open at launch); its layer is no longer shown.
                 HomeView(layout: layout)
-                    .opacity(reduceMotion && !ui.showingHome ? 0 : 1)
-                if ui.showingActivity {
-                    MacMotivation()
-                        .frame(width: g.size.width, height: g.size.height)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                        .zIndex(2)
+                if model.session == nil, !model.store.books.isEmpty {
+                    VStack(spacing: 12) {
+                        Text("Pick a book").font(.system(size: 30, weight: .semibold, design: .serif))
+                        Button("Go to Library") { ui.go(.library) }.buttonStyle(.link)
+                    }
+                    .frame(width: size.width, height: size.height)
                 }
-                if ui.showingTaste {
-                    MacTaste()
-                        .frame(width: g.size.width, height: g.size.height)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                        .zIndex(2)
-                }
-                if ui.showingLibrary {
-                    // Slides in over Home or the reader; Back or Esc slides it away.
-                    LibraryView()
-                        .frame(width: g.size.width, height: g.size.height)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                        .zIndex(2)
-                }
-                GridDebugOverlay(grid: layout.grid)
-                if let s = model.session, !ui.showingHome, !ui.showingPage, !s.isLoading {
+                if let s = model.session, !ui.showingPage, !s.isLoading {
                     ChromeCorner()
-                        .frame(width: g.size.width, height: g.size.height, alignment: .topTrailing)
+                        .frame(width: size.width, height: size.height, alignment: .topTrailing)
                 }
-            }
         }
-        .ignoresSafeArea(.container, edges: .top)
-        .onAppear { MacWindow.quietTitleBar() }
-        .animation(.spring(response: 0.55, dampingFraction: 0.9), value: model.session?.state.mode)
-        .animation(ReaderUI.listenSpring, value: ui.hideListenText)
-        .animation(ReaderUI.listenSpring, value: ui.hideListenCover)
+    }
+}
+
+/// Adding books: the file picker and dropping files anywhere on the window.
+private struct ImportHandling: ViewModifier {
+    @Binding var importing: Bool
+    @Binding var dropTargeted: Bool
+    let add: ([URL]) -> Void
+    let chooseFolder: () -> Void
+
+    func body(content: Content) -> some View {
+        content
         .fileImporter(isPresented: $importing, allowedContentTypes: ImportCoordinator.allowedTypes + [.folder], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { add(urls) }
         }
@@ -97,10 +118,12 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .calliopeImport)) { _ in importing = true }
         .onReceive(NotificationCenter.default.publisher(for: .calliopeImportFolders)) { n in
-            if let urls = n.object as? [URL] { add(urls) } else { chooseLibraryFolder() }
+            if let urls = n.object as? [URL] { add(urls) } else { chooseFolder() }
         }
-        .onAppear { keys.install(model: model, ui: ui) }
     }
+}
+
+extension ContentView {
 
     /// "Import Books from a Folder…": every book folder inside the chosen folder, copied in one go.
     private func chooseLibraryFolder() {
@@ -169,14 +192,8 @@ struct ReaderShell: View {
         }
         .background(Theme.paper)
         // While reading the bar stays away; the round button at the top right brings it back.
-        .toolbar(ui.toolbarShown && ReaderChrome.shared.revealed ? .automatic : .hidden, for: .windowToolbar)
+        .toolbar(ui.toolbarShown && !ui.showingPage && ReaderChrome.shared.revealed ? .automatic : .hidden, for: .windowToolbar)
         .animation(ReaderChrome.animation, value: ReaderChrome.shared.revealed)
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button { ui.goHome(model: model) } label: { Label("Home", systemImage: "house") }
-                    .help("Home (⇧⌘H)")
-            }
-        }
         .onAppear { ui.applyPendingStart(session); ui.noBoth(session) }
         .onChange(of: session.isLoading) { _, l in
             ui.applyPendingStart(session); ui.noBoth(session)
@@ -346,7 +363,7 @@ private struct ChromeCorner: View {
     }
 }
 
-/// Activity & Motivation, full window on the 16-column grid. Esc or ⌘[ goes back.
+/// Activity, full window on the 16-column grid: the strip's third section.
 private struct MacMotivation: View {
     @Environment(ReaderUI.self) private var ui
     @Environment(ActivityStore.self) private var activity
@@ -356,7 +373,7 @@ private struct MacMotivation: View {
             let grid = MacGrid(size: g.size)
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
-                    Text("Activity & Motivation").font(.system(size: 30, weight: .semibold, design: .serif))
+                    Text("Activity").font(.system(size: 30, weight: .semibold, design: .serif))
                     MotivationView(columns: grid.columns >= 16 ? 3 : 2, gutter: grid.gutter) {
                         Button("Export CSV…") { ActivityExporter.run(activity) }.buttonStyle(.link).font(.callout)
                     }
@@ -369,9 +386,5 @@ private struct MacMotivation: View {
             .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
-        .background {
-            Button("") { ui.closeActivity() }.keyboardShortcut(.cancelAction).opacity(0)
-            Button("") { ui.closeActivity() }.keyboardShortcut("[", modifiers: .command).opacity(0)
-        }
     }
 }

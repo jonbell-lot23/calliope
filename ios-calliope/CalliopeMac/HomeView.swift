@@ -209,27 +209,7 @@ private struct HomeChrome: View {
             .offset(x: layout.homeTextX, y: layout.size.height - layout.margin - 34)
             .opacity(home ? 1 : 0)
 
-            // Under the cover, level with Keep reading: the same size, secondary.
-            HStack(spacing: 10) {
-                Button { ui.openLibrary() } label: {
-                    Text("Library").font(Self.uiFont.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 3)
-                }
-                .keyboardShortcut("l")
-                Button { ui.openActivity() } label: {
-                    Label("Activity", systemImage: "chart.bar.xaxis").labelStyle(.iconOnly)
-                        .font(Self.uiFont.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 3)
-                }
-                .help("Activity & Motivation (⇧⌘Y)")
-                Button { ui.openTaste() } label: {
-                    Label("Your taste", systemImage: "text.bubble").labelStyle(.iconOnly)
-                        .font(Self.uiFont.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 3)
-                }
-                .help("Talk about your taste (⇧⌘T)")
-            }
-            .buttonStyle(.bordered).controlSize(.large)
-            .disabled(!home || ui.showingPage)
-            .offset(x: layout.homeCover == .zero ? layout.margin : layout.homeCover.minX, y: layout.size.height - layout.margin - 34)
-            .opacity(home ? 1 : 0)
+            // Library, Activity and Taste are sections of the strip now (⌘2–⌘4), so Home has no buttons for them.
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
         .allowsHitTesting(home)

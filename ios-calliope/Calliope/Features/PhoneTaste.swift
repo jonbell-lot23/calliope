@@ -7,6 +7,7 @@ struct PhoneTaste: View {
     @Environment(AppModel.self) private var model
     @Environment(ActivityStore.self) private var activity
     @Environment(\.dismiss) private var dismiss
+    @Environment(SectionStrip.self) private var strip: SectionStrip?
     @State private var chat = TasteChat()
 
     var body: some View {
@@ -17,13 +18,19 @@ struct PhoneTaste: View {
                 .navigationTitle("Your taste")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    if strip == nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                     ToolbarItem(placement: .cancellationAction) { TasteMemoryButton(chat: chat) }
                     ToolbarItem(placement: .primaryAction) {
                         Button { chat.reset() } label: { Label("New chat", systemImage: "square.and.pencil") }
                             .disabled(chat.messages.isEmpty)
                     }
                 }
+        }
+        // In the strip it's always alive, so a question from the Library's ask line arrives as it's asked.
+        .onChange(of: model.tasteQuestion) { _, q in
+            guard let q, chat.loaded else { return }
+            model.tasteQuestion = nil
+            chat.ask(q)
         }
         .task {
             guard !chat.loaded else { return }

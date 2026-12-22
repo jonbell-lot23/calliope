@@ -290,6 +290,7 @@ final class ReaderSession: Identifiable {
         guard !isLoading, loadError == nil else { return } // a failed or unfinished open never writes progress
         lastCheckpoint = .now
         var s = store.state(for: book.id)
+        let before = s
         s.reading = state.reading
         s.narratorTime = liveNarratorTime
         s.mode = state.mode
@@ -297,7 +298,10 @@ final class ReaderSession: Identifiable {
         s.speed = speed
         s.correction = correction
         s.recent = recent
-        store.setState(s, immediately: now)
+        // Only a real move (place, narrator, mode) makes the book "just read". Merely opening it, as launch
+        // does, mustn't, or a book you took off Reading now would come straight back.
+        let moved = s.reading != before.reading || abs(s.narratorTime - before.narratorTime) > 0.5 || s.mode != before.mode
+        store.setState(s, immediately: now, touch: moved)
     }
 
     // MARK: sleep timer

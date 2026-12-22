@@ -4,62 +4,107 @@ import UIKit
 /// The app's root on the phone: Home, then the book (a zoom from the cover), with the library a tap away.
 struct PhoneRoot: View {
     @Environment(AppModel.self) private var model
-    @State private var reading = false
-    @State private var library = false
-    @State private var activity = false
+    @Environment(ActivityStore.self) private var activity
+    @State private var strip = SectionStrip()
     @State private var restored = false
-    @Namespace private var zoom
     @Environment(\.scenePhase) private var phase
 
     /// Where you are, saved on every change and whenever the app goes to the background, so a launch (even
     /// after the system closed Calliope) comes straight back here.
-    private var route: AppRoute {
-        if activity { return .activity }
-        if library { return .library }
-        if reading, let id = model.session?.book.id { return .reader(book: id) }
-        return .home
-    }
+    private var route: AppRoute { strip.section.route(book: model.session?.book.id) }
 
     var body: some View {
-        NavigationStack {
-            PhoneHome(reading: $reading, library: $library, showingActivity: $activity, zoom: zoom)
-                .navigationDestination(isPresented: $reading) {
-                    if let s = model.session {
-                        ReaderView(session: s)
-                            .id(s.id)
-                            .navigationTransition(.zoom(sourceID: "cover", in: zoom))
-                    }
-                }
+        // The four sections side by side, paged: Read, Library, Activity, Taste. Swipe between them (in the
+        // reader, only from the right edge, so its own gestures keep working) or tap the dots.
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                readPage.containerRelativeFrame(.horizontal).id(AppSection.read)
+                LibraryView(onOpen: { id in
+                    model.selectedBook = id
+                    strip.go(.read)
+                }).containerRelativeFrame(.horizontal).id(AppSection.library)
+                PhoneMotivation().containerRelativeFrame(.horizontal).id(AppSection.activity)
+                PhoneTaste().containerRelativeFrame(.horizontal).id(AppSection.taste)
+            }
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: Binding(get: { strip.position }, set: { if let s = $0 { strip.position = s; strip.section = s } }))
+        .scrollDisabled(strip.section == .read)
+        .ignoresSafeArea(.keyboard)
+        .overlay(alignment: .bottom) { SectionDots(strip: strip) }
+        .environment(strip)
+        .background(Theme.paper)
         .onAppear {
             guard !restored else { return }
             restored = true
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-showLibrary") { library = true; return }
-            #endif
-            // No Home first and no zoom: straight into the book (paused, at your place), the library or Activity.
-            var t = Transaction()
-            t.disablesAnimations = true
-            withTransaction(t) {
-                switch AppRoute.launch(books: model.store.books) {
-                case .home: break
-                case .library: library = true
-                case .activity: activity = true
-                case .reader(let id):
-                    if model.selectedBook != id { model.selectedBook = id }
-                    reading = true
-                }
-            }
+            let r = AppRoute.launch(books: model.store.books)
+            if case .reader(let id) = r, model.selectedBook != id { model.selectedBook = id }
+            if model.session == nil { PhoneHome.chooseBook(model: model, activity: activity) }
+            strip.jump(r.section)
         }
         .onChange(of: route) { _, r in if restored { r.save() } }
         .onChange(of: phase) { _, _ in if restored { route.save() } }
-        .fullScreenCover(isPresented: $library) {
-            LibraryView(onOpen: { id in
-                library = false
-                model.selectedBook = id
-                reading = true
-            }, onClose: { library = false })
+    }
+
+    @ViewBuilder private var readPage: some View {
+        if let s = model.session {
+            NavigationStack { ReaderView(session: s).id(s.id) }
+                // A swipe in from the right edge goes to the Library; the reader keeps every other gesture.
+                .overlay(alignment: .trailing) {
+                    Color.clear.frame(width: 18).contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 16).onEnded { v in
+                            if v.translation.width < -50 { strip.go(.library) }
+                        })
+                }
+        } else {
+            VStack(spacing: 14) {
+                Text("Pick a book").font(.system(.title, design: .serif).weight(.semibold))
+                Button("Go to Library") { strip.go(.library) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.paper)
         }
+    }
+}
+
+/// Which section of the strip is showing, and moving between them: one slide through any in between.
+@MainActor @Observable
+final class SectionStrip {
+    var section: AppSection = .read
+    var position: AppSection? = .read
+
+    func go(_ s: AppSection) {
+        guard s != section else { return }
+        section = s
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.92)) { position = s }
+    }
+
+    /// No motion: launch.
+    func jump(_ s: AppSection) {
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { section = s; position = s }
+    }
+}
+
+/// Four small dots at the bottom, one per section; tap to go there.
+private struct SectionDots: View {
+    let strip: SectionStrip
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(AppSection.allCases, id: \.self) { s in
+                Button { strip.go(s) } label: {
+                    Circle().fill(s == strip.section ? Theme.accent : Color.secondary.opacity(0.35))
+                        .frame(width: 7, height: 7)
+                        .padding(5)
+                }
+                .accessibilityLabel(s.title)
+            }
+        }
+        .padding(.horizontal, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.bottom, 2)
     }
 }
 
@@ -147,7 +192,7 @@ struct PhoneHome: View {
             .buttonStyle(HomeButtonStyle(primary: false))
         Button { showingActivity = true } label: { HomeButtonLabel(text: "Activity", symbol: "chart.bar.xaxis") }
             .buttonStyle(HomeButtonStyle(primary: false))
-            .accessibilityLabel("Activity & Motivation")
+            .accessibilityLabel("Activity")
             .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
         Button { showingTaste = true } label: { HomeButtonLabel(text: "Taste", symbol: "text.bubble") }
             .buttonStyle(HomeButtonStyle(primary: false))
@@ -229,8 +274,10 @@ struct PhoneHome: View {
         return String(format: "%.1f hours", Double(m) / 60)
     }
 
+    private func choose() { Self.chooseBook(model: model, activity: activity) }
+
     /// The book last read anywhere; failing that the plan's first Now book, the newest place, or any book.
-    private func choose() {
+    static func chooseBook(model: AppModel, activity: ActivityStore) {
         guard model.session == nil else { return }
         let store = model.store
         // The book you were in when Calliope last closed comes first.

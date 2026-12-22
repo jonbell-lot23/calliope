@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Talk about your taste, full window on the 16-column grid: the conversation at Read's measure. Esc or ⌘[
-/// goes back; ⇧⌘N starts again. Grounded in the book collection's folder, Calliope's library, the reading
+/// Talk about your taste, full window on the 16-column grid: the conversation at Read's measure. The strip's
+/// fourth section; ⇧⌘N starts again. Grounded in the book collection's folder, Calliope's library, the reading
 /// plan and your activity.
 struct MacTaste: View {
     @Environment(ReaderUI.self) private var ui
@@ -36,9 +36,11 @@ struct MacTaste: View {
             .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
-        .background {
-            Button("") { ui.closeTaste() }.keyboardShortcut(.cancelAction).opacity(0)
-            Button("") { ui.closeTaste() }.keyboardShortcut("[", modifiers: .command).opacity(0)
+        // Always alive in the strip, so a question from the Library's ask box arrives here as it's asked.
+        .onChange(of: model.tasteQuestion) { _, q in
+            guard let q, chat.loaded else { return }
+            model.tasteQuestion = nil
+            chat.ask(q)
         }
         .task {
             guard !chat.loaded else { return }

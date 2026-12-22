@@ -453,3 +453,30 @@ final class FinishElsewhereTests: XCTestCase {
         XCTAssertNil(CollectionEntry.apply(to: r!.text, title: "Paper Book", author: "Someone", finishedOn: .now))
     }
 }
+
+final class SectionStripTests: XCTestCase {
+    func testOrderAndShortcuts() {
+        XCTAssertEqual(AppSection.allCases, [.read, .library, .activity, .taste])
+        XCTAssertEqual(AppSection.allCases.map(\.title), ["Read", "Library", "Activity", "Taste"])
+        XCTAssertEqual(AppSection.allCases.map(\.digit), ["1", "2", "3", "4"])
+        for s in AppSection.allCases { XCTAssertEqual(AppSection(digit: s.digit), s) }
+        XCTAssertNil(AppSection(digit: "5"))
+        XCTAssertEqual(AppSection.library.moved(2), .taste)
+        XCTAssertNil(AppSection.read.moved(-1))
+        XCTAssertNil(AppSection.taste.moved(1))
+    }
+
+    func testTheLastSectionComesBack() {
+        let d = UserDefaults(suiteName: "strip-\(UUID().uuidString)")!
+        let book = Book(id: UUID(), title: "T", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        for s in AppSection.allCases {
+            s.route(book: book.id).save(to: d)
+            XCTAssertEqual(AppRoute.launch(books: [book], defaults: d).section, s)
+        }
+        // Read with the book that was open comes back to that book.
+        AppSection.read.route(book: book.id).save(to: d)
+        XCTAssertEqual(AppRoute.launch(books: [book], defaults: d), .reader(book: book.id))
+        // A book that's gone: still Read.
+        XCTAssertEqual(AppRoute.launch(books: [], defaults: d).section, .read)
+    }
+}

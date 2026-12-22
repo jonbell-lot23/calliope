@@ -6,6 +6,7 @@ struct LibraryView: View {
     var onOpen: ((UUID) -> Void)? = nil
     var onClose: (() -> Void)? = nil
     @Environment(AppModel.self) private var model
+    @Environment(SectionStrip.self) private var strip: SectionStrip?
     @State private var showingActivity = false
     @State private var showingTaste = false
     @State private var question = ""
@@ -92,10 +93,10 @@ struct LibraryView: View {
                         .disabled(flow.isBusy)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingActivity = true } label: { Label("Activity & Motivation", systemImage: "chart.bar.xaxis") }
+                    Button { if let strip { strip.go(.activity) } else { showingActivity = true } } label: { Label("Activity", systemImage: "chart.bar.xaxis") }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showingTaste = true } label: { Label("Your taste", systemImage: "text.bubble") }
+                    Button { if let strip { strip.go(.taste) } else { showingTaste = true } } label: { Label("Your taste", systemImage: "text.bubble") }
                 }
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) { Button("Done", action: onClose) }
@@ -176,7 +177,7 @@ struct LibraryView: View {
                         guard !q.isEmpty else { return }
                         model.tasteQuestion = q
                         question = ""
-                        showingTaste = true
+                        if let strip { strip.go(.taste) } else { showingTaste = true }
                     }
                 }
             }
@@ -648,6 +649,30 @@ private struct ReadCoverTile: View {
     }
 }
 
+/// Activity on the phone: the same page as the Mac's, scrolling, two records across.
+struct PhoneMotivation: View {
+    @Environment(AppModel.self) private var model
+    @Environment(SectionStrip.self) private var strip: SectionStrip?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                MotivationView(columns: 2, gutter: 14) {
+                    ShareLink(item: ActivityCSV(text: model.activity?.csv() ?? ""),
+                              preview: SharePreview("Calliope Activity.csv")) { Label("Export CSV", systemImage: "square.and.arrow.up") }
+                        .font(.callout)
+                }
+                .padding(20)
+            }
+            .background(Theme.paper)
+            .navigationTitle("Activity")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { if strip == nil { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
+        }
+    }
+}
+
 /// A one-line box in the library: ask the taste chat what to read next.
 private struct AskLine: View {
     @Binding var question: String
@@ -680,29 +705,6 @@ private struct FetchedCover: View {
         .task(id: tick) {
             let t = title, a = author
             image = await Task.detached { CoverFetcher.cached(title: t, author: a).flatMap { UIImage(contentsOfFile: $0.path) } }.value
-        }
-    }
-}
-
-/// Activity & Motivation on the phone: the same page as the Mac's, scrolling, two records across.
-struct PhoneMotivation: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                MotivationView(columns: 2, gutter: 14) {
-                    ShareLink(item: ActivityCSV(text: model.activity?.csv() ?? ""),
-                              preview: SharePreview("Calliope Activity.csv")) { Label("Export CSV", systemImage: "square.and.arrow.up") }
-                        .font(.callout)
-                }
-                .padding(20)
-            }
-            .background(Theme.paper)
-            .navigationTitle("Activity & Motivation")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

@@ -79,12 +79,21 @@ struct CalliopeCommands: Commands {
             Button("Import Books from a Folder…") { NotificationCenter.default.post(name: .calliopeImportFolders, object: nil) }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
         }
+        CommandMenu("Go") {
+            // The four sections of the strip, in order: ⌘1 Read, ⌘2 Library, ⌘3 Activity, ⌘4 Taste.
+            ForEach(AppSection.allCases, id: \.self) { s in
+                Button(s.title) { ui.go(s) }
+                    .keyboardShortcut(KeyEquivalent(s.digit), modifiers: .command)
+            }
+            Divider()
+            Button("Previous Section") { ui.move(-1) }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(ui.section.moved(-1) == nil)
+            Button("Next Section") { ui.move(1) }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(ui.section.moved(1) == nil)
+        }
         CommandGroup(before: .sidebar) {
-            Button("Home") { ui.goHome(model: model) }
-                .keyboardShortcut("h", modifiers: [.command, .shift])
-                .disabled(ui.showingHome)
-            Button("Library") { ui.showingLibrary ? ui.closeLibrary() : ui.openLibrary() }
-                .keyboardShortcut("l")
             Button("Get Places from iPhone") {
                 ui.notice = "Reading places from your iPhone…"
                 let dir = PlaceSyncer.folder(model.store.paths)
@@ -119,16 +128,13 @@ struct CalliopeCommands: Commands {
             Divider()
             Toggle("Session Ring", isOn: Binding(get: { UserDefaults.standard.object(forKey: "sessionRing") as? Bool ?? true },
                                                  set: { UserDefaults.standard.set($0, forKey: "sessionRing") }))
-            Button("Activity & Motivation") { ui.showingActivity ? ui.closeActivity() : ui.openActivity() }
-                .keyboardShortcut("y", modifiers: [.command, .shift])
-            Button("Talk About Your Taste") { ui.showingTaste ? ui.closeTaste() : ui.openTaste() }
-                .keyboardShortcut("t", modifiers: [.command, .shift])
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
             Button("Text Check…") { TextCheckReport.show(model) }
             Divider()
             ForEach(Array([ReaderMode.read, .listen].enumerated()), id: \.offset) { i, m in
+                // ⌥⌘1 / ⌥⌘2: plain ⌘1–⌘4 move between sections.
                 Button(m.title) { session?.send(.selectMode(m)) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: [.command, .option])
                     .disabled(session == nil)
             }
         }
@@ -145,9 +151,9 @@ struct CalliopeCommands: Commands {
                 .disabled(session?.state.mode != .both)
             Divider()
             Button("Faster") { if let s = session { s.setSpeed(Self.nextRate(after: s.speed, up: true)) } }
-                .keyboardShortcut("]", modifiers: .command)
+                .keyboardShortcut("]", modifiers: [.command, .option])
             Button("Slower") { if let s = session { s.setSpeed(Self.nextRate(after: s.speed, up: false)) } }
-                .keyboardShortcut("[", modifiers: .command)
+                .keyboardShortcut("[", modifiers: [.command, .option])
         }
     }
 

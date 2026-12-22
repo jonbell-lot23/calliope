@@ -71,11 +71,6 @@ struct LibraryView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text("Library").font(.system(size: 30, weight: .semibold, design: .serif))
-                // Esc and ⌘[ leave the library; there's no Back button.
-                .background {
-                    Button("") { ui.closeLibrary() }.keyboardShortcut(.cancelAction).opacity(0)
-                    Button("") { ui.closeLibrary() }.keyboardShortcut("[", modifiers: .command).opacity(0)
-                }
             Spacer()
             Menu {
                 Button("Add Book…") { NotificationCenter.default.post(name: .calliopeImport, object: nil) }

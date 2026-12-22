@@ -33,11 +33,11 @@ final class ReaderUI {
     private(set) var step: Step?
     // MARK: home and navigation
 
-    /// Launch lands on Home ("Welcome back"), not on the library.
-    var showingHome = true
+    /// Home's cover-and-facts layer over the reader. No longer a stop of its own: the strip's first section is
+    /// the reader. Kept (always false) while Home's code stays around.
+    var showingHome = false
     /// The window toolbar arrives only after the text has landed, and leaves at once.
     var toolbarShown = false
-    var showingLibrary = false
     /// Import progress and results, shown on Home and in the library.
     var notice: String?
     /// The person scrolled or stepped away from the narrator during this session, so "Back to narrator"
@@ -52,18 +52,39 @@ final class ReaderUI {
     /// Where and when each book was last read on another device.
     var elsewhere: [UUID: (source: String, date: Date)] = [:]
 
-    func openLibrary() { withAnimation(Self.libraryAnimation) { showingActivity = false; showingTaste = false; showingLibrary = true } }
-    /// Activity & Motivation, full window like the library.
-    var showingActivity = false
-    func openActivity() { withAnimation(Self.libraryAnimation) { showingLibrary = false; showingTaste = false; showingActivity = true } }
-    /// Talk about your taste, full window like the library.
-    var showingTaste = false
-    func openTaste() { withAnimation(Self.libraryAnimation) { showingLibrary = false; showingActivity = false; showingTaste = true } }
-    func closeTaste() { withAnimation(Self.libraryAnimation) { showingTaste = false } }
-    /// Library, Activity or Taste is over the book.
-    var showingPage: Bool { showingLibrary || showingActivity || showingTaste }
-    func closeActivity() { withAnimation(Self.libraryAnimation) { showingActivity = false } }
-    func closeLibrary() { withAnimation(Self.libraryAnimation) { showingLibrary = false } }
+    // MARK: the strip: Read · Library · Activity · Taste
+
+    /// Which of the four sections is showing. They sit side by side; changing this slides the strip.
+    var section: AppSection = .read
+    var showingLibrary: Bool { section == .library }
+    var showingActivity: Bool { section == .activity }
+    var showingTaste: Bool { section == .taste }
+    /// Library, Activity or Taste is showing rather than the book.
+    var showingPage: Bool { section != .read }
+
+    /// Slides to a section, through any in between, in one eased motion however far.
+    func go(_ s: AppSection) {
+        guard s != section else { return }
+        if s == .read { showingHome = false; toolbarShown = true }
+        #if DEBUG
+        TransitionRecorder.captureIfEnabled()
+        #endif
+        withAnimation(Self.stripAnimation) { section = s }
+    }
+    /// One section left or right (⌘[ ⌘], a two-finger swipe).
+    func move(_ d: Int) { if let s = section.moved(d) { go(s) } }
+
+    func openLibrary() { go(.library) }
+    func openActivity() { go(.activity) }
+    func openTaste() { go(.taste) }
+    func closeTaste() { go(.read) }
+    func closeActivity() { go(.read) }
+    func closeLibrary() { go(.read) }
+
+    /// The strip's motion: about 0.6 s, the same for one section or three; a short ease with Reduce Motion.
+    static var stripAnimation: Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.92)
+    }
     static let libraryAnimation = Animation.spring(response: 0.5, dampingFraction: 0.9)
 
     /// Opens a book from Home, the library or the plan, at its place, in its saved mode.
@@ -71,7 +92,7 @@ final class ReaderUI {
         movedAway = false
         pendingStart = start
         if model.selectedBook != id { model.selectedBook = id }
-        withAnimation(Self.libraryAnimation) { showingLibrary = false }
+        go(.read)
         #if DEBUG
         TransitionRecorder.captureIfEnabled()
         #endif
@@ -84,12 +105,7 @@ final class ReaderUI {
     }
 
     /// Where you are now, saved so the next launch comes straight back here.
-    func route(model: AppModel) -> AppRoute {
-        if showingActivity { return .activity }
-        if showingLibrary { return .library }
-        if !showingHome, let id = model.session?.book.id { return .reader(book: id) }
-        return .home
-    }
+    func route(model: AppModel) -> AppRoute { section.route(book: model.session?.book.id) }
 
     /// Launch: back where you were, with no Home first and no transition. A book you were reading opens at
     /// your place in its mode, paused.
@@ -97,15 +113,12 @@ final class ReaderUI {
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) {
-            switch r {
-            case .home: break
-            case .library: showingLibrary = true
-            case .activity: showingActivity = true
-            case .reader(let id):
+            section = r.section
+            showingHome = false
+            toolbarShown = true
+            if case .reader(let id) = r {
                 pendingStart = .keepReading
                 if model.selectedBook != id { model.selectedBook = id }
-                showingHome = false
-                toolbarShown = true
             }
         }
     }
