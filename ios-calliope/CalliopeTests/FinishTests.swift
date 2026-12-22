@@ -315,3 +315,22 @@ final class TypeCoverTests: XCTestCase {
         XCTAssertFalse(TypeCover.lines(b.title).isEmpty)
     }
 }
+
+final class MindListTests: XCTestCase {
+    func testPinsToggleMatchAcrossCopiesAndReorder() {
+        var m = MindList()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        m.toggle(title: "Together", author: "Vivek H. Murthy", now: t0)
+        XCTAssertTrue(m.contains(title: "Together (new sync)", author: "Vivek H. Murthy"))
+        XCTAssertTrue(m.contains(title: "together", author: ""))           // a plan entry without the author
+        m.toggle(title: "Moonbound", author: "Robin Sloan", now: t0)
+        m.toggle(title: "Agency", author: "William Gibson", now: t0)
+        m.move(from: [2], to: 0, now: t0)
+        XCTAssertEqual(m.pins.map(\.title), ["Agency", "Together", "Moonbound"])
+        m.toggle(title: "Together (new sync)", author: "Vivek H. Murthy", now: t0.addingTimeInterval(5))
+        XCTAssertEqual(m.pins.map(\.title), ["Agency", "Moonbound"])
+        var other = MindList(); other.updated = t0.addingTimeInterval(1)
+        XCTAssertEqual(MindList.newest([m, other])?.updated, t0.addingTimeInterval(5))
+        XCTAssertTrue(MindList().pins.isEmpty)                              // starts empty, never auto-filled
+    }
+}

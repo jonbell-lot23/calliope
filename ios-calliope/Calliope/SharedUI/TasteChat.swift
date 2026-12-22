@@ -34,6 +34,13 @@ final class TasteChat {
     private(set) var engine: Engine = .unavailable("Loading…")
     private(set) var profile = TasteProfile()
     private(set) var loaded = false
+    /// Text to put in the message box (a question asked elsewhere while the model wasn't ready).
+    var prefill: String?
+
+    /// A question asked from outside the chat: sent now if the model can answer, else waiting in the box.
+    func ask(_ question: String) {
+        if case .unavailable = engine { prefill = question } else { send(question) }
+    }
     /// What it remembers from earlier conversations, and anything said in this one.
     private(set) var memory = TasteMemory()
     @ObservationIgnored private var memoryURL: URL?
@@ -411,10 +418,15 @@ struct TasteChatView: View {
         .padding(.leading, 18).padding(.trailing, 7).padding(.vertical, 7)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.primary.opacity(0.1)))
-        .onAppear { focused = true }
+        .onAppear { focused = true; takePrefill() }
+        .onChange(of: chat.prefill) { _, _ in takePrefill() }
     }
 
     private var canSend: Bool { usable && !chat.busy && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func takePrefill() {
+        if let p = chat.prefill { draft = p; chat.prefill = nil; focused = true }
+    }
 
     private func send() {
         guard canSend else { return }

@@ -29,6 +29,11 @@ final class AppModel {
     /// A one-line note after a place was taken from another device.
     var syncNote: String?
 
+    /// Books kept in view at the top of the Library (see OnMyMind).
+    var mind = MindList()
+    /// A question asked from the Library's box, for the taste chat to pick up when it opens.
+    var tasteQuestion: String?
+
     /// This device's reading activity, once the app has created it.
     @ObservationIgnored weak var activity: ActivityStore?
 
@@ -36,11 +41,12 @@ final class AppModel {
         guard cloud == nil else { return }
         self.activity = activity
         let c = CloudSync(store: store, activity: activity, deviceName: deviceName, platform: platform, root: root)
-        c.onMerge = { [weak self] results, seen in self?.applySync(results, seen); self?.checkFinishes() }
+        c.onMerge = { [weak self] results, seen in self?.applySync(results, seen); self?.checkFinishes(); self?.pullMind() }
         activity?.onFinishedSession = { [weak self] in self?.checkFinishes() }
         cloud = c
         c.start()
         checkFinishes()
+        pullMind()
         checkText()
     }
 
@@ -183,6 +189,7 @@ final class AppModel {
         #endif
         catalog.onBookReady = { [weak self] in Task { await self?.importInbox() } }
         store.onAdd = { [weak self] _ in self?.checkText() }
+        loadMind()
         textChecksURL = paths.root.appendingPathComponent("text-check.json")
         textChecks = (try? Data(contentsOf: textChecksURL)).flatMap { try? JSONDecoder().decode([String: TextCheck].self, from: $0) } ?? [:]
         Task { await importInbox() }

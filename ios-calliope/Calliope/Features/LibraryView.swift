@@ -8,6 +8,7 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @State private var showingActivity = false
     @State private var showingTaste = false
+    @State private var question = ""
     @State private var importing = false
     @State private var flow = ImportFlow()
     @State private var removing: Book?
@@ -115,10 +116,22 @@ struct LibraryView: View {
                     if matches.isEmpty { ContentUnavailableView.search(text: q) }
                     else { shelf("Matching", matches) }
                 } else {
-                    if !now.isEmpty {
+                    // The book you're reading, the books on your mind, a box to ask what's next; then the rest.
+                    let current = (model.session?.book).flatMap { model.isFinished($0.id) ? nil : $0 } ?? now.first
+                    if let current { hero(current) }
+                    mindRow
+                    AskLine(question: $question) {
+                        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !q.isEmpty else { return }
+                        model.tasteQuestion = q
+                        question = ""
+                        showingTaste = true
+                    }
+                    let alsoReading = now.filter { $0.id != current?.id }
+                    if !alsoReading.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .firstTextBaseline) {
-                                title("Reading now")
+                                title("Also reading")
                                 Spacer()
                                 if model.readingPlan != nil {
                                     Button { showPlan = true } label: { Image(systemName: "info.circle") }
@@ -127,7 +140,7 @@ struct LibraryView: View {
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(alignment: .top, spacing: 16) {
-                                    ForEach(now) { tile($0, width: 150) }
+                                    ForEach(alsoReading) { tile($0, width: 120) }
                                 }
                                 .padding(.horizontal, 20)
                             }
@@ -189,6 +202,61 @@ struct LibraryView: View {
         }
     }
 
+    /// The book you're reading, large, with Keep reading.
+    private func hero(_ b: Book) -> some View {
+        HStack(alignment: .bottom, spacing: 16) {
+            Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
+                CoverTile(book: b, percent: "", available: model.store.isAvailable(b)).frame(width: 140)
+                    .shadow(color: .black.opacity(0.14), radius: 10, y: 6)
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(b.title).font(.system(.title3, design: .serif).weight(.semibold)).lineLimit(3)
+                if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                Text(model.coverLabel(b)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
+                    Text("Keep reading").fontWeight(.semibold).lineLimit(1)
+                }
+                .buttonStyle(.borderedProminent).padding(.top, 6)
+            }
+            .padding(.bottom, 24)
+        }
+    }
+
+    /// On my mind: only the books pinned, in a row; a quiet line until there are any.
+    @ViewBuilder private var mindRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            title("On my mind")
+            if model.mind.pins.isEmpty {
+                Text("Long-press a book to keep it on your mind.").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(model.mind.pins) { pin in
+                            let book = model.store.books.first { MindList.key(title: $0.title, author: "") == MindList.key(title: pin.title, author: "") }
+                            Group {
+                                if let book { tile(book, width: 92) } else {
+                                    TypeCover(title: pin.title, author: pin.author).frame(width: 92)
+                                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                        .contextMenu { mindToggle(pin.title, pin.author) }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .padding(.horizontal, -20)
+            }
+        }
+    }
+
+    private func mindToggle(_ title: String, _ author: String) -> some View {
+        let on = model.onMind(title, author)
+        return Button { withAnimation { model.toggleMind(title, author) } } label: {
+            Label(on ? "Remove from On my mind" : "Add to On my mind", systemImage: on ? "minus.circle" : "pin")
+        }
+    }
+
     private func tile(_ b: Book, width: CGFloat?) -> some View {
         Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
             CoverTile(book: b, percent: model.coverLabel(b),
@@ -200,6 +268,7 @@ struct LibraryView: View {
         .contextMenu {
             Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
             Button { details = b } label: { Label("Details", systemImage: "info.circle") }
+            mindToggle(b.title, b.author)
             if readingNow.contains(where: { $0.id == b.id }) {
                 Button { withAnimation { model.hideFromReadingNow(b.id) } } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
             }
@@ -507,6 +576,7 @@ struct PhoneReadShelf: View {
 private struct ReadCoverTile: View {
     let entry: SharedShelf.Entry
     let root: URL
+    @Environment(AppModel.self) private var model
     @State private var image: UIImage?
 
     var body: some View {
@@ -518,6 +588,9 @@ private struct ReadCoverTile: View {
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
         .contextMenu {
+            Button { withAnimation { model.toggleMind(entry.title, entry.author) } } label: {
+                Label(model.onMind(entry.title, entry.author) ? "Remove from On my mind" : "Add to On my mind", systemImage: "pin")
+            }
             Text(entry.title)
             Text(entry.author)
         }
@@ -534,6 +607,23 @@ private struct ReadCoverTile: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+}
+
+/// A one-line box in the library: ask the taste chat what to read next.
+private struct AskLine: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .submitLabel(.send)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
 }
 

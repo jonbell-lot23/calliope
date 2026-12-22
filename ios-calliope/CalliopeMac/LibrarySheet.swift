@@ -14,7 +14,9 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 header
-                if !readingNow.isEmpty { RecentGrid(books: readingNow, note: model.readingPlan?.note) }
+                LibraryHero(current: current)
+                let others = readingNow.filter { $0.id != current?.id }
+                if !others.isEmpty { RecentGrid(books: others) }
                 if let plan = model.readingPlan, !plan.next.isEmpty { UpNext(items: plan.next) }
                 if !otherBooks.isEmpty { InCalliope(books: otherBooks) }
                 ReadShelf()
@@ -28,6 +30,11 @@ struct LibraryView: View {
         .environment(\.macGrid, grid)
         }
         .background(Theme.paper)
+    }
+
+    /// The book you're reading: the one open (or on Home), else the most recent from Reading now.
+    private var current: Book? {
+        (model.session?.book).flatMap { b in model.isFinished(b.id) ? nil : b } ?? readingNow.first
     }
 
     /// Reading now: books in progress (started, not finished) or read lately, plus the plan's Now books,
@@ -173,6 +180,10 @@ private struct NextCover: View {
             .frame(width: 320, alignment: .leading)
         }
         .help(book == nil ? "Why this one?" : "Open \(item.title)")
+        .contextMenu {
+            if let book { Button("Open") { ui.open(book.id, model: model) } }
+            MindButton(title: item.title, author: item.author)
+        }
     }
 }
 
@@ -220,6 +231,7 @@ private struct LibraryCover: View {
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
+            MindButton(title: book.title, author: book.author)
             Divider()
             Button("Show Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.paths.folder(for: book.id)]) }
             Divider()
@@ -280,6 +292,7 @@ struct FinishedCover: View {
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
+            MindButton(title: book.title, author: book.author)
         }
     }
 }
@@ -343,18 +356,11 @@ enum HumanTime {
 /// Recent books as large covers across the grid (two columns each), each with a hairline and time left.
 private struct RecentGrid: View {
     let books: [Book]
-    var note: String?
     @Environment(\.macGrid) private var grid
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Reading now")
-                if let note {
-                    Text(note).font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: grid.width(1, 10), alignment: .leading)
-                }
-            }
+            SectionTitle("Also reading")
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(grid.width(1, 2)), spacing: grid.gutter, alignment: .top),
                                      count: grid.columns / 2),
                       alignment: .leading, spacing: grid.gutter * 1.5) {
@@ -393,7 +399,145 @@ private struct RecentCover: View {
             Button("Open") { ui.open(book.id, model: model) }
             Button("Remove from Reading now") { withAnimation { model.hideFromReadingNow(book.id) } }
             FinishButton(book: book)
+            MindButton(title: book.title, author: book.author)
         }
     }
 
+}
+
+
+// MARK: Hero
+
+/// The top of the Library: the book you're reading on the left, large, as on Home; on the right, the books
+/// you've chosen to keep on your mind, and a box to ask what to read next.
+private struct LibraryHero: View {
+    let current: Book?
+    @Environment(\.macGrid) private var grid
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @State private var question = ""
+    @State private var hover = false
+
+    var body: some View {
+        let leftCols = grid.columns >= 16 ? 6 : 3
+        HStack(alignment: .top, spacing: grid.gutter) {
+            VStack(alignment: .leading, spacing: 14) {
+                if let b = current {
+                    // As big as Home's, but short enough that Keep reading stays on screen.
+                    let w = min(grid.width(1, leftCols - 1), grid.size.height * 0.5 / 1.5)
+                    Button { ui.open(b.id, model: model) } label: {
+                        CoverView(book: b)
+                            .frame(width: w, height: w * 1.5)
+                            .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
+                            .scaleEffect(hover ? 1.01 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+                    .help("Open \(b.title)")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(b.title).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(3)
+                        if !b.author.isEmpty { Text(b.author).foregroundStyle(.secondary) }
+                        Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .frame(width: w, alignment: .leading)
+                    Button { ui.open(b.id, model: model) } label: {
+                        Text("Keep reading").fontWeight(.semibold).padding(.horizontal, 18).padding(.vertical, 3)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                } else {
+                    Text("Nothing on the go. Pick a book below to start.").foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: grid.width(1, leftCols), alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 18) {
+                Text("On my mind").font(.system(.title2, design: .serif).weight(.semibold))
+                if model.mind.pins.isEmpty {
+                    Text("Right-click a book to keep it on your mind.").foregroundStyle(.secondary)
+                } else {
+                    let per = grid.columns >= 16 ? 4 : 3
+                    let w = (grid.width(leftCols + 1, grid.columns) - grid.gutter * CGFloat(per - 1)) / CGFloat(per)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(min(w, grid.width(1, 2))), spacing: grid.gutter, alignment: .top), count: per),
+                              alignment: .leading, spacing: grid.gutter) {
+                        ForEach(model.mind.pins) { MindCover(pin: $0, width: min(w, grid.width(1, 2))) }
+                    }
+                }
+                AskBox(question: $question) {
+                    let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !q.isEmpty else { return }
+                    model.tasteQuestion = q
+                    question = ""
+                    ui.openTaste()
+                }
+                .frame(maxWidth: grid.width(leftCols + 1, grid.columns))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// One pinned book: its cover (from Calliope, the plan or the Read shelf), the percentage if started.
+private struct MindCover: View {
+    let pin: MindPin
+    let width: CGFloat
+    @Environment(AppModel.self) private var model
+    @Environment(ReaderUI.self) private var ui
+    @State private var hover = false
+
+    var body: some View {
+        let book = model.store.books.first { MindList.key(title: $0.title, author: "") == MindList.key(title: pin.title, author: "") }
+        VStack(alignment: .trailing, spacing: 6) {
+            Group {
+                if let book { CoverView(book: book) } else {
+                    PlanCover(title: pin.title, author: pin.author, book: nil, size: CGSize(width: width, height: width * 1.5))
+                }
+            }
+            .frame(width: width, height: width * 1.5)
+            .shadow(color: .black.opacity(hover ? 0.22 : 0.1), radius: hover ? 8 : 3, y: 2)
+            if let book, PlaceSync.hasRealProgress(model.store.states[book.id]) {
+                Text(PlaceSync.percentLabel(PlaceSync.furthestFraction(model.store.states[book.id], book: book)))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+        .onTapGesture { if let book { ui.open(book.id, model: model) } }
+        .help(pin.title)
+        .contextMenu {
+            if let book { Button("Open") { ui.open(book.id, model: model) } }
+            MindButton(title: pin.title, author: pin.author)
+            if let i = model.mind.pins.firstIndex(of: pin), i > 0 {
+                Button("Move to Front") { withAnimation { model.moveMind(from: [i], to: 0) } }
+            }
+        }
+    }
+}
+
+/// A one-line box: ask the taste chat what to read next.
+struct AskBox: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .textFieldStyle(.plain)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+    }
+}
+
+/// Add to / Remove from On my mind, for any cover's menu.
+struct MindButton: View {
+    let title: String
+    let author: String
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Button(model.onMind(title, author) ? "Remove from On my mind" : "Add to On my mind") {
+            withAnimation { model.toggleMind(title, author) }
+        }
+    }
 }
