@@ -34,6 +34,7 @@
 		2CB711BD79EC60FAB2CA068C /* ActivityTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEF832E4EB49D95D03161E8B /* ActivityTracker.swift */; };
 		2D0229A9C4995DD79FF8BECF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F69C9C7361D0BB723487BE7 /* Assets.xcassets */; };
 		2D96037D50DFB2D45C738534 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DDA4EE62B5F73C5E449A13 /* AppModel.swift */; };
+		2DF3D6566291D16D00BDC9D2 /* TypeCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D8822412CFDDAF6E13E24B /* TypeCover.swift */; };
 		2EC92009F32FD876E802C585 /* TasteChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3973CD2716AAA5A848E9945C /* TasteChat.swift */; };
 		30C520A82953A25C3E551706 /* ReaderSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E1A32EED340E56D923112C /* ReaderSessionTests.swift */; };
 		320386C55F0F7D634A7C076C /* Entitlements.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5D992A4F4C5B202A7140006 /* Entitlements.swift */; };
@@ -95,6 +96,7 @@
 		84D8516580760F6641EBF0DB /* TasteProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771DAFCD23B960C66290A544 /* TasteProfileTests.swift */; };
 		85384178C86CC898BB3CD26A /* KeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930AD61BE430602D2FFDBE47 /* KeyMonitor.swift */; };
 		89EF4977FB87E9A15A0B0F60 /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64D0995D0C46DE05E041903 /* ActivityTests.swift */; };
+		8C1684FCD49BAE3CE77A3159 /* TypeCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D8822412CFDDAF6E13E24B /* TypeCover.swift */; };
 		8D090EE0FB34D518E460AC67 /* ReadingRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77305C73D83DB8E76A35C887 /* ReadingRecords.swift */; };
 		8E247293A43A027D278FF0B1 /* ImportReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE15B9BA49395ADF7F80FB2 /* ImportReviewView.swift */; };
 		8F25A42EE6678D2F2C700681 /* sample.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 283BC8F80D19F912608F02FB /* sample.pdf */; };
@@ -240,6 +242,7 @@
 		8C91C7B08B21913C49E68DA4 /* ActivityLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityLog.swift; sourceTree = "<group>"; };
 		8E8593A731AD240791804DCD /* PhoneHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHome.swift; sourceTree = "<group>"; };
 		8FD764A8C6FFAB3B38E0DD45 /* MotivationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotivationView.swift; sourceTree = "<group>"; };
+		91D8822412CFDDAF6E13E24B /* TypeCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeCover.swift; sourceTree = "<group>"; };
 		930AD61BE430602D2FFDBE47 /* KeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMonitor.swift; sourceTree = "<group>"; };
 		94A4F29850E380D6C00FB39D /* FlowText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowText.swift; sourceTree = "<group>"; };
 		96C0C3080140CA679DA0F867 /* sample.words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sample.words.json; sourceTree = "<group>"; };
@@ -317,6 +320,7 @@
 				72E5AC940DDA8BC6F4F19574 /* SessionRing.swift */,
 				5A732EB66E560786D7EAC7CA /* SyncOfferBanner.swift */,
 				3973CD2716AAA5A848E9945C /* TasteChat.swift */,
+				91D8822412CFDDAF6E13E24B /* TypeCover.swift */,
 			);
 			path = SharedUI;
 			sourceTree = "<group>";
@@ -732,6 +736,7 @@
 				DC597FEF7917F1A7710C8679 /* TextQuality.swift in Sources */,
 				58B14580DF102485AA4A1687 /* Transcript.swift in Sources */,
 				731DE8D5D0144DFD3D8C70DF /* TransitionRecorder.swift in Sources */,
+				2DF3D6566291D16D00BDC9D2 /* TypeCover.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -831,6 +836,7 @@
 				3992FF67FFA76CD407050DEC /* Theme.swift in Sources */,
 				E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */,
 				8FA417DE72F5C2B1177A79B7 /* TransportBar.swift in Sources */,
+				8C1684FCD49BAE3CE77A3159 /* TypeCover.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
