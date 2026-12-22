@@ -195,9 +195,8 @@ struct LibraryView: View {
                     .shadow(color: .black.opacity(0.14), radius: 10, y: 6)
             }
             .buttonStyle(.plain)
+            // The title and author are on the cover; just where you are and the way back in.
             VStack(alignment: .leading, spacing: 6) {
-                Text(b.title).font(.system(.title3, design: .serif).weight(.semibold)).lineLimit(3)
-                if !b.author.isEmpty { Text(b.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 Text(model.coverLabel(b)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
                     Text("Keep reading").fontWeight(.semibold).lineLimit(1)
@@ -575,23 +574,6 @@ struct PhoneReadShelf: View {
     }
 }
 
-/// A one-line box in the library: ask the taste chat what to read next.
-private struct AskLine: View {
-    @Binding var question: String
-    let submit: () -> Void
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "text.bubble").foregroundStyle(.secondary)
-            TextField("Ask about what to read next…", text: $question)
-                .submitLabel(.send)
-                .onSubmit(submit)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
-    }
-}
-
 private struct ReadCoverTile: View {
     let entry: SharedShelf.Entry
     let root: URL
@@ -626,6 +608,23 @@ private struct ReadCoverTile: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+}
+
+/// A one-line box in the library: ask the taste chat what to read next.
+private struct AskLine: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .submitLabel(.send)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
 }
 

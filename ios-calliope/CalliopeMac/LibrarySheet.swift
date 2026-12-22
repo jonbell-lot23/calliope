@@ -440,60 +440,95 @@ private struct LibraryHero: View {
     @State private var question = ""
     @State private var hover = false
 
-    var body: some View {
-        let leftCols = grid.columns >= 16 ? 5 : 3
-        HStack(alignment: .top, spacing: grid.gutter) {
-            VStack(alignment: .leading, spacing: 14) {
-                if let b = current {
-                    let w = min(grid.width(1, leftCols), (height - 150) / 1.5)
-                    Button { ui.open(b.id, model: model) } label: {
-                        CoverView(book: b)
-                            .frame(width: w, height: w * 1.5)
-                            .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
-                            .scaleEffect(hover ? 1.01 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
-                    .help("Open \(b.title)")
-                    .contextMenu { MindButton(title: b.title, author: b.author) }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(b.title).font(.system(size: 22, weight: .semibold, design: .serif)).lineLimit(2)
-                        if !b.author.isEmpty { Text(b.author).foregroundStyle(.secondary).lineLimit(1) }
-                        Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .frame(width: w, alignment: .leading)
-                    Button { ui.open(b.id, model: model) } label: {
-                        Text("Keep reading").fontWeight(.semibold).padding(.horizontal, 18).padding(.vertical, 3)
-                    }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                } else {
-                    Text("Nothing on the go. Pick a book on the right to start.").foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: grid.width(1, leftCols), alignment: .topLeading)
+    /// Where everything sits on the grid.
+    struct Layout {
+        var heroW: CGFloat, heroH: CGFloat, gap: CGFloat, rightW: CGFloat
+        var coverW: CGFloat, across: Int, rows: Int
+        static let ask: CGFloat = 40
+    }
 
-            GeometryReader { g in
-                let fit = Self.fit(count: upcoming.count, width: g.size.width, height: g.size.height - 64, gap: grid.gutter)
-                VStack(alignment: .leading, spacing: 0) {
-                    if upcoming.isEmpty {
-                        Text("Right-click a book to keep it on your mind; your next books appear here.").foregroundStyle(.secondary)
-                    }
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(fit.width), spacing: grid.gutter, alignment: .top), count: max(1, fit.columns)),
-                              alignment: .leading, spacing: grid.gutter) {
-                        ForEach(upcoming.prefix(fit.capacity)) { ShelfCover(item: $0, width: fit.width) }
-                    }
-                    Spacer(minLength: 0)
-                    AskBox(question: $question) {
-                        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !q.isEmpty else { return }
-                        model.tasteQuestion = q
-                        question = ""
-                        ui.openTaste()
-                    }
-                }
-            }
-            .frame(height: height)
+    private var layout: Layout {
+        // On the grid: the book you're reading spans columns 1–5 (1–3 of 8), one empty column, then covers
+        // two columns wide across the rest (7–16, or 5–8), gaps equal to the gutter. The hero's cover top
+        // lines up with the first row; its Keep reading row with the ask box at the bottom.
+        let heroCols = grid.columns >= 16 ? 5 : 3
+        let firstCover = heroCols + 2
+        let across = (grid.columns - firstCover + 1) / 2
+        let badge: CGFloat = 20
+        let coverW = min(grid.width(1, 2), (height - Layout.ask - grid.gutter - badge) / 1.5)
+        let rowH = coverW * 1.5 + badge + grid.gutter
+        let rows = max(1, Int((height - Layout.ask) / rowH))
+        let heroW = grid.width(1, heroCols)
+        let heroH = min(heroW * 1.5, height - Layout.ask - grid.gutter)
+        return Layout(heroW: heroW, heroH: heroH, gap: grid.gutter * 2 + grid.column,
+                      rightW: grid.width(firstCover, grid.columns), coverW: coverW, across: across, rows: rows)
+    }
+
+    var body: some View {
+        let l = layout
+        HStack(alignment: .top, spacing: 0) {
+            heroColumn(l)
+            Color.clear.frame(width: l.gap, height: 1)     // the empty column between
+            coversColumn(l)
         }
+    }
+
+    @ViewBuilder private func heroColumn(_ l: Layout) -> some View {
+        VStack(alignment: .leading, spacing: grid.gutter) {
+            if let b = current {
+                Button { ui.open(b.id, model: model) } label: {
+                    CoverView(book: b)
+                        .frame(width: l.heroW, height: l.heroH)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
+                }
+                .buttonStyle(.plain)
+                .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+                .help("Open \(b.title)")
+                .contextMenu { MindButton(title: b.title, author: b.author) }
+                Spacer(minLength: 0)
+                keepReading(b)
+            } else {
+                Text("Nothing on the go. Pick a book on the right to start.").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(width: l.heroW, height: height, alignment: .topLeading)
+    }
+
+    private func keepReading(_ b: Book) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            Button { ui.open(b.id, model: model) } label: {
+                Text("Keep reading").fontWeight(.semibold).padding(.horizontal, 18).padding(.vertical, 3)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .frame(height: Layout.ask)
+    }
+
+    @ViewBuilder private func coversColumn(_ l: Layout) -> some View {
+        let shown = Array(upcoming.prefix(l.across * l.rows))
+        VStack(alignment: .leading, spacing: 0) {
+            if upcoming.isEmpty {
+                Text("Right-click a book to keep it on your mind; your next books appear here.").foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(l.coverW), spacing: grid.gutter, alignment: .top), count: l.across),
+                      alignment: .leading, spacing: grid.gutter) {
+                ForEach(shown) { ShelfCover(item: $0, width: l.coverW) }
+            }
+            Spacer(minLength: 0)
+            AskBox(question: $question) { ask() }.frame(height: Layout.ask)
+        }
+        .frame(width: l.rightW, height: height, alignment: .topLeading)
+    }
+
+    private func ask() {
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        model.tasteQuestion = q
+        question = ""
+        ui.openTaste()
     }
 
     /// The biggest covers that fit the space with everything showing; if they can't all fit at a sensible
@@ -534,10 +569,13 @@ private struct ShelfCover: View {
                 }
             }
             .frame(width: width, height: width * 1.5)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
             .shadow(color: .black.opacity(hover ? 0.22 : 0.12), radius: hover ? 10 : 5, y: 3)
             .scaleEffect(hover ? 1.015 : 1)
-            Text(badge).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text(badge.isEmpty ? " " : badge).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: width, height: 14, alignment: .trailing)
         }
+        .frame(width: width)
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
         .onTapGesture { if let book { ui.open(book.id, model: model) } }

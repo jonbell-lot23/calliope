@@ -46,7 +46,8 @@ struct CoverView: View {
         let image = image ?? CoverStore.cachedCover(for: book.id)
         Group {
             if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                // Fills whatever box it's given, edge to edge, cropping a little rather than letterboxing.
+                Color.clear.overlay(Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)).clipped()
             } else {
                 // No picture: a typographic cover, never an empty slot.
                 TypeCover(title: book.title, author: book.author)

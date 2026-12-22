@@ -41,7 +41,8 @@ struct CoverView: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+                // Fills whatever box it's given, edge to edge, cropping a little rather than letterboxing.
+                Color.clear.overlay(Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)).clipped()
             } else {
                 // No picture: a typographic cover, never an empty slot.
                 TypeCover(title: book.title, author: book.author)
