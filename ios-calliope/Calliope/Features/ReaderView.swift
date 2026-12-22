@@ -8,6 +8,7 @@ struct ReaderView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("showOriginalPages") private var showOriginal = false
     @AppStorage("readerTextScale") private var textScale = 1.0
+    @AppStorage("sessionRing") private var sessionRing = true
     @State private var sizingText = false
     @State private var sizingTextFromMenu = false
     /// A phone's toolbar has no room for Aa beside Search and ⋯ without squeezing Read/Listen/Both,
@@ -41,7 +42,8 @@ struct ReaderView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                SyncOfferBanner(bookID: session.book.id)
                 if session.state.preview != nil {
                     PreviewCard(session: session)
                         .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
@@ -53,6 +55,10 @@ struct ReaderView: View {
             .animation(.snappy(duration: 0.25), value: session.state.preview != nil)
         }
         .overlay(alignment: .bottom) { ReturnPill(session: session) }
+        // The countdown ring, Read only: in Listen the screen belongs to the player.
+        .overlay(alignment: .bottomTrailing) {
+            if !session.isLoading, session.state.mode == .read { SessionRingView().padding(.trailing, 18).padding(.bottom, 14) }
+        }
         .navigationTitle(chrome.revealed ? session.book.title : "")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(!chrome.revealed)
@@ -90,6 +96,7 @@ struct ReaderView: View {
                     if session.flow?.isEmpty == false {
                         Toggle(isOn: $showOriginal) { Label("Show original pages", systemImage: "doc.richtext") }
                     }
+                    Toggle(isOn: $sessionRing) { Label("Session Ring", systemImage: "circle.dashed") }
                     Button { showingDetails = true } label: { Label("Details", systemImage: "info.circle") }
                 } label: { Label("More", systemImage: "ellipsis.circle") }
                 .popover(isPresented: $sizingTextFromMenu) {

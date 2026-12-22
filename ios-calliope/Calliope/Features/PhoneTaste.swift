@@ -33,7 +33,8 @@ struct PhoneTaste: View {
                     try? await Task.sleep(for: .seconds(2))
                 }
             }
-            chat.load(TasteChat.profile(model: model, activity: activity, collection: collection))
+            chat.load(TasteChat.profile(model: model, activity: activity, collection: collection),
+                      memoryURL: TasteMemory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root))
         }
     }
 }

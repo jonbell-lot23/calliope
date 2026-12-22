@@ -65,6 +65,8 @@ struct TasteProfile: Equatable, Sendable {
     }
 
     var collection: [CollectionBook] = []
+    /// What Jon has told the chat about his taste, oldest first.
+    var notes: [String] = []
     var library: [LibraryBook] = []
     var plan: ReadingPlan?
     var minutesLast30 = 0.0
@@ -75,7 +77,7 @@ struct TasteProfile: Equatable, Sendable {
     var listenShare: Double?
     var asOf = Date.now
 
-    var isEmpty: Bool { collection.isEmpty && library.isEmpty && plan == nil }
+    var isEmpty: Bool { collection.isEmpty && library.isEmpty && plan == nil && notes.isEmpty }
 
     enum Detail { case full, compact }
 
@@ -84,6 +86,14 @@ struct TasteProfile: Equatable, Sendable {
         let df = DateFormatter()
         df.calendar = calendar; df.timeZone = calendar.timeZone; df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "d MMM yyyy"
         var out: [String] = ["Today is \(df.string(from: asOf))."]
+
+        // First, so it's never what gets cut: what he has said himself outranks what's inferred.
+        let said = detail == .full ? notes : Array(notes.suffix(12))
+        if !said.isEmpty {
+            out.append("")
+            out.append("WHAT JON HAS TOLD YOU ABOUT HIS TASTE (his own words; newest last; these outrank anything below):")
+            for n in said { out.append("- \(n)") }
+        }
 
         let read = collection.filter(\.read)
         if !read.isEmpty {
@@ -164,6 +174,11 @@ struct TasteProfile: Equatable, Sendable {
         what the record says about it. Say plainly when something isn't in the record rather than guessing \
         what he thought of it. You may recommend books he hasn't read; say in a few words why each fits, \
         pointing to books in his record.
+
+        When Jon tells you something lasting about his taste (what he loves or can't stand, what a book did \
+        for him, what he's in the mood for these days, a correction to his record), call the remember tool \
+        with it in one short sentence, in his terms, before you answer. Don't save questions, passing \
+        remarks or things already in the record. Don't mention saving unless he asks.
 
         Be concise and specific. Short paragraphs or a few bullet points; no headings; no preamble; no \
         flattery. Write like a well-read friend, not a reviewer.

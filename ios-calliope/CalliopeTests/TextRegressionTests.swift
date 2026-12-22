@@ -115,3 +115,26 @@ final class TextRegressionTests: XCTestCase {
     }
     #endif
 }
+
+/// Tomorrow, and Tomorrow, and Tomorrow (one PDF of it): every page began by repeating the last line of the
+/// page before, so lines read twice. Made-up lines stand in for the book's.
+final class PageOverlapTests: XCTestCase {
+    func testAPageThatRepeatsTheEndOfTheLastIsTrimmed() {
+        let tail = ["the ferry left at noon and nobody on it", "Mara told the boy to wait by the gate."]
+        XCTAssertEqual(FlowText.repeatedLead(previousTail: tail, lines: ["Mara told the boy to wait by the gate.", "“Why?” he asked."]), 1)
+        XCTAssertEqual(FlowText.repeatedLead(previousTail: tail, lines: tail + ["Then the rain came."]), 2)
+        // A page that starts with different text, or with a short line that happens to match, is left alone.
+        XCTAssertEqual(FlowText.repeatedLead(previousTail: tail, lines: ["The next morning was cold."]), 0)
+        XCTAssertEqual(FlowText.repeatedLead(previousTail: ["Yes."], lines: ["Yes.", "She went home."]), 0)
+    }
+
+    func testTheCheckerCountsSentencesRepeatedBackToBack() {
+        var f = FlowText()
+        f.string = "Mara told the boy to wait by the gate. Mara told the boy to wait by the gate. He waited."
+        f.paragraphs = [.init(firstWord: 0, lastWord: 17, page: 0, range: NSRange(location: 0, length: (f.string as NSString).length), isHeading: false)]
+        XCTAssertEqual(TextQuality.check(flow: f, chapters: []).count(.duplicatedText), 1)
+        f.string = "Mara told the boy to wait by the gate. Then the rain came, and the gate swung shut."
+        f.paragraphs[0].range.length = (f.string as NSString).length
+        XCTAssertEqual(TextQuality.check(flow: f, chapters: []).count(.duplicatedText), 0)
+    }
+}

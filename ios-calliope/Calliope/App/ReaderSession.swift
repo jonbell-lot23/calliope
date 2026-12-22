@@ -331,7 +331,7 @@ final class ReaderSession: Identifiable {
 enum CoverStore {
     static func url(for id: UUID) -> URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        return caches.appendingPathComponent("covers/\(id.uuidString).jpg")
+        return caches.appendingPathComponent("covers-v2/\(id.uuidString).jpg")
     }
 
     /// Disposable thumbnail of the first page, rebuilt if the cache is cleared.
@@ -340,7 +340,18 @@ enum CoverStore {
         if let img = PlatformImage(contentsOfFile: u.path) { return img }
         guard let pdf = book.pdf else { return nil }
         guard let d = doc ?? PDFDocument(url: paths.url(for: pdf, in: book.id)), let page = d.page(at: 0) else { return nil }
-        let img = page.thumbnail(of: CGSize(width: 400, height: 600), for: .mediaBox)
+        // The page drawn at its own shape (no letterbox), then any pale margin around the picture cropped off.
+        let box = page.bounds(for: .mediaBox)
+        let scale = 600 / max(box.height, 1)
+        var img = page.thumbnail(of: CGSize(width: box.width * scale, height: 600), for: .mediaBox)
+        #if canImport(UIKit)
+        if let cg = img.cgImage { img = UIImage(cgImage: CoverTrim.trimMatte(cg)) }
+        #else
+        if let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            let t = CoverTrim.trimMatte(cg)
+            img = NSImage(cgImage: t, size: NSSize(width: t.width, height: t.height))
+        }
+        #endif
         try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? img.jpegData(compressionQuality: 0.8)?.write(to: u)
         return img

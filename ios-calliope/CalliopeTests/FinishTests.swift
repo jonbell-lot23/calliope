@@ -221,3 +221,76 @@ final class ReadingRecordsTests: XCTestCase {
         XCTAssertFalse(empty.records.contains { $0.broken })
     }
 }
+
+final class AppRouteTests: XCTestCase {
+    func testRoutesSaveAndLoad() {
+        let d = UserDefaults(suiteName: "route-\(UUID().uuidString)")!
+        XCTAssertNil(AppRoute.load(from: d))
+        let id = UUID()
+        for r in [AppRoute.home, .library, .activity, .reader(book: id)] {
+            r.save(to: d)
+            XCTAssertEqual(AppRoute.load(from: d), r)
+        }
+    }
+
+    func testAMissingBookGoesHome() {
+        let d = UserDefaults(suiteName: "route-\(UUID().uuidString)")!
+        let id = UUID()
+        AppRoute.reader(book: id).save(to: d)
+        XCTAssertEqual(AppRoute.launch(books: [], defaults: d), .home)
+        let b = Book(id: id, title: "T", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: d), .reader(book: id))
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: UserDefaults(suiteName: "route-\(UUID().uuidString)")!), .home)
+        d.set(Data("nonsense".utf8), forKey: AppRoute.key)
+        XCTAssertEqual(AppRoute.launch(books: [b], defaults: d), .home)
+    }
+}
+
+final class SessionCountdownTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    func sitting(_ minutes: Double) -> Sitting { Sitting(start: t0, end: t0, seconds: minutes * 60, listening: false, book: nil) }
+
+    func testTargetIsThisBooksAverageOnceThereAreThreeElseOverall() {
+        let all = [sitting(4), sitting(6), sitting(20)]
+        XCTAssertEqual(SessionCountdown.target(book: [sitting(10), sitting(20), sitting(30)], all: all), 20 * 60)
+        XCTAssertEqual(SessionCountdown.target(book: [sitting(10)], all: all), 10 * 60)
+        XCTAssertNil(SessionCountdown.target(book: [], all: [sitting(5)]))
+    }
+
+    func testCountsDownPausesResumesAndFinishesOnce() {
+        var c = SessionCountdown()
+        var t = t0
+        func tick(_ active: Bool, _ s: Double = 5) -> Bool {
+            t = t.addingTimeInterval(s)
+            return c.step(now: t, active: active, seconds: s) { 60 }
+        }
+        XCTAssertFalse(tick(true))
+        XCTAssertEqual(c.target, 60)
+        for _ in 0..<5 { XCTAssertFalse(tick(true)) }       // 30 s in
+        XCTAssertEqual(c.elapsed, 30)
+        for _ in 0..<12 { XCTAssertFalse(tick(false)) }     // a one-minute pause: same sitting
+        XCTAssertEqual(c.elapsed, 30)
+        XCTAssertFalse(tick(true))                          // resumes, 35 s
+        XCTAssertEqual(c.elapsed, 35)
+        var finished = 0
+        for _ in 0..<10 { if tick(true) { finished += 1 } }
+        XCTAssertEqual(finished, 1)
+        XCTAssertTrue(c.isFinished)
+        XCTAssertTrue(c.isVisible(now: c.finishedAt!.addingTimeInterval(1)))
+        XCTAssertFalse(c.isVisible(now: c.finishedAt!.addingTimeInterval(10)))
+        // A break longer than two minutes starts a new sitting with a fresh ring.
+        t = t.addingTimeInterval(300)
+        XCTAssertFalse(c.step(now: t, active: true, seconds: 5) { 60 })
+        XCTAssertFalse(c.isFinished)
+        XCTAssertEqual(c.elapsed, 5)
+    }
+
+    func testNoAverageNoRingAndAlreadyPastStaysAway() {
+        var c = SessionCountdown()
+        c.step(now: t0, active: true, seconds: 5) { nil }
+        XCTAssertFalse(c.isVisible(now: t0))
+        var d = SessionCountdown(target: 60)
+        d.adopt(elapsedSoFar: 90)
+        XCTAssertFalse(d.isVisible(now: t0))
+    }
+}

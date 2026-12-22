@@ -1,0 +1,75 @@
+import XCTest
+@testable import Calliope
+
+final class SittingTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func session(_ startMin: Double, active: Double, mode: ActivityMode = .read, estimated: Bool = false,
+                         title: String = "A Book") -> ReadingSession {
+        let start = t0.addingTimeInterval(startMin * 60)
+        var s = ReadingSession(id: UUID(), bookID: UUID(), bookTitle: title, device: .iphone, mode: mode, start: start,
+                               end: start.addingTimeInterval(active), timeZone: "UTC")
+        s.activeSeconds = active
+        s.estimated = estimated
+        return s
+    }
+
+    func testJoinsCloseSessionsAndDropsGlancesAndEstimates() {
+        let sessions = [
+            session(0, active: 300),                     // 0–5 min
+            session(6, active: 240, title: "Other"),     // starts 1 min after: same sitting
+            session(60, active: 10),                     // a glance
+            session(120, active: 600, estimated: true),  // reconstructed history
+            session(200, active: 420, mode: .listen),
+        ]
+        let snap = SittingSnapshot.build(sessions, now: t0.addingTimeInterval(300 * 60))
+        XCTAssertEqual(snap.sittings.count, 2)
+        XCTAssertEqual(snap.sittings[0].seconds, 540)
+        XCTAssertEqual(snap.sittings[0].book, "Other")
+        XCTAssertFalse(snap.sittings[0].listening)
+        XCTAssertTrue(snap.sittings[1].listening)
+    }
+
+    func testStatsWindowsAndListeningFilter() {
+        let now = t0.addingTimeInterval(14 * 86400)
+        let sittings = [
+            Sitting(start: now.addingTimeInterval(-10 * 86400), end: now, seconds: 120, listening: false),
+            Sitting(start: now.addingTimeInterval(-9 * 86400), end: now, seconds: 240, listening: false),
+            Sitting(start: now.addingTimeInterval(-2 * 86400), end: now, seconds: 300, listening: false),
+            Sitting(start: now.addingTimeInterval(-1 * 86400), end: now, seconds: 900, listening: false),
+            Sitting(start: now.addingTimeInterval(-3600), end: now, seconds: 3600, listening: true),
+        ]
+        let snap = SittingSnapshot(updated: now, sittings: sittings)
+        let reading = SittingStats(snap, includeListening: false, now: now)
+        XCTAssertEqual(reading.weekAverage, 10)       // (5 + 15) / 2
+        XCTAssertEqual(reading.priorWeekAverage, 3)   // (2 + 4) / 2
+        XCTAssertEqual(reading.weekReached(goal: 10), 1)
+        XCTAssertEqual(SittingStats(snap, includeListening: true, now: now).weekCount, 3)
+        XCTAssertEqual(reading.shape(), [0, 2, 1, 1, 0, 0])
+    }
+
+    func testNextTargetGrowsButStopsAtGoal() {
+        let now = t0
+        func stats(_ m: [Double]) -> SittingStats {
+            let s = m.enumerated().map { i, v in
+                Sitting(start: now.addingTimeInterval(Double(i - m.count) * 3600), end: now, seconds: v * 60, listening: false)
+            }
+            return SittingStats(SittingSnapshot(updated: now, sittings: s), includeListening: false, now: now)
+        }
+        XCTAssertEqual(stats([2, 2, 2]).nextTarget(goal: 15), 3)
+        XCTAssertEqual(stats([8, 8, 8]).nextTarget(goal: 15), 10)
+        XCTAssertEqual(stats([30, 30]).nextTarget(goal: 15), 15)
+        XCTAssertEqual(stats([]).nextTarget(goal: 15), 2)
+    }
+
+    func testFormat() {
+        XCTAssertEqual(SittingFormat.short(0.5), "30s")
+        XCTAssertEqual(SittingFormat.short(4), "4m")
+        XCTAssertEqual(SittingFormat.short(4.3), "4.3m")
+        XCTAssertEqual(SittingFormat.short(12.4), "12m")
+        XCTAssertEqual(SittingFormat.short(65), "1h 05m")
+        XCTAssertEqual(SittingFormat.number(4), "4")
+        XCTAssertEqual(SittingFormat.number(4.2), "4.2")
+        XCTAssertEqual(SittingFormat.number(75), "1:15")
+    }
+}

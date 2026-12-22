@@ -13,6 +13,7 @@ struct TextQuality: Codable, Equatable, Sendable {
         case fragmentHeading = "Heading that looks like a fragment"
         case implausibleChapters = "Implausible chapters"
         case repeatedLine = "Repeated running head or page number"
+        case duplicatedText = "Sentence repeated back to back"
     }
     struct Issue: Codable, Equatable, Sendable {
         var kind: Kind
@@ -50,7 +51,10 @@ struct TextQuality: Codable, Equatable, Sendable {
                 note(.lowercaseStart, body)
                 if let prev, !FlowText.endsSentence(prev) { note(.brokenSentence, String(prev.suffix(40)) + " ¶ " + body) }
             }
-            if body.count < 3 { note(.tinyParagraph, body) }
+            // A part or section label on its own ("II", "4", "1B") is a heading, not a fragment.
+            if body.count < 3, !body.allSatisfy({ $0.isNumber || "IVXLC".contains($0) }), !body.contains(where: \.isNumber) {
+                note(.tinyParagraph, body)
+            }
             for m in split.matches(in: body, range: NSRange(location: 0, length: (body as NSString).length)) {
                 // "pre- and post-" style is fine; only a lowercase word right after a broken one counts.
                 let s = (body as NSString).substring(with: m.range)
@@ -69,6 +73,13 @@ struct TextQuality: Codable, Equatable, Sendable {
         if implausible(chapters) {
             let f = chapters.map(\.title).first(where: isFragmentHeading)
             note(.implausibleChapters, "\(chapters.count) chapters" + (f.map { ", e.g. “\($0)”" } ?? ""))
+        }
+        // The same sentence twice in a row (a line the PDF repeats across a page break, a doubled text layer).
+        var lastSentence = ""
+        flow.string.enumerateSubstrings(in: flow.string.startIndex..., options: .bySentences) { sub, _, _, _ in
+            guard let x = sub?.trimmingCharacters(in: .whitespacesAndNewlines), x.count >= 25 else { return }
+            if x == lastSentence { note(.duplicatedText, x) }
+            lastSentence = x
         }
         q.issues = Kind.allCases.compactMap { k in found[k].map { Issue(kind: k, count: $0.0, examples: $0.1) } }
         return q

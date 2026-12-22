@@ -51,7 +51,9 @@ final class ActivityTracker {
         let now = Date()
         let elapsed = now.timeIntervalSince(lastTick)
         lastTick = now
-        for s in recorder.observe(sample(at: now, elapsed: elapsed)) { store.record(s) }
+        let x = sample(at: now, elapsed: elapsed)
+        for s in recorder.observe(x) { store.record(s) }
+        SessionRing.shared.step(now: now, active: x.mode != nil, seconds: min(elapsed, SessionRecorder.maxCredit), book: x.book, activity: store)
     }
 
     private func sample(at now: Date, elapsed: Double) -> ActivitySample {

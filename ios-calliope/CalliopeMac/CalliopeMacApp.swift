@@ -17,6 +17,8 @@ struct CalliopeMacApp: App {
                 .environment(ui)
                 .environment(activity)
                 .onAppear {
+                    // Straight back to where you were: the book you were reading, the library, or Activity.
+                    ui.restore(AppRoute.launch(books: model.store.books), model: model)
                     if tracker == nil { tracker = ActivityTracker(store: activity) }
                     tracker?.start(model: model, ui: ui)
                     PlaceSyncer.apply(model: model, ui: ui)
@@ -28,6 +30,7 @@ struct CalliopeMacApp: App {
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }
                 }
                 .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
+                .onChange(of: ui.route(model: model)) { _, r in r.save() }
                 .task(id: model.finishedBooks.map(\.id)) {
                     let notes = await CollectionWriter.sync(model)
                     if !notes.isEmpty { ui.notice = notes.joined(separator: ". ") + "." }
@@ -108,6 +111,8 @@ struct CalliopeCommands: Commands {
             }
             .disabled(session == nil)
             Divider()
+            Toggle("Session Ring", isOn: Binding(get: { UserDefaults.standard.object(forKey: "sessionRing") as? Bool ?? true },
+                                                 set: { UserDefaults.standard.set($0, forKey: "sessionRing") }))
             Button("Activity & Motivation") { ui.showingActivity ? ui.closeActivity() : ui.openActivity() }
                 .keyboardShortcut("y", modifiers: [.command, .shift])
             Button("Talk About Your Taste") { ui.showingTaste ? ui.closeTaste() : ui.openTaste() }

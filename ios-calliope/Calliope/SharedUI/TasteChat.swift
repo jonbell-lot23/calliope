@@ -34,11 +34,17 @@ final class TasteChat {
     private(set) var engine: Engine = .unavailable("Loading…")
     private(set) var profile = TasteProfile()
     private(set) var loaded = false
+    /// What it remembers from earlier conversations, and anything said in this one.
+    private(set) var memory = TasteMemory()
+    @ObservationIgnored private var memoryURL: URL?
+    /// Notes the model saved during the answer in progress.
+    @ObservationIgnored private var savedThisTurn = 0
     @ObservationIgnored private var session: Any?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     static let starters = [
         "What do the books I love have in common?",
+        "Here's what I look for in a book…",
         "What should I read next, and why?",
         "Which of my unread books fits me best?",
         "How has my reading changed lately?",
@@ -57,8 +63,12 @@ final class TasteChat {
         return "Grounded in \(list)."
     }
 
-    func load(_ profile: TasteProfile) {
-        self.profile = profile
+    func load(_ profile: TasteProfile, memoryURL: URL? = nil) {
+        self.memoryURL = memoryURL
+        if let memoryURL { memory = TasteMemory.load(from: memoryURL) }
+        var p = profile
+        p.notes = memory.current.map(\.text)
+        self.profile = p
         loaded = true
         engine = Self.bestEngine()
         session = nil
@@ -69,7 +79,30 @@ final class TasteChat {
         messages = []
         busy = false
         session = nil
+        profile.notes = memory.current.map(\.text)
         engine = Self.bestEngine()
+    }
+
+    /// Keeps a note for every conversation from now on (and on the other device). This conversation already
+    /// knows it, so the session isn't restarted.
+    func remember(_ text: String) {
+        guard memory.remember(text) else { return }
+        savedThisTurn += 1
+        persist()
+    }
+
+    func forget(_ id: TasteMemory.Note.ID) {
+        memory.forget(id)
+        profile.notes = memory.current.map(\.text)
+        persist()
+        // The model was told it at the start; start over so it isn't relied on any more.
+        if !busy { session = nil }
+    }
+
+    private func persist() {
+        guard let memoryURL else { return }
+        let m = memory
+        Task.detached(priority: .utility) { m.save(to: memoryURL) }
     }
 
     func send(_ raw: String) {
@@ -78,7 +111,12 @@ final class TasteChat {
         messages.append(Message(role: .me, text: text))
         messages.append(Message(role: .calliope, text: ""))
         busy = true
-        task = Task { await answer(text) }
+        savedThisTurn = 0
+        task = Task {
+            await answer(text)
+            // When the model didn't keep anything but Jon said something about himself, keep his words.
+            if savedThisTurn == 0, !TasteChat.starters.contains(text), TasteMemory.worthKeeping(text) { remember(text) }
+        }
     }
 
     // MARK: talking to the model
@@ -104,14 +142,15 @@ final class TasteChat {
         let instructions: (TasteProfile.Detail) -> String = { [profile] d in
             TasteProfile.instructions + "\n\nJON'S READING RECORD\n\n" + profile.text(d)
         }
+        let tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }]
         switch engine {
         case .cloud:
             if #available(iOS 27.0, macOS 27.0, *) {
-                return LanguageModelSession(model: PrivateCloudComputeLanguageModel(), instructions: instructions(.full))
+                return LanguageModelSession(model: PrivateCloudComputeLanguageModel(), tools: tools, instructions: instructions(.full))
             }
             return nil
         case .device:
-            return LanguageModelSession(instructions: instructions(.compact))
+            return LanguageModelSession(tools: tools, instructions: instructions(.compact))
         case .unavailable:
             return nil
         }
@@ -201,6 +240,25 @@ final class TasteChat {
     }
 }
 
+/// Lets the model keep what Jon says about his taste.
+@available(iOS 26.0, macOS 26.0, *)
+struct RememberTool: Tool {
+    let name = "remember"
+    let description = "Save something lasting Jon has told you about his reading taste, so you know it in every later conversation."
+    let save: @Sendable (String) async -> Void
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "One short sentence in Jon's terms, e.g. \"Loves voice-driven memoirs; can't stand slow literary fantasy.\"")
+        var note: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        await save(arguments.note)
+        return "Saved."
+    }
+}
+
 // MARK: - The page
 
 /// Talk about your taste: the conversation at the reading measure, starters when it's empty, the question
@@ -241,6 +299,7 @@ struct TasteChatView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(chat.groundingLine).font(.callout).foregroundStyle(.secondary)
+            remembered
             HStack(spacing: 6) {
                 Circle().fill(dot).frame(width: 6, height: 6)
                 Text(engineLine).font(.caption).foregroundStyle(.secondary)
@@ -249,14 +308,51 @@ struct TasteChatView: View {
         .padding(.bottom, 4)
     }
 
+    @State private var showingNotes = false
+
+    /// "Remembers 6 things you've told it", which opens to the notes, each one forgettable.
+    @ViewBuilder private var remembered: some View {
+        let notes = chat.memory.current
+        if notes.isEmpty {
+            Text("Tell it what you love, what you can't stand, what you're in the mood for. It remembers.")
+                .font(.callout).foregroundStyle(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Button { withAnimation(.easeOut(duration: 0.2)) { showingNotes.toggle() } } label: {
+                    HStack(spacing: 4) {
+                        Text("Remembers \(notes.count) \(notes.count == 1 ? "thing" : "things") you've told it")
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                            .rotationEffect(.degrees(showingNotes ? 90 : 0))
+                    }
+                    .font(.callout)
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                if showingNotes {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(notes) { n in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("•").foregroundStyle(.secondary)
+                                Text(n.text).font(.system(.callout, design: .serif)).frame(maxWidth: .infinity, alignment: .leading)
+                                Button { chat.forget(n.id) } label: { Image(systemName: "xmark").font(.caption2.weight(.semibold)) }
+                                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                                    .accessibilityLabel("Forget this")
+                            }
+                        }
+                    }
+                    .padding(.leading, 2)
+                }
+            }
+        }
+    }
+
     private var dot: Color {
         switch chat.engine { case .cloud: Theme.accent; case .device: .secondary; case .unavailable: .red.opacity(0.7) }
     }
 
     private var engineLine: String {
         switch chat.engine {
-        case .cloud: "Private Cloud Compute · nothing is kept after you close this"
-        case .device: "On-device model · shorter memory · nothing leaves this device"
+        case .cloud: "Private Cloud Compute · only what it remembers is kept"
+        case .device: "On-device model · only what it remembers is kept"
         case .unavailable(let why): why
         }
     }
@@ -264,7 +360,10 @@ struct TasteChatView: View {
     private var starters: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(TasteChat.starters, id: \.self) { s in
-                Button { chat.send(s) } label: {
+                Button {
+                    // "Here's what I look for…" is the start of something to say, not a question.
+                    if s.hasSuffix("…") { draft = String(s.dropLast()) + " "; focused = true } else { chat.send(s) }
+                } label: {
                     Text(s).font(.system(.body, design: .serif)).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 10).padding(.horizontal, 14)

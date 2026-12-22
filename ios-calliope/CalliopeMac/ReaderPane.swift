@@ -35,6 +35,7 @@ struct ReaderContent: View {
             } else {
                 page
                 VStack(spacing: 10) {
+                    SyncOfferBanner(bookID: session.book.id)
                     if session.state.preview != nil { PreviewBar(session: session) }
                 }
                 .padding(.horizontal, 20)
@@ -43,6 +44,12 @@ struct ReaderContent: View {
                 .allowsHitTesting(!ui.showingHome)
                 .animation(ui.chromeAnimation, value: ui.showingHome)
                 .animation(.easeInOut(duration: 0.25), value: session.state.preview != nil)
+            }
+        }
+        // The countdown ring, Read only: in Listen the corner belongs to the player.
+        .overlay(alignment: .bottomTrailing) {
+            if !session.isLoading, session.state.mode == .read, !ui.showingHome {
+                SessionRingView().padding(.trailing, 22).padding(.bottom, 20)
             }
         }
         .navigationTitle(ui.showingHome ? "" : session.book.title)
