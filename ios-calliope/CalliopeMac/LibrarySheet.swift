@@ -27,18 +27,13 @@ struct LibraryView: View {
         .background(Theme.paper)
     }
 
-    /// What's current and what's next, in order: other books in progress, then books pinned On my mind,
+    /// What's current and what's next, in order: other books in progress,
     /// then the reading plan's Up next, each once.
     private var upcoming: [ShelfItem] {
         var out: [ShelfItem] = [], seen = Set<String>()
         func key(_ t: String) -> String { MindList.key(title: t, author: "") }
         if let c = current { seen.insert(key(c.title)) }
         for b in readingNow where seen.insert(key(b.title)).inserted { out.append(ShelfItem(title: b.title, author: b.author, book: b, upNext: false)) }
-        for p in model.mind.pins where seen.insert(key(p.title)).inserted {
-            let b = model.store.books.first { key($0.title) == key(p.title) }
-            guard model.showsUpcoming(title: p.title, book: b?.id) else { continue }
-            out.append(ShelfItem(title: p.title, author: p.author, book: b, upNext: true))
-        }
         for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
             let b = ReadingPlan.book(for: it, in: model.store)
             guard model.showsUpcoming(title: it.title, book: b?.id) else { continue }
@@ -193,7 +188,6 @@ private struct NextCover: View {
         .help(book == nil ? "Why this one?" : "Open \(item.title)")
         .contextMenu {
             if let book { Button("Open") { ui.open(book.id, model: model) } }
-            MindButton(title: item.title, author: item.author)
         }
     }
 }
@@ -242,7 +236,6 @@ private struct LibraryCover: View {
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
-            MindButton(title: book.title, author: book.author)
             Divider()
             Button("Show Files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.store.paths.folder(for: book.id)]) }
             Divider()
@@ -303,7 +296,6 @@ struct FinishedCover: View {
         .contextMenu {
             Button("Open") { ui.open(book.id, model: model) }
             FinishButton(book: book)
-            MindButton(title: book.title, author: book.author)
         }
     }
 }
@@ -410,7 +402,6 @@ private struct RecentCover: View {
             Button("Open") { ui.open(book.id, model: model) }
             Button("Mark as not interested") { withAnimation { _ = model.removeFromLibrary(title: book.title, author: book.author, book: book.id, reading: true) } }
             FinishButton(book: book)
-            MindButton(title: book.title, author: book.author)
         }
     }
 
@@ -625,7 +616,6 @@ private struct LibraryHero: View {
                     Button("Mark as not interested") { act(.remove, item, reading: true) }
                     Divider()
                     Button("Open") { ui.open(b.id, model: model) }
-                    MindButton(title: b.title, author: b.author)
                 }
                 Group {
                     if let s = model.session, s.book.id == b.id {
@@ -651,7 +641,7 @@ private struct LibraryHero: View {
         let shown = Array(upcoming.prefix(l.across * l.rows))
         VStack(alignment: .leading, spacing: 0) {
             if upcoming.isEmpty {
-                Text("Right-click a book to keep it on your mind; your next books appear here.").foregroundStyle(.secondary)
+                Text("Books you have on the go and the reading plan’s Up next appear here.").foregroundStyle(.secondary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(l.coverW), spacing: grid.gutter, alignment: .top), count: l.across),
                       alignment: .leading, spacing: grid.gutter) {
@@ -734,10 +724,6 @@ private struct ShelfCover: View {
             Button("Mark as not interested", action: notInterested)
             Divider()
             if let book { Button("Open") { ui.open(book.id, model: model) } }
-            MindButton(title: item.title, author: item.author)
-            if let i = model.mind.pins.firstIndex(where: { $0.id == MindList.key(title: item.title, author: item.author) || MindList.key(title: $0.title, author: "") == item.id }), i > 0 {
-                Button("Move to Front") { withAnimation { model.moveMind(from: [i], to: 0) } }
-            }
         }
     }
 
@@ -766,14 +752,4 @@ struct AskBox: View {
     }
 }
 
-/// Add to / Remove from On my mind, for any cover's menu.
-struct MindButton: View {
-    let title: String
-    let author: String
-    @Environment(AppModel.self) private var model
-    var body: some View {
-        Button(model.onMind(title, author) ? "Remove from On my mind" : "Add to On my mind") {
-            withAnimation { model.toggleMind(title, author) }
-        }
-    }
-}
+

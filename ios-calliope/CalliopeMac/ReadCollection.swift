@@ -135,7 +135,6 @@ private struct ReadCover: View {
         }
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
         .help("\(book.title) — \(book.author)")
-        .contextMenu { MindButton(title: book.title, author: book.author) }
         .task {
             guard image == nil, let u = book.cover else { return }
             image = await Task.detached { NSImage(contentsOf: u).map(trimmedCover) }.value

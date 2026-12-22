@@ -389,20 +389,17 @@ final class LibraryRemoveTests: XCTestCase {
         model.store.add(book)
         var s = model.store.state(for: book.id); s.narratorTime = 40
         model.store.setState(s, immediately: true)
-        model.toggleMind("Made Up", "Nobody")
 
         // Remove: off Reading now and unpinned; Undo puts both back.
         let before = model.store.states[book.id]?.updatedAt
         let r = model.removeFromLibrary(title: "Made Up", author: "Nobody", book: book.id, reading: true)
         XCTAssertEqual(r.kind, .removedFromReadingNow)
         XCTAssertTrue(PlaceSync.hiddenFromNow(model.store.states[book.id]))
-        XCTAssertFalse(model.onMind("Made Up", "Nobody"))
         // Gone from every part of the Library: off Reading now and out of Up next.
         XCTAssertFalse(model.showsUpcoming(title: "Made Up", book: book.id))
         model.undo(r)
         XCTAssertTrue(model.showsUpcoming(title: "Made Up", book: book.id))
         XCTAssertFalse(PlaceSync.hiddenFromNow(model.store.states[book.id]))
-        XCTAssertTrue(model.onMind("Made Up", "Nobody"))
         // Back in its old position: Undo doesn't make it the most recently read.
         XCTAssertEqual(model.store.states[book.id]?.updatedAt, before)
         XCTAssertEqual(model.store.states[book.id]?.narratorTime, 40)
@@ -429,20 +426,17 @@ final class FinishElsewhereTests: XCTestCase {
     @MainActor func testFinishingAnUpNextBookAndUndo() {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let model = AppModel(paths: AppPaths(root: dir))
-        model.toggleMind("Paper Book", "Someone")
         XCTAssertTrue(model.showsUpcoming(title: "Paper Book", book: nil))
         let u = model.finishFromLibrary(title: "Paper Book", author: "Someone", book: nil)
         XCTAssertEqual(u.kind, .finishedElsewhere)
         XCTAssertEqual(u.message, "Completed Paper Book")
         XCTAssertFalse(model.showsUpcoming(title: "Paper Book", book: nil))
-        XCTAssertFalse(model.onMind("Paper Book", "Someone"))
         XCTAssertEqual(model.mind.finished?.first?.title, "Paper Book")
         // Finishing twice doesn't list it twice.
         model.mind.finishElsewhere(title: "Paper Book", author: "Someone")
         XCTAssertEqual(model.mind.finished?.count, 1)
         model.undo(u)
         XCTAssertTrue(model.showsUpcoming(title: "Paper Book", book: nil))
-        XCTAssertTrue(model.onMind("Paper Book", "Someone"))
         XCTAssertFalse(model.mind.isFinishedElsewhere("Paper Book"))
     }
 

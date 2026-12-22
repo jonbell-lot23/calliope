@@ -1,6 +1,6 @@
 import Foundation
 
-/// Finding a real cover for a book that has none (one on the reading plan or kept On my mind, not yet in
+/// Finding a real cover for a book that has none (one on the reading plan, not yet in
 /// Calliope): Open Library's search, then Google Books. Only the title and author are sent.
 enum CoverLookup {
     struct OpenLibraryDoc: Decodable {

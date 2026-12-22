@@ -1,8 +1,9 @@
 import Foundation
 
-/// "On my mind": books Jon has chosen to keep in view at the top of the Library, in his order. Only what he
-/// pins, never filled in for him. Books are named by title and author so a pin can be a book in Calliope, one
-/// up next on the reading plan, or one on the Read shelf, and means the same book on every device.
+/// The Library's own choices, synced between devices: books marked not interested (`hidden`) and books
+/// finished outside Calliope (`finished`). Books are named by title and author, so the same book matches on
+/// every device. `pins` is left from the retired "On my mind" feature: still read so older files load, never
+/// shown or changed.
 struct MindPin: Codable, Equatable, Hashable, Sendable, Identifiable {
     var title: String
     var author: String
@@ -64,22 +65,13 @@ extension AppModel {
         if let d = try? Data(contentsOf: mindURL), let m = try? JSONDecoder().decode(MindList.self, from: d) { mind = m }
     }
 
-    func onMind(_ title: String, _ author: String) -> Bool { mind.contains(title: title, author: author) }
 
-    /// Add to or remove from On my mind; saved here and shared with the other device.
-    func toggleMind(_ title: String, _ author: String) {
-        mind.toggle(title: title, author: author)
-        saveMind()
-        fetchMissingCovers()
-    }
-
-    /// Real covers for upcoming books that have none (on the plan or On my mind, not in Calliope), fetched
+    /// Real covers for upcoming books that have none (on the plan, not in Calliope), fetched
     /// once in the background; `coversFetched` ticks when any arrive so covers redraw.
     func fetchMissingCovers(extraHas: @escaping @Sendable (String, String) -> Bool = { _, _ in false }) {
         func inCalliope(_ t: String) -> Bool { store.books.contains { MindList.key(title: $0.title, author: "") == MindList.key(title: t, author: "") } }
         var wanted: [(title: String, author: String)] = []
         for it in (readingPlan?.now ?? []) + (readingPlan?.next ?? []) where !inCalliope(it.title) { wanted.append((it.title, it.author)) }
-        for p in mind.pins where !inCalliope(p.title) { wanted.append((p.title, p.author)) }
         let todo = wanted.filter { CoverFetcher.cached(title: $0.title, author: $0.author) == nil && !extraHas($0.title, $0.author) }
         guard !todo.isEmpty else { return }
         Task { [weak self] in
@@ -88,10 +80,6 @@ extension AppModel {
         }
     }
 
-    func moveMind(from: IndexSet, to: Int) {
-        mind.move(from: from, to: to)
-        saveMind()
-    }
 
     func saveMindNow() { saveMind() }
 

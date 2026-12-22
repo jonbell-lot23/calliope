@@ -172,13 +172,12 @@ struct LibraryView: View {
                                             Label("Mark as not interested", systemImage: "minus.circle")
                                         }
                                         Divider()
-                                        mindToggle(item.title, item.author)
                                     }
                                 }
                             }
                         }
                     } else {
-                        Text("Long-press a book to keep it on your mind; your next books appear here.")
+                        Text("Books you have on the go and the reading plan’s Up next appear here.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     AskLine(question: $question) {
@@ -255,10 +254,6 @@ struct LibraryView: View {
         func key(_ t: String) -> String { MindList.key(title: t, author: "") }
         if let current { seen.insert(key(current.title)) }
         for b in now where seen.insert(key(b.title)).inserted { out.append(.init(title: b.title, author: b.author, book: b)) }
-        for p in model.mind.pins where seen.insert(key(p.title)).inserted {
-            let b = model.store.books.first { key($0.title) == key(p.title) }
-            if model.showsUpcoming(title: p.title, book: b?.id) { out.append(.init(title: p.title, author: p.author, book: b)) }
-        }
         for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
             let b = ReadingPlan.book(for: it, in: model.store)
             if model.showsUpcoming(title: it.title, book: b?.id) { out.append(.init(title: it.title, author: it.author, book: b)) }
@@ -266,39 +261,6 @@ struct LibraryView: View {
         return out
     }
 
-    /// On my mind: only the books pinned, in a row; a quiet line until there are any.
-    @ViewBuilder private var mindRow: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            title("On my mind")
-            if model.mind.pins.isEmpty {
-                Text("Long-press a book to keep it on your mind.").font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(model.mind.pins) { pin in
-                            let book = model.store.books.first { MindList.key(title: $0.title, author: "") == MindList.key(title: pin.title, author: "") }
-                            Group {
-                                if let book { tile(book, width: 92) } else {
-                                    TypeCover(title: pin.title, author: pin.author).frame(width: 92)
-                                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                                        .contextMenu { mindToggle(pin.title, pin.author) }
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                }
-                .padding(.horizontal, -20)
-            }
-        }
-    }
-
-    private func mindToggle(_ title: String, _ author: String) -> some View {
-        let on = model.onMind(title, author)
-        return Button { withAnimation { model.toggleMind(title, author) } } label: {
-            Label(on ? "Remove from On my mind" : "Add to On my mind", systemImage: on ? "minus.circle" : "pin")
-        }
-    }
 
     private func tile(_ b: Book, width: CGFloat?) -> some View {
         Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
@@ -318,7 +280,6 @@ struct LibraryView: View {
             Divider()
             Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: { Label("Open", systemImage: "book") }
             Button { details = b } label: { Label("Details", systemImage: "info.circle") }
-            mindToggle(b.title, b.author)
             Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
         } preview: {
             VStack(alignment: .leading, spacing: 4) {
@@ -638,9 +599,6 @@ private struct ReadCoverTile: View {
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
         .contextMenu {
-            Button { withAnimation { model.toggleMind(entry.title, entry.author) } } label: {
-                Label(model.onMind(entry.title, entry.author) ? "Remove from On my mind" : "Add to On my mind", systemImage: "pin")
-            }
             Text(entry.title)
             Text(entry.author)
         }
