@@ -12,6 +12,9 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var flow = ImportFlow()
     @State private var removing: Book?
+    /// The last Remove or Finish from the Library, offered for Undo for a few seconds.
+    @State private var libraryUndo: LibraryUndo?
+    @State private var undoShown = 0
     @State private var details: Book?
     @State private var showPlan = false
     @State private var visibility = NavigationSplitViewVisibility.automatic
@@ -45,6 +48,26 @@ struct LibraryView: View {
         .sheet(item: $details) { b in BookDetailsView(book: b) }
         .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
         .fullScreenCover(isPresented: $showingTaste) { PhoneTaste() }
+        .overlay(alignment: .bottom) {
+            if let u = libraryUndo {
+                HStack(spacing: 14) {
+                    Text(u.message).lineLimit(1)
+                    Button("Undo") { withAnimation { model.undo(u); libraryUndo = nil } }.fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .padding(.bottom, 24)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .task(id: undoShown) {
+            guard libraryUndo != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation { libraryUndo = nil } }
+        }
+        .task { model.fetchMissingCovers() }
         .sheet(isPresented: $showPlan) {
             if let plan = model.readingPlan { ReadingPlanSheet(plan: plan) }
         }
@@ -127,12 +150,17 @@ struct LibraryView: View {
                             ForEach(next) { item in
                                 if let b = item.book { tile(b, width: nil) } else {
                                     VStack(alignment: .trailing, spacing: 6) {
-                                        TypeCover(title: item.title, author: item.author)
+                                        FetchedCover(title: item.title, author: item.author, tick: model.coversFetched)
                                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                                             .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
                                         Text("Up next").font(.caption).foregroundStyle(.secondary)
                                     }
-                                    .contextMenu { mindToggle(item.title, item.author) }
+                                    .contextMenu {
+                                        mindToggle(item.title, item.author)
+                                        Button { offerUndo(model.removeFromLibrary(title: item.title, author: item.author, book: nil, reading: false)) } label: {
+                                            Label("Remove from Library", systemImage: "minus.circle")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -198,10 +226,6 @@ struct LibraryView: View {
             // The title and author are on the cover; just where you are and the way back in.
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.coverLabel(b)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
-                    Text("Keep reading").fontWeight(.semibold).lineLimit(1)
-                }
-                .buttonStyle(.borderedProminent).padding(.top, 6)
             }
             .padding(.bottom, 24)
         }
@@ -218,7 +242,7 @@ struct LibraryView: View {
         for p in model.mind.pins where seen.insert(key(p.title)).inserted {
             out.append(.init(title: p.title, author: p.author, book: model.store.books.first { key($0.title) == key(p.title) }))
         }
-        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+        for it in model.readingPlan?.next ?? [] where !model.mind.isHidden(it.title) && seen.insert(key(it.title)).inserted {
             out.append(.init(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store)))
         }
         return out
@@ -271,12 +295,12 @@ struct LibraryView: View {
             Button { details = b } label: { Label("Details", systemImage: "info.circle") }
             mindToggle(b.title, b.author)
             if readingNow.contains(where: { $0.id == b.id }) {
-                Button { withAnimation { model.hideFromReadingNow(b.id) } } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
+                Button { offerUndo(model.removeFromLibrary(title: b.title, author: b.author, book: b.id, reading: true)) } label: { Label("Remove from Reading now", systemImage: "minus.circle") }
             }
             if model.isFinished(b.id) {
                 Button { toggleFinished(b) } label: { Label("Mark as Not Finished", systemImage: "arrow.uturn.backward.circle") }
             } else {
-                Button { toggleFinished(b) } label: { Label("Mark as Finished", systemImage: "checkmark.circle") }
+                Button { offerUndo(model.finishFromLibrary(title: b.title, author: b.author, book: b.id)) } label: { Label("Mark as Finished", systemImage: "checkmark.circle") }
             }
             Button(role: .destructive) { removing = b } label: { Label("Remove…", systemImage: "trash") }
         } preview: {
@@ -289,6 +313,14 @@ struct LibraryView: View {
     }
 
     /// Undoable with shake (or three-finger swipe); syncs either way.
+    /// Does a Remove or Finish and offers Undo for a few seconds.
+    private func offerUndo(_ u: @autoclosure () -> LibraryUndo) {
+        withAnimation {
+            libraryUndo = u()
+            undoShown += 1
+        }
+    }
+
     private func toggleFinished(_ b: Book) {
         let was = model.isFinished(b.id)
         let before = withAnimation { model.setFinished(b.id, !was) }
@@ -574,6 +606,42 @@ struct PhoneReadShelf: View {
     }
 }
 
+/// A one-line box in the library: ask the taste chat what to read next.
+private struct AskLine: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .submitLabel(.send)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+    }
+}
+
+/// A cover fetched for a book not in Calliope (see CoverFetcher), or the typographic one until there is one.
+private struct FetchedCover: View {
+    let title: String
+    let author: String
+    let tick: Int
+    @State private var image: UIImage?
+    var body: some View {
+        Group {
+            if let image { Color.clear.overlay(alignment: .bottom) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fit) } }
+            else { TypeCover(title: title, author: author) }
+        }
+        .aspectRatio(2 / 3, contentMode: .fit)
+        .task(id: tick) {
+            let t = title, a = author
+            image = await Task.detached { CoverFetcher.cached(title: t, author: a).flatMap { UIImage(contentsOfFile: $0.path) } }.value
+        }
+    }
+}
+
 private struct ReadCoverTile: View {
     let entry: SharedShelf.Entry
     let root: URL
@@ -582,7 +650,7 @@ private struct ReadCoverTile: View {
 
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) }
+            if let image { Color.clear.overlay(alignment: .bottom) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fit) } }
             else { TypeCover(title: entry.title, author: entry.author) }
         }
         .aspectRatio(2 / 3, contentMode: .fit)
@@ -608,23 +676,6 @@ private struct ReadCoverTile: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
-    }
-}
-
-/// A one-line box in the library: ask the taste chat what to read next.
-private struct AskLine: View {
-    @Binding var question: String
-    let submit: () -> Void
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "text.bubble").foregroundStyle(.secondary)
-            TextField("Ask about what to read next…", text: $question)
-                .submitLabel(.send)
-                .onSubmit(submit)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
 }
 

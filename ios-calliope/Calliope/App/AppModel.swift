@@ -33,6 +33,8 @@ final class AppModel {
     var mind = MindList()
     /// A question asked from the Library's box, for the taste chat to pick up when it opens.
     var tasteQuestion: String?
+    /// Ticks when real covers have been fetched for upcoming books.
+    var coversFetched = 0
 
     /// This device's reading activity, once the app has created it.
     @ObservationIgnored weak var activity: ActivityStore?

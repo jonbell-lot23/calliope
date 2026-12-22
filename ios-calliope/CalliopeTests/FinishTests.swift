@@ -334,3 +334,85 @@ final class MindListTests: XCTestCase {
         XCTAssertTrue(MindList().pins.isEmpty)                              // starts empty, never auto-filled
     }
 }
+
+final class CoverLookupTests: XCTestCase {
+    func testChoosesTheMatchingWorkWithTheMostEditions() {
+        let json = """
+        {"docs":[
+          {"title":"Invisible Cities 2","author_name":["Italo Calvino"],"cover_i":11,"edition_count":1},
+          {"title":"Invisible Cities","author_name":["Someone Else"],"cover_i":22,"edition_count":90},
+          {"title":"Invisible Cities","author_name":["Italo Calvino"],"cover_i":33,"edition_count":2},
+          {"title":"Invisible Cities","author_name":["Italo Calvino"],"cover_i":44,"edition_count":40},
+          {"title":"Invisible Cities","author_name":["Italo Calvino"],"edition_count":99}
+        ]}
+        """.data(using: .utf8)!
+        XCTAssertEqual(CoverLookup.openLibraryCover(json, title: "Invisible Cities", author: "Italo Calvino")?.absoluteString,
+                       "https://covers.openlibrary.org/b/id/44-L.jpg?default=false")
+        XCTAssertNil(CoverLookup.openLibraryCover(Data("{\"docs\":[]}".utf8), title: "X", author: "Y"))
+        XCTAssertEqual(CoverLookup.normal("Daisy Jones & The Six"), "daisy jones and the six")
+    }
+
+    func testGoogleThumbnailAtTheLargestSize() {
+        let json = """
+        {"items":[{"volumeInfo":{"title":"Breakneck","authors":["Dan Wang"],
+          "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=1&edge=curl"}}}]}
+        """.data(using: .utf8)!
+        XCTAssertEqual(CoverLookup.googleCover(json, title: "Breakneck", author: "Dan Wang")?.absoluteString,
+                       "https://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=3")
+    }
+}
+
+final class LibraryRemoveTests: XCTestCase {
+    func testHideUnpinsAndHidesFromUpNext() {
+        var m = MindList()
+        m.toggle(title: "Breakneck", author: "Dan Wang")
+        m.hide(title: "Breakneck", author: "Dan Wang")
+        XCTAssertFalse(m.contains(title: "Breakneck", author: "Dan Wang"))
+        XCTAssertTrue(m.isHidden("Breakneck (new edition)"))
+        // Pinning it again brings it back.
+        m.toggle(title: "Breakneck", author: "Dan Wang")
+        XCTAssertFalse(m.isHidden("Breakneck"))
+        XCTAssertTrue(m.contains(title: "Breakneck", author: "Dan Wang"))
+    }
+
+    func testOlderSavesWithoutAHiddenListStillRead() throws {
+        let json = #"{"pins":[{"title":"A Book","author":"Someone"}],"updated":0}"#
+        let m = try JSONDecoder().decode(MindList.self, from: Data(json.utf8))
+        XCTAssertEqual(m.pins.count, 1)
+        XCTAssertFalse(m.isHidden("A Book"))
+    }
+
+    @MainActor func testRemoveFinishAndUndo() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let model = AppModel(paths: AppPaths(root: dir))
+        let book = Book(id: UUID(), title: "Made Up", author: "Nobody", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        model.store.add(book)
+        var s = model.store.state(for: book.id); s.narratorTime = 40
+        model.store.setState(s, immediately: true)
+        model.toggleMind("Made Up", "Nobody")
+
+        // Remove: off Reading now and unpinned; Undo puts both back.
+        let r = model.removeFromLibrary(title: "Made Up", author: "Nobody", book: book.id, reading: true)
+        XCTAssertEqual(r.kind, .removedFromReadingNow)
+        XCTAssertTrue(PlaceSync.hiddenFromNow(model.store.states[book.id]))
+        XCTAssertFalse(model.onMind("Made Up", "Nobody"))
+        model.undo(r)
+        XCTAssertFalse(PlaceSync.hiddenFromNow(model.store.states[book.id]))
+        XCTAssertTrue(model.onMind("Made Up", "Nobody"))
+        XCTAssertEqual(model.store.states[book.id]?.narratorTime, 40)
+
+        // Finish, then Undo: not finished, place unchanged.
+        let f = model.finishFromLibrary(title: "Made Up", author: "Nobody", book: book.id)
+        XCTAssertTrue(model.isFinished(book.id))
+        model.undo(f)
+        XCTAssertFalse(model.isFinished(book.id))
+        XCTAssertEqual(model.store.states[book.id]?.narratorTime, 40)
+
+        // An up-next book not in Calliope: hidden, then back.
+        let h = model.removeFromLibrary(title: "Elsewhere", author: "Someone", book: nil, reading: false)
+        XCTAssertEqual(h.kind, .hidden)
+        XCTAssertTrue(model.mind.isHidden("Elsewhere"))
+        model.undo(h)
+        XCTAssertFalse(model.mind.isHidden("Elsewhere"))
+    }
+}

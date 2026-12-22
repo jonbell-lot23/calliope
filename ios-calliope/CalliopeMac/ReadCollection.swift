@@ -115,7 +115,7 @@ private struct ReadCover: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
-                if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+                if let image { Color.clear.overlay(alignment: .bottom) { Image(nsImage: image).resizable().aspectRatio(contentMode: .fit) } }
                 else { TypeCover(title: book.title, author: book.author) }
             }
             .aspectRatio(2 / 3, contentMode: .fit)
@@ -154,16 +154,20 @@ struct PlanCover: View {
 
     var body: some View {
         Group {
-            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+            if let image { Color.clear.overlay(alignment: .bottom) { Image(nsImage: image).resizable().aspectRatio(contentMode: .fit) } }
             else { TypeCover(title: title, author: author) }
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.white.opacity(0.12)))
-        .task(id: title) {
+        .task(id: "\(title)#\(CoverCache.shared.generation)") {
             if let b = book, let img = CoverStore.cachedCover(for: b.id) { image = img; return }
             let t = title, a = author
-            image = await Task.detached { ReadCollection.coverURL(title: t, author: a).flatMap { NSImage(contentsOf: $0) }.map(trimmedCover) }.value
+            // The collection's cover, else one fetched for it (CoverFetcher), else the typographic cover.
+            image = await Task.detached {
+                (ReadCollection.coverURL(title: t, author: a) ?? CoverFetcher.cached(title: t, author: a))
+                    .flatMap { NSImage(contentsOf: $0) }.map(trimmedCover)
+            }.value
         }
     }
 }
@@ -225,22 +229,46 @@ enum ShelfExport {
 enum CollectionWriter {
     struct Item: Sendable { var title: String; var author: String; var finishedOn: Date; var cover: Data? }
 
+    /// What the last write for a book changed, so an Undo can take it back out: the file before and after
+    /// that book's edit, and a cover it added.
+    struct Edit: Sendable { var before: String; var after: String; var cover: URL? }
+    @MainActor static var edits: [String: Edit] = [:]
+
     /// Returns a line per change, for a notice.
     static func write(_ items: [Item], folder: URL = ReadCollection.folder) async -> [String] {
-        await Task.detached(priority: .utility) {
+        let (notes, made) = await Task.detached(priority: .utility) { () -> ([String], [String: Edit]) in
             let file = folder.appendingPathComponent("src/data/books.ts")
-            guard var text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-            var notes: [String] = []
+            guard var text = try? String(contentsOf: file, encoding: .utf8) else { return ([], [:]) }
+            var notes: [String] = [], made: [String: Edit] = [:]
             for it in items {
                 guard let r = CollectionEntry.apply(to: text, title: it.title, author: it.author, finishedOn: it.finishedOn) else { continue }
+                var edit = Edit(before: text, after: r.text, cover: nil)
                 text = r.text
                 notes.append(r.change == .added ? "Added \(it.title) to your book collection" : "Marked \(it.title) read in your book collection")
                 let cover = folder.appendingPathComponent("public/covers/\(ReadCollection.slug(it.title))-\(ReadCollection.slug(it.author))-cover.jpg")
-                if !FileManager.default.fileExists(atPath: cover.path), let d = it.cover { try? d.write(to: cover, options: .atomic) }
+                if !FileManager.default.fileExists(atPath: cover.path), let d = it.cover, (try? d.write(to: cover, options: .atomic)) != nil {
+                    edit.cover = cover
+                }
+                made[ReadCollection.slug(it.title)] = edit
             }
             if !notes.isEmpty { try? text.write(to: file, atomically: true, encoding: .utf8) }
-            return notes
+            return (notes, made)
         }.value
+        await MainActor.run { edits.merge(made) { $1 } }
+        return notes
+    }
+
+    /// Takes a just-finished book back out of the collection, if the file is still as that write left it
+    /// (nothing else has changed it since). Returns whether it did.
+    @MainActor static func undo(title: String, folder: URL = ReadCollection.folder) -> Bool {
+        let key = ReadCollection.slug(title)
+        guard let e = edits[key] else { return false }
+        let file = folder.appendingPathComponent("src/data/books.ts")
+        guard let now = try? String(contentsOf: file, encoding: .utf8), now == e.after else { return false }
+        guard (try? e.before.write(to: file, atomically: true, encoding: .utf8)) != nil else { return false }
+        if let c = e.cover { try? FileManager.default.removeItem(at: c) }
+        edits[key] = nil
+        return true
     }
 
     @MainActor static func sync(_ model: AppModel) async -> [String] {

@@ -41,15 +41,18 @@ struct CoverView: View {
     var body: some View {
         Group {
             if let image {
-                // Fills whatever box it's given, edge to edge, cropping a little rather than letterboxing.
-                Color.clear.overlay(Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)).clipped()
+                // Never cropped: the whole cover at its own shape, sitting on the bottom of its slot so a row
+                // of covers shares one baseline. No bars, no visible slot.
+                Color.clear.overlay(alignment: .bottom) {
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                }
             } else {
                 // No picture: a typographic cover, never an empty slot.
                 TypeCover(title: book.title, author: book.author)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.black.opacity(0.08)))
         .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
         .accessibilityHidden(true)
     }

@@ -27,6 +27,7 @@ struct CalliopeMacApp: App {
                     model.warmChapterTimes()
                     // Covers for every book (the cache is per version), so no slot waits on a book being opened.
                     CoverStore.alternate = { ReadCollection.coverURL(title: $0.title, author: $0.author) }
+                    model.fetchMissingCovers { ReadCollection.coverURL(title: $0, author: $1) != nil }
                     let books = model.store.books, paths = model.store.paths
                     Task { await CoverStore.warm(books, paths: paths); CoverCache.shared.generation += 1 }
                 }
@@ -34,6 +35,7 @@ struct CalliopeMacApp: App {
                     for (id, s) in model.syncSeen { ui.elsewhere[id] = s }
                 }
                 .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
+                .onChange(of: model.coversFetched) { _, _ in CoverCache.shared.generation += 1 }
                 .onChange(of: ui.route(model: model)) { _, r in r.save() }
                 .task(id: model.finishedBooks.map(\.id)) {
                     let notes = await CollectionWriter.sync(model)

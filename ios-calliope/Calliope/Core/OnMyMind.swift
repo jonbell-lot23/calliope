@@ -13,6 +13,8 @@ struct MindPin: Codable, Equatable, Hashable, Sendable, Identifiable {
 struct MindList: Codable, Equatable, Sendable {
     var pins: [MindPin] = []
     var updated: Date = .distantPast
+    /// Books taken off the Library (see `hide`); optional so older saves still read.
+    var hidden: [MindPin]? = nil
 
     /// "Together (new sync)" and "together" are the same book.
     static func key(title: String, author: String) -> String {
@@ -29,6 +31,8 @@ struct MindList: Codable, Equatable, Sendable {
     }
 
     mutating func toggle(title: String, author: String, now: Date = .now) {
+        // Pinning a book brings it back if it was taken off the Library.
+        if let h = hidden { hidden = h.filter { MindList.key(title: $0.title, author: "") != MindList.key(title: title, author: "") } }
         if contains(title: title, author: author) {
             let bare = Self.key(title: title, author: "")
             pins.removeAll { Self.key(title: $0.title, author: "") == bare }
@@ -64,12 +68,30 @@ extension AppModel {
     func toggleMind(_ title: String, _ author: String) {
         mind.toggle(title: title, author: author)
         saveMind()
+        fetchMissingCovers()
+    }
+
+    /// Real covers for upcoming books that have none (on the plan or On my mind, not in Calliope), fetched
+    /// once in the background; `coversFetched` ticks when any arrive so covers redraw.
+    func fetchMissingCovers(extraHas: @escaping @Sendable (String, String) -> Bool = { _, _ in false }) {
+        func inCalliope(_ t: String) -> Bool { store.books.contains { MindList.key(title: $0.title, author: "") == MindList.key(title: t, author: "") } }
+        var wanted: [(title: String, author: String)] = []
+        for it in (readingPlan?.now ?? []) + (readingPlan?.next ?? []) where !inCalliope(it.title) { wanted.append((it.title, it.author)) }
+        for p in mind.pins where !inCalliope(p.title) { wanted.append((p.title, p.author)) }
+        let todo = wanted.filter { CoverFetcher.cached(title: $0.title, author: $0.author) == nil && !extraHas($0.title, $0.author) }
+        guard !todo.isEmpty else { return }
+        Task { [weak self] in
+            let n = await CoverFetcher.shared.fetch(todo)
+            if n > 0 { self?.coversFetched += 1 }
+        }
     }
 
     func moveMind(from: IndexSet, to: Int) {
         mind.move(from: from, to: to)
         saveMind()
     }
+
+    func saveMindNow() { saveMind() }
 
     private func saveMind() {
         let m = mind, url = mindURL
@@ -93,6 +115,92 @@ extension AppModel {
         if let n = MindList.newest(lists), n.updated > mind.updated {
             mind = n
             if let d = try? JSONEncoder().encode(n) { try? d.write(to: mindURL, options: .atomic) }
+        }
+    }
+}
+
+// MARK: Removing and finishing from the Library
+
+extension MindList {
+    /// Books taken off the Library's Up next (kept here, synced; the reading plan's file is never edited).
+    var hiddenKeys: Set<String> { Set((hidden ?? []).map { MindList.key(title: $0.title, author: "") }) }
+
+    func isHidden(_ title: String) -> Bool { hiddenKeys.contains(MindList.key(title: title, author: "")) }
+
+    /// Takes a book off the Library: unpinned, and hidden from Up next.
+    mutating func hide(title: String, author: String, now: Date = .now) {
+        let bare = MindList.key(title: title, author: "")
+        pins.removeAll { MindList.key(title: $0.title, author: "") == bare }
+        if !isHidden(title) { hidden = (hidden ?? []) + [MindPin(title: title, author: author)] }
+        updated = now
+    }
+}
+
+/// What a drag onto Remove or Finish did, so Undo can put it back.
+struct LibraryUndo: Equatable {
+    enum Kind: Equatable { case removedFromReadingNow, hidden, finished }
+    var kind: Kind
+    var title: String
+    var author: String
+    var bookID: UUID?
+    var priorMind: MindList
+    var priorFinish: FinishMark?
+
+    var message: String { kind == .finished ? "Finished \(title)" : "Removed \(title)" }
+}
+
+extension MindList {
+    /// Unpins a book (without hiding it).
+    mutating func unpin(title: String, now: Date = .now) {
+        let bare = MindList.key(title: title, author: "")
+        let before = pins.count
+        pins.removeAll { MindList.key(title: $0.title, author: "") == bare }
+        if pins.count != before { updated = now }
+    }
+}
+
+extension AppModel {
+    /// Remove from the Library. A book you're reading (the hero, or one in progress) comes off Reading now,
+    /// with its place kept, and is unpinned; a book that's only coming up is unpinned and hidden from Up next
+    /// here (the reading plan's own file is never edited).
+    func removeFromLibrary(title: String, author: String, book: UUID?, reading: Bool) -> LibraryUndo {
+        let prior = mind
+        if let id = book, reading || PlaceSync.hasRealProgress(store.states[id]) {
+            hideFromReadingNow(id)
+            mind.unpin(title: title)
+            if mind != prior { saveMindNow() }
+            return LibraryUndo(kind: .removedFromReadingNow, title: title, author: author, bookID: id, priorMind: prior)
+        }
+        mind.hide(title: title, author: author)
+        saveMindNow()
+        return LibraryUndo(kind: .hidden, title: title, author: author, bookID: book, priorMind: prior)
+    }
+
+    /// Finish from the Library: Mark as Finished (it moves to the Read shelf) and unpin it.
+    func finishFromLibrary(title: String, author: String, book: UUID) -> LibraryUndo {
+        let prior = mind
+        let mark = setFinished(book, true)
+        mind.unpin(title: title)
+        if mind != prior { saveMindNow() }
+        return LibraryUndo(kind: .finished, title: title, author: author, bookID: book, priorMind: prior, priorFinish: mark)
+    }
+
+    /// Puts it all back as it was.
+    func undo(_ u: LibraryUndo) {
+        switch u.kind {
+        case .removedFromReadingNow:
+            // A fresh touch puts it back on Reading now even if another device still holds the taken-off date.
+            if let id = u.bookID { var s = store.state(for: id); s.hiddenFromNowAt = nil; store.setState(s, immediately: true) }
+        case .finished:
+            if let id = u.bookID { restoreFinish(id, u.priorFinish) }
+        case .hidden:
+            break
+        }
+        if mind != u.priorMind {
+            var m = u.priorMind
+            m.updated = max(.now, mind.updated.addingTimeInterval(0.001))
+            mind = m
+            saveMindNow()
         }
     }
 }

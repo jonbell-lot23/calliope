@@ -38,7 +38,7 @@ struct LibraryView: View {
             let b = model.store.books.first { key($0.title) == key(p.title) }
             out.append(ShelfItem(title: p.title, author: p.author, book: b, upNext: true))
         }
-        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+        for it in model.readingPlan?.next ?? [] where !model.mind.isHidden(it.title) && seen.insert(key(it.title)).inserted {
             out.append(ShelfItem(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store), upNext: true))
         }
         return out
@@ -439,6 +439,14 @@ private struct LibraryHero: View {
     @Environment(ReaderUI.self) private var ui
     @State private var question = ""
     @State private var hover = false
+    /// A cover being dragged toward Remove or Finish, and where the pointer is (in "library" space).
+    @State private var drag: Dragging?
+    /// The last Remove or Finish, offered for Undo for a few seconds.
+    @State private var undo: LibraryUndo?
+    @State private var undoShown = 0
+
+    struct Dragging { var item: ShelfItem; var reading: Bool; var at: CGPoint }
+    enum Target { case remove, finish }
 
     /// Where everything sits on the grid.
     struct Layout {
@@ -462,52 +470,162 @@ private struct LibraryHero: View {
         let rowH = coverW * 1.5 + badge + grid.gutter
         let rows = max(1, Int((height - Layout.ask) / rowH))
         let heroW = grid.width(1, heroCols)
-        let heroH = min(heroW * 1.5, height - Layout.ask - grid.gutter)
+        // The hero's cover ends where the last row of covers does, its progress line level with their badges.
+        let rowsBottom = CGFloat(rows) * (coverW * 1.5 + badge) + CGFloat(rows - 1) * grid.gutter
+        let heroH = min(heroW * 1.5, rowsBottom - badge)
         return Layout(heroW: heroW, heroH: heroH, gap: grid.gutter,
                       rightW: grid.width(firstCover, grid.columns), coverW: coverW, across: across, rows: rows)
     }
 
     var body: some View {
         let l = layout
+        let total = l.heroW + l.gap + l.rightW
         HStack(alignment: .top, spacing: 0) {
             heroColumn(l)
             Color.clear.frame(width: l.gap, height: 1)     // the alley: one gutter, like the gaps between covers
             coversColumn(l)
         }
+        .coordinateSpace(name: "library")
+        // While a cover is dragged, Remove and Finish slide in from the right edge, over the covers (which
+        // stay where they are). The cover follows the pointer.
+        .overlay(alignment: .topTrailing) {
+            if drag != nil { targets(l, total: total).transition(.move(edge: .trailing).combined(with: .opacity)) }
+        }
+        .overlay(alignment: .topLeading) {
+            if let d = drag {
+                ghost(d.item).position(d.at).allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let u = undo { undoToast(u).transition(.move(edge: .bottom).combined(with: .opacity)).padding(.bottom, Layout.ask + grid.gutter) }
+        }
+        .task(id: undoShown) {
+            guard undo != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { undo = nil } }
+        }
+    }
+
+    // MARK: Drag to Remove or Finish
+
+    private func targetWidth(_ l: Layout) -> CGFloat { min(240, max(160, l.coverW * 1.25)) }
+
+    /// Which target the pointer is over: the right-hand strip, top half Remove, bottom half Finish (only for
+    /// a book in Calliope).
+    private func target(at p: CGPoint, _ l: Layout, total: CGFloat, item: ShelfItem) -> Target? {
+        guard p.x >= total - targetWidth(l) else { return nil }
+        if p.y < height / 2 { return .remove }
+        return item.book == nil ? nil : .finish
+    }
+
+    private func dragGesture(_ item: ShelfItem, reading: Bool, _ l: Layout) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .named("library"))
+            .onChanged { v in
+                if drag == nil {
+                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { drag = Dragging(item: item, reading: reading, at: v.location) }
+                } else {
+                    drag?.at = v.location
+                }
+            }
+            .onEnded { v in
+                let t = target(at: v.location, l, total: l.heroW + l.gap + l.rightW, item: item)
+                withAnimation(.spring(duration: 0.35, bounce: 0.1)) {
+                    drag = nil
+                    switch t {
+                    case .remove?:
+                        show(model.removeFromLibrary(title: item.title, author: item.author, book: item.book?.id, reading: reading))
+                    case .finish?:
+                        if let id = item.book?.id { show(model.finishFromLibrary(title: item.title, author: item.author, book: id)) }
+                    case nil: break
+                    }
+                }
+            }
+    }
+
+    private func show(_ u: LibraryUndo) {
+        undo = u
+        undoShown += 1
+    }
+
+    private func targets(_ l: Layout, total: CGFloat) -> some View {
+        let over = drag.flatMap { target(at: $0.at, l, total: total, item: $0.item) }
+        let canFinish = drag?.item.book != nil
+        return VStack(spacing: grid.gutter) {
+            targetPill("Remove", symbol: "minus.circle", tint: Color(red: 0.62, green: 0.36, blue: 0.33), on: over == .remove, enabled: true)
+            targetPill("Finish", symbol: "checkmark.circle.fill", tint: Theme.accent, on: over == .finish, enabled: canFinish)
+        }
+        .frame(width: targetWidth(l), height: height)
+    }
+
+    private func targetPill(_ label: String, symbol: String, tint: Color, on: Bool, enabled: Bool) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 30, weight: .regular))
+            Text(label).font(.system(size: 17, weight: .semibold))
+        }
+        .foregroundStyle(on ? Color.white : tint)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? tint : Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint.opacity(on ? 0 : 0.35), lineWidth: 1.5))
+        .shadow(color: .black.opacity(on ? 0.18 : 0.08), radius: on ? 14 : 8, y: 4)
+        .scaleEffect(on ? 1.03 : 1)
+        .opacity(enabled ? 1 : 0.35)
+        .animation(.spring(duration: 0.2), value: on)
+    }
+
+    private func ghost(_ item: ShelfItem) -> some View {
+        Group {
+            if let b = item.book { CoverView(book: b) } else {
+                PlanCover(title: item.title, author: item.author, book: nil, size: CGSize(width: 96, height: 144))
+            }
+        }
+        .frame(width: 96, height: 144)
+        .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
+        .rotationEffect(.degrees(-3))
+        .opacity(0.95)
+    }
+
+    private func undoToast(_ u: LibraryUndo) -> some View {
+        HStack(spacing: 14) {
+            Text(u.message).lineLimit(1)
+            Button("Undo") {
+                model.undo(u)
+                if u.kind == .finished, !CollectionWriter.undo(title: u.title) {
+                    // The collection write may still be on its way; try once more shortly.
+                    Task { try? await Task.sleep(for: .seconds(1.5)); _ = CollectionWriter.undo(title: u.title) }
+                }
+                withAnimation(.easeOut(duration: 0.2)) { undo = nil }
+            }
+            .buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(Theme.accent)
+        }
+        .font(.callout)
+        .padding(.horizontal, 18).padding(.vertical, 11)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
     }
 
     @ViewBuilder private func heroColumn(_ l: Layout) -> some View {
         VStack(alignment: .leading, spacing: grid.gutter) {
             if let b = current {
-                Button { ui.open(b.id, model: model) } label: {
-                    CoverView(book: b)
-                        .frame(width: l.heroW, height: l.heroH)
-                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                        .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
-                }
-                .buttonStyle(.plain)
+                CoverView(book: b)
+                    .frame(width: l.heroW, height: l.heroH)
+                    .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
+                    .opacity(drag?.item.id == ShelfItem(title: b.title, author: b.author, book: b, upNext: false).id ? 0.35 : 1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { ui.open(b.id, model: model) }
+                    .gesture(dragGesture(ShelfItem(title: b.title, author: b.author, book: b, upNext: false), reading: true, l))
                 .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
                 .help("Open \(b.title)")
                 .contextMenu { MindButton(title: b.title, author: b.author) }
+                Text(model.coverLabel(b)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: l.heroW, height: 14, alignment: .trailing)
+                    .padding(.top, 6 - grid.gutter)
                 Spacer(minLength: 0)
-                keepReading(b)
             } else {
                 Text("Nothing on the go. Pick a book on the right to start.").foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }
         .frame(width: l.heroW, height: height, alignment: .topLeading)
-    }
-
-    private func keepReading(_ b: Book) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            Button { ui.open(b.id, model: model) } label: {
-                Text("Keep reading").fontWeight(.semibold).padding(.horizontal, 18).padding(.vertical, 3)
-            }
-            .buttonStyle(.borderedProminent).controlSize(.large)
-            Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
-        }
-        .frame(height: Layout.ask)
     }
 
     @ViewBuilder private func coversColumn(_ l: Layout) -> some View {
@@ -518,7 +636,11 @@ private struct LibraryHero: View {
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(l.coverW), spacing: grid.gutter, alignment: .top), count: l.across),
                       alignment: .leading, spacing: grid.gutter) {
-                ForEach(shown) { ShelfCover(item: $0, width: l.coverW) }
+                ForEach(shown) { item in
+                    ShelfCover(item: item, width: l.coverW)
+                        .opacity(drag?.item.id == item.id ? 0.35 : 1)
+                        .gesture(dragGesture(item, reading: !item.upNext, l))
+                }
             }
             Spacer(minLength: 0)
             AskBox(question: $question) { ask() }.frame(height: Layout.ask)
