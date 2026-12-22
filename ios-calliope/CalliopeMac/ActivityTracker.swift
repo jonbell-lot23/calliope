@@ -64,7 +64,9 @@ final class ActivityTracker {
         x.title = book.title
         let playing = s.state.wantsPlay && s.player.isLoaded
         let windowFront = NSApp.isActive && NSApp.keyWindow != nil
-        let reading = windowFront && now.timeIntervalSince(lastInput) < Self.idleAfter
+        // Only time with the book in front counts as reading: not the Library, Activity or Taste, where
+        // clicks and drags would otherwise mark the open book as just read (and undo taking it off Reading now).
+        let reading = windowFront && !ui.showingPage && now.timeIntervalSince(lastInput) < Self.idleAfter
         x.mode = playing ? .listen : (s.state.mode != .listen && reading ? .read : nil)
         if let text = s.text, !text.isEmpty {
             x.word = ReaderUI.currentWord(s)

@@ -36,10 +36,13 @@ struct LibraryView: View {
         for b in readingNow where seen.insert(key(b.title)).inserted { out.append(ShelfItem(title: b.title, author: b.author, book: b, upNext: false)) }
         for p in model.mind.pins where seen.insert(key(p.title)).inserted {
             let b = model.store.books.first { key($0.title) == key(p.title) }
+            guard model.showsUpcoming(title: p.title, book: b?.id) else { continue }
             out.append(ShelfItem(title: p.title, author: p.author, book: b, upNext: true))
         }
-        for it in model.readingPlan?.next ?? [] where !model.mind.isHidden(it.title) && seen.insert(key(it.title)).inserted {
-            out.append(ShelfItem(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store), upNext: true))
+        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+            let b = ReadingPlan.book(for: it, in: model.store)
+            guard model.showsUpcoming(title: it.title, book: b?.id) else { continue }
+            out.append(ShelfItem(title: it.title, author: it.author, book: b, upNext: true))
         }
         return out
     }
@@ -514,8 +517,7 @@ private struct LibraryHero: View {
     /// a book in Calliope).
     private func target(at p: CGPoint, _ l: Layout, total: CGFloat, item: ShelfItem) -> Target? {
         guard p.x >= total - targetWidth(l) else { return nil }
-        if p.y < height / 2 { return .remove }
-        return item.book == nil ? nil : .finish
+        return p.y < height / 2 ? .remove : .finish
     }
 
     private func dragGesture(_ item: ShelfItem, reading: Bool, _ l: Layout) -> some Gesture {
@@ -535,7 +537,7 @@ private struct LibraryHero: View {
                     case .remove?:
                         show(model.removeFromLibrary(title: item.title, author: item.author, book: item.book?.id, reading: reading))
                     case .finish?:
-                        if let id = item.book?.id { show(model.finishFromLibrary(title: item.title, author: item.author, book: id)) }
+                        show(model.finishFromLibrary(title: item.title, author: item.author, book: item.book?.id))
                     case nil: break
                     }
                 }
@@ -549,15 +551,14 @@ private struct LibraryHero: View {
 
     private func targets(_ l: Layout, total: CGFloat) -> some View {
         let over = drag.flatMap { target(at: $0.at, l, total: total, item: $0.item) }
-        let canFinish = drag?.item.book != nil
         return VStack(spacing: grid.gutter) {
-            targetPill("Remove", symbol: "minus.circle", tint: Color(red: 0.62, green: 0.36, blue: 0.33), on: over == .remove, enabled: true)
-            targetPill("Finish", symbol: "checkmark.circle.fill", tint: Theme.accent, on: over == .finish, enabled: canFinish)
+            targetPill("Remove", symbol: "minus.circle", tint: Color(red: 0.62, green: 0.36, blue: 0.33), on: over == .remove)
+            targetPill("Finish", symbol: "checkmark.circle.fill", tint: Theme.accent, on: over == .finish)
         }
         .frame(width: targetWidth(l), height: height)
     }
 
-    private func targetPill(_ label: String, symbol: String, tint: Color, on: Bool, enabled: Bool) -> some View {
+    private func targetPill(_ label: String, symbol: String, tint: Color, on: Bool) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 30, weight: .regular))
             Text(label).font(.system(size: 17, weight: .semibold))
@@ -568,7 +569,6 @@ private struct LibraryHero: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(tint.opacity(on ? 0 : 0.35), lineWidth: 1.5))
         .shadow(color: .black.opacity(on ? 0.18 : 0.08), radius: on ? 14 : 8, y: 4)
         .scaleEffect(on ? 1.03 : 1)
-        .opacity(enabled ? 1 : 0.35)
         .animation(.spring(duration: 0.2), value: on)
     }
 
@@ -589,7 +589,7 @@ private struct LibraryHero: View {
             Text(u.message).lineLimit(1)
             Button("Undo") {
                 model.undo(u)
-                if u.kind == .finished, !CollectionWriter.undo(title: u.title) {
+                if u.kind == .finished || u.kind == .finishedElsewhere, !CollectionWriter.undo(title: u.title) {
                     // The collection write may still be on its way; try once more shortly.
                     Task { try? await Task.sleep(for: .seconds(1.5)); _ = CollectionWriter.undo(title: u.title) }
                 }

@@ -66,6 +66,9 @@ struct ReadingState: Codable, Equatable, Sendable {
     var furthest: Furthest?
     /// When this book was taken off Reading now. It comes back by itself once it's read again after this.
     var hiddenFromNowAt: Date?
+    /// When taking it off was undone. Like the date above, the newest survives every merge and sync, so an
+    /// Undo can't be overruled by a copy that still has the taken-off date.
+    var shownAgainAt: Date?
     /// Finished, or marked not finished, and when that was decided. The newest decision wins across devices.
     var finish: FinishMark?
 

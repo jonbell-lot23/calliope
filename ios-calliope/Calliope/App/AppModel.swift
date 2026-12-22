@@ -58,10 +58,11 @@ final class AppModel {
         syncSeen = seen
         for (id, r) in results {
             guard store.book(id) != nil else { continue }
-            if r.furthest != nil || r.hiddenAt != nil || r.finish != nil {
+            if r.furthest != nil || r.hiddenAt != nil || r.shownAt != nil || r.finish != nil {
                 var s = store.state(for: id)
                 if let f = r.furthest { s.furthest = f }
                 if let h = r.hiddenAt { s.hiddenFromNowAt = h }
+                if let a = r.shownAt { s.shownAgainAt = a }
                 if let m = r.finish { s.finish = m }
                 store.setState(s, immediately: false, touch: false)
             }

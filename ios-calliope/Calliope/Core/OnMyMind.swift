@@ -15,6 +15,8 @@ struct MindList: Codable, Equatable, Sendable {
     var updated: Date = .distantPast
     /// Books taken off the Library (see `hide`); optional so older saves still read.
     var hidden: [MindPin]? = nil
+    /// Books finished that aren't in Calliope (an Up next book read on paper, say), newest first.
+    var finished: [FinishedElsewhere]? = nil
 
     /// "Together (new sync)" and "together" are the same book.
     static func key(title: String, author: String) -> String {
@@ -127,6 +129,17 @@ extension MindList {
 
     func isHidden(_ title: String) -> Bool { hiddenKeys.contains(MindList.key(title: title, author: "")) }
 
+    func isFinishedElsewhere(_ title: String) -> Bool {
+        (finished ?? []).contains { MindList.key(title: $0.title, author: "") == MindList.key(title: title, author: "") }
+    }
+
+    /// Marks a book that isn't in Calliope as finished: unpinned, off the Library, onto the Read shelf.
+    mutating func finishElsewhere(title: String, author: String, on date: Date = .now) {
+        unpin(title: title, now: date)
+        if !isFinishedElsewhere(title) { finished = [FinishedElsewhere(title: title, author: author, finishedOn: date)] + (finished ?? []) }
+        updated = date
+    }
+
     /// Takes a book off the Library: unpinned, and hidden from Up next.
     mutating func hide(title: String, author: String, now: Date = .now) {
         let bare = MindList.key(title: title, author: "")
@@ -136,17 +149,26 @@ extension MindList {
     }
 }
 
+/// A book finished outside Calliope.
+struct FinishedElsewhere: Codable, Equatable, Hashable, Sendable {
+    var title: String
+    var author: String
+    var finishedOn: Date
+}
+
 /// What a drag onto Remove or Finish did, so Undo can put it back.
 struct LibraryUndo: Equatable {
-    enum Kind: Equatable { case removedFromReadingNow, hidden, finished }
+    enum Kind: Equatable { case removedFromReadingNow, hidden, finished, finishedElsewhere }
     var kind: Kind
     var title: String
     var author: String
     var bookID: UUID?
     var priorMind: MindList
     var priorFinish: FinishMark?
+    /// When it had last been taken off Reading now before this, if ever.
+    var priorHidden: Date?
 
-    var message: String { kind == .finished ? "Finished \(title)" : "Removed \(title)" }
+    var message: String { kind == .finished || kind == .finishedElsewhere ? "Finished \(title)" : "Removed \(title)" }
 }
 
 extension MindList {
@@ -166,34 +188,48 @@ extension AppModel {
     func removeFromLibrary(title: String, author: String, book: UUID?, reading: Bool) -> LibraryUndo {
         let prior = mind
         if let id = book, reading || PlaceSync.hasRealProgress(store.states[id]) {
+            let priorHidden = store.states[id]?.hiddenFromNowAt
             hideFromReadingNow(id)
-            mind.unpin(title: title)
-            if mind != prior { saveMindNow() }
-            return LibraryUndo(kind: .removedFromReadingNow, title: title, author: author, bookID: id, priorMind: prior)
+            // Off every part of the Library, not just Reading now: unpinned, and kept out of Up next too
+            // (a book in progress can also be on the plan's Up next). Reading it again puts it back on Reading now.
+            mind.hide(title: title, author: author)
+            saveMindNow()
+            return LibraryUndo(kind: .removedFromReadingNow, title: title, author: author, bookID: id, priorMind: prior, priorHidden: priorHidden)
         }
         mind.hide(title: title, author: author)
         saveMindNow()
         return LibraryUndo(kind: .hidden, title: title, author: author, bookID: book, priorMind: prior)
     }
 
-    /// Finish from the Library: Mark as Finished (it moves to the Read shelf) and unpin it.
-    func finishFromLibrary(title: String, author: String, book: UUID) -> LibraryUndo {
+    /// Finish from the Library: Mark as Finished (it moves to the Read shelf) and unpin it. A book that isn't
+    /// in Calliope goes on the synced finished-elsewhere list, and from there into the book collection.
+    func finishFromLibrary(title: String, author: String, book: UUID?) -> LibraryUndo {
         let prior = mind
+        guard let book else {
+            mind.finishElsewhere(title: title, author: author)
+            saveMindNow()
+            return LibraryUndo(kind: .finishedElsewhere, title: title, author: author, bookID: nil, priorMind: prior)
+        }
         let mark = setFinished(book, true)
         mind.unpin(title: title)
         if mind != prior { saveMindNow() }
         return LibraryUndo(kind: .finished, title: title, author: author, bookID: book, priorMind: prior, priorFinish: mark)
     }
 
+    /// Whether a pinned or up-next book belongs in the Library's covers: not taken off, not finished.
+    func showsUpcoming(title: String, book: UUID?) -> Bool {
+        !mind.isHidden(title) && !mind.isFinishedElsewhere(title) && !(book.map(isFinished) ?? false)
+    }
+
     /// Puts it all back as it was.
     func undo(_ u: LibraryUndo) {
         switch u.kind {
         case .removedFromReadingNow:
-            // A fresh touch puts it back on Reading now even if another device still holds the taken-off date.
-            if let id = u.bookID { var s = store.state(for: id); s.hiddenFromNowAt = nil; store.setState(s, immediately: true) }
+            // Back exactly as it was, in its old place: not touched, so it isn't made "most recent".
+            if let id = u.bookID { var s = store.state(for: id); s.shownAgainAt = .now; store.setState(s, immediately: true, touch: false) }
         case .finished:
             if let id = u.bookID { restoreFinish(id, u.priorFinish) }
-        case .hidden:
+        case .hidden, .finishedElsewhere:
             break
         }
         if mind != u.priorMind {

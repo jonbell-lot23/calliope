@@ -272,9 +272,15 @@ enum CollectionWriter {
     }
 
     @MainActor static func sync(_ model: AppModel) async -> [String] {
-        let items = model.finishedBooks.map { b in
+        var items = model.finishedBooks.map { b in
             Item(title: b.title, author: b.author, finishedOn: model.store.states[b.id]?.finish?.finishedOn ?? .now,
                  cover: CoverStore.cachedCover(for: b.id).flatMap { ShelfExport.small($0, width: 400) })
+        }
+        // Books finished that aren't in Calliope, with the cover found for them.
+        for f in model.mind.finished ?? [] {
+            let cover = (CoverFetcher.cached(title: f.title, author: f.author) ?? ReadCollection.coverURL(title: f.title, author: f.author))
+                .flatMap { NSImage(contentsOf: $0) }.flatMap { ShelfExport.small($0, width: 400) }
+            items.append(Item(title: f.title, author: f.author, finishedOn: f.finishedOn, cover: cover))
         }
         guard !items.isEmpty else { return [] }
         return await write(items)

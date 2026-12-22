@@ -157,6 +157,9 @@ struct LibraryView: View {
                                     }
                                     .contextMenu {
                                         mindToggle(item.title, item.author)
+                                        Button { offerUndo(model.finishFromLibrary(title: item.title, author: item.author, book: nil)) } label: {
+                                            Label("Mark as Finished", systemImage: "checkmark.circle")
+                                        }
                                         Button { offerUndo(model.removeFromLibrary(title: item.title, author: item.author, book: nil, reading: false)) } label: {
                                             Label("Remove from Library", systemImage: "minus.circle")
                                         }
@@ -240,10 +243,12 @@ struct LibraryView: View {
         if let current { seen.insert(key(current.title)) }
         for b in now where seen.insert(key(b.title)).inserted { out.append(.init(title: b.title, author: b.author, book: b)) }
         for p in model.mind.pins where seen.insert(key(p.title)).inserted {
-            out.append(.init(title: p.title, author: p.author, book: model.store.books.first { key($0.title) == key(p.title) }))
+            let b = model.store.books.first { key($0.title) == key(p.title) }
+            if model.showsUpcoming(title: p.title, book: b?.id) { out.append(.init(title: p.title, author: p.author, book: b)) }
         }
-        for it in model.readingPlan?.next ?? [] where !model.mind.isHidden(it.title) && seen.insert(key(it.title)).inserted {
-            out.append(.init(title: it.title, author: it.author, book: ReadingPlan.book(for: it, in: model.store)))
+        for it in model.readingPlan?.next ?? [] where seen.insert(key(it.title)).inserted {
+            let b = ReadingPlan.book(for: it, in: model.store)
+            if model.showsUpcoming(title: it.title, book: b?.id) { out.append(.init(title: it.title, author: it.author, book: b)) }
         }
         return out
     }
@@ -606,42 +611,6 @@ struct PhoneReadShelf: View {
     }
 }
 
-/// A one-line box in the library: ask the taste chat what to read next.
-private struct AskLine: View {
-    @Binding var question: String
-    let submit: () -> Void
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "text.bubble").foregroundStyle(.secondary)
-            TextField("Ask about what to read next…", text: $question)
-                .submitLabel(.send)
-                .onSubmit(submit)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
-    }
-}
-
-/// A cover fetched for a book not in Calliope (see CoverFetcher), or the typographic one until there is one.
-private struct FetchedCover: View {
-    let title: String
-    let author: String
-    let tick: Int
-    @State private var image: UIImage?
-    var body: some View {
-        Group {
-            if let image { Color.clear.overlay(alignment: .bottom) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fit) } }
-            else { TypeCover(title: title, author: author) }
-        }
-        .aspectRatio(2 / 3, contentMode: .fit)
-        .task(id: tick) {
-            let t = title, a = author
-            image = await Task.detached { CoverFetcher.cached(title: t, author: a).flatMap { UIImage(contentsOfFile: $0.path) } }.value
-        }
-    }
-}
-
 private struct ReadCoverTile: View {
     let entry: SharedShelf.Entry
     let root: URL
@@ -675,6 +644,42 @@ private struct ReadCoverTile: View {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
                 try? await Task.sleep(for: .seconds(3))
             }
+        }
+    }
+}
+
+/// A one-line box in the library: ask the taste chat what to read next.
+private struct AskLine: View {
+    @Binding var question: String
+    let submit: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            TextField("Ask about what to read next…", text: $question)
+                .submitLabel(.send)
+                .onSubmit(submit)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Theme.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+    }
+}
+
+/// A cover fetched for a book not in Calliope (see CoverFetcher), or the typographic one until there is one.
+private struct FetchedCover: View {
+    let title: String
+    let author: String
+    let tick: Int
+    @State private var image: UIImage?
+    var body: some View {
+        Group {
+            if let image { Color.clear.overlay(alignment: .bottom) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fit) } }
+            else { TypeCover(title: title, author: author) }
+        }
+        .aspectRatio(2 / 3, contentMode: .fit)
+        .task(id: tick) {
+            let t = title, a = author
+            image = await Task.detached { CoverFetcher.cached(title: t, author: a).flatMap { UIImage(contentsOfFile: $0.path) } }.value
         }
     }
 }

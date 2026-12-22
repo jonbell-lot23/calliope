@@ -165,6 +165,7 @@ final class LibraryStore {
         // another device: the newest "taken off Reading now" and finish decision always survive.
         if let old = states[s.bookID] {
             s.hiddenFromNowAt = [old.hiddenFromNowAt, s.hiddenFromNowAt].compactMap { $0 }.max()
+            s.shownAgainAt = [old.shownAgainAt, s.shownAgainAt].compactMap { $0 }.max()
             s.finish = Finish.newer(old.finish, s.finish)
         }
         if touch { s.updatedAt = .now } else { s.updatedAt = states[s.bookID]?.updatedAt ?? s.updatedAt }

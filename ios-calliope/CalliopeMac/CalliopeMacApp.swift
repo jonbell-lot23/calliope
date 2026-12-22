@@ -37,7 +37,7 @@ struct CalliopeMacApp: App {
                 .onChange(of: model.syncNote) { _, n in if let n { ui.notice = n } }
                 .onChange(of: model.coversFetched) { _, _ in CoverCache.shared.generation += 1 }
                 .onChange(of: ui.route(model: model)) { _, r in r.save() }
-                .task(id: model.finishedBooks.map(\.id)) {
+                .task(id: model.finishedBooks.map(\.id.uuidString) + (model.mind.finished ?? []).map(\.title)) {
                     let notes = await CollectionWriter.sync(model)
                     if !notes.isEmpty { ui.notice = notes.joined(separator: ". ") + "." }
                 }

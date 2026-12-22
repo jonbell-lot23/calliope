@@ -46,6 +46,7 @@ enum PlaceSync {
     /// Hidden from Reading now: taken off, and not read since (here or, by `lastRead`, anywhere).
     static func hiddenFromNow(_ s: ReadingState?, lastRead: Date? = nil) -> Bool {
         guard let s, let h = s.hiddenFromNowAt else { return false }
+        if let again = s.shownAgainAt, again >= h { return false }
         // Marked not finished after it was taken off: that puts it back too.
         let unmarked = s.finish?.finished == false ? s.finish?.decidedAt : nil
         return [s.updatedAt, lastRead, unmarked].compactMap { $0 }.max()! <= h
