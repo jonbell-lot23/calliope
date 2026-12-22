@@ -12,6 +12,7 @@ struct MotivationView<Export: View>: View {
     /// Space between things, from the platform's grid.
     var gutter: CGFloat = 24
     @ViewBuilder var export: () -> Export
+    @State private var yearWidth: CGFloat = 0
 
     static var calendar: Calendar { ActivityView.calendar }
 
@@ -31,13 +32,17 @@ struct MotivationView<Export: View>: View {
             VStack(alignment: .leading, spacing: 14) {
                 Heading("A year of reading", detail: daysReadLine)
                 // The whole year where it fits; on a phone it scrolls, ending at today.
+                // Where it fits, the squares grow (up to 20pt) so the year runs the full width of the page.
+                let fill = yearWidth > 0 ? min(20, (yearWidth - ActivityHeatmap.gap * 52) / 53) : 11
                 ViewThatFits(in: .horizontal) {
-                    ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53)
+                    ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53, cell: max(11, fill))
                     ScrollView(.horizontal, showsIndicators: false) {
                         ActivityHeatmap(days: activity.summary.days, calendar: Self.calendar, weeks: 53)
                     }
                     .defaultScrollAnchor(.trailing)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { yearWidth = $0 }
             }
             HStack(alignment: .top, spacing: gutter * 2) {
                 WeekChart(r: r).frame(maxWidth: .infinity, alignment: .leading)
@@ -160,6 +165,8 @@ private struct RecordCard: View {
             return "Level with your record \(now). A little more beats it."
         }
         if record.best == 0 { return record.current > 0 ? "\(value(record.current)) \(now), and counting." : "Set it \(now == "now" ? "today" : now)." }
+        // Within a rounding of it ("0m to go"): level with it.
+        if value(record.toGo, short: true).hasPrefix("0") { return "Level with your record \(now). A little more beats it." }
         let on = record.bestOn.map { " · \($0)" } ?? ""
         return "\(value(record.current)) \(now) · \(value(record.toGo, short: true)) to go\(on)"
     }

@@ -362,6 +362,14 @@ private struct ChromeCorner: View {
             w.styleMask.insert(.fullSizeContentView)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
+            #if DEBUG
+            // Screenshots: CALLIOPE_WINDOW=1350x850 sizes the window; CALLIOPE_APPEARANCE=dark|light.
+            let env = ProcessInfo.processInfo.environment
+            if let s = env["CALLIOPE_WINDOW"]?.split(separator: "x").compactMap({ Double($0) }), s.count == 2 {
+                w.setContentSize(NSSize(width: s[0], height: s[1]))
+            }
+            if let a = env["CALLIOPE_APPEARANCE"] { NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua) }
+            #endif
         }
     }
 }

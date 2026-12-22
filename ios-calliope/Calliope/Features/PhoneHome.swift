@@ -40,6 +40,11 @@ struct PhoneRoot: View {
             if case .reader(let id) = r, model.selectedBook != id { model.selectedBook = id }
             if model.session == nil { PhoneHome.chooseBook(model: model, activity: activity) }
             strip.jump(model.selectedBook == nil ? .library : .read)
+            #if DEBUG
+            // Screenshots: CALLIOPE_SECTION=library|activity|taste opens on that tab.
+            if let t = ProcessInfo.processInfo.environment["CALLIOPE_SECTION"],
+               let s = AppSection.allCases.first(where: { $0.title.lowercased() == t }) { strip.jump(s) }
+            #endif
         }
         .onChange(of: route) { _, r in if restored { r.save() } }
         .onChange(of: phase) { _, _ in if restored { route.save() } }

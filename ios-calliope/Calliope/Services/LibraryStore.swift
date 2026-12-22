@@ -2,6 +2,17 @@ import Foundation
 import Observation
 
 /// App-owned folders. Source media lives in Application Support and is never treated as cache.
+extension AppPaths {
+    /// DEBUG only: CALLIOPE_ROOT points Calliope at a copy of a library; nothing syncs or writes outside it.
+    static var sandboxRoot: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["CALLIOPE_ROOT"]
+        #else
+        nil
+        #endif
+    }
+}
+
 struct AppPaths: Sendable {
     let root: URL
     var books: URL { root.appendingPathComponent("Books", isDirectory: true) }
@@ -12,6 +23,10 @@ struct AppPaths: Sendable {
     func url(for asset: Asset, in book: UUID) -> URL { folder(for: book).appendingPathComponent(asset.relativePath) }
 
     static var live: AppPaths {
+        #if DEBUG
+        // A copy of a library to look at (screenshots, checks) without touching the real one.
+        if let r = sandboxRoot { return AppPaths(root: URL(fileURLWithPath: r, isDirectory: true)) }
+        #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return AppPaths(root: base.appendingPathComponent("Calliope", isDirectory: true))
     }

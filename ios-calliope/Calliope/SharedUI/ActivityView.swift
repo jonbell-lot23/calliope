@@ -86,6 +86,8 @@ struct ActivityHeatmap: View {
     let days: [String: ActivityTotals]
     let calendar: Calendar
     var weeks = 26
+    /// Day squares: 11pt, or bigger so the year spans the full width it's given.
+    var cell: CGFloat = 11
     static let cell: CGFloat = 11
     static let gap: CGFloat = 3
 
@@ -101,7 +103,7 @@ struct ActivityHeatmap: View {
                             let t = days[Streaks.key(date, calendar: calendar)]
                             RoundedRectangle(cornerRadius: 2, style: .continuous)
                                 .fill(date > todayStart ? Color.clear : Self.color(minutes: (t?.seconds ?? 0) / 60))
-                                .frame(width: Self.cell, height: Self.cell)
+                                .frame(width: cell, height: cell)
                                 .help(date > todayStart ? "" : ActivityWords.dayTip(date, t))
                         }
                     }

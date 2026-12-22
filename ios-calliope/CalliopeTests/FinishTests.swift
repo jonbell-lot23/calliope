@@ -496,3 +496,15 @@ final class LaunchOpensTheBookTests: XCTestCase {
         XCTAssertEqual(AppRoute.opening(books: [], defaults: d), .library)
     }
 }
+
+final class AppearanceTests: XCTestCase {
+    func testDefaultsToSystem() {
+        let d = UserDefaults(suiteName: "look-\(UUID().uuidString)")!
+        XCTAssertEqual(AppAppearance.current(d), .system)
+        XCTAssertNil(AppAppearance.system.colorScheme)
+        d.set("dark", forKey: AppAppearance.key)
+        XCTAssertEqual(AppAppearance.current(d), .dark)
+        d.set("purple", forKey: AppAppearance.key)
+        XCTAssertEqual(AppAppearance.current(d), .system)
+    }
+}

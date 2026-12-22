@@ -82,6 +82,8 @@ struct LibraryView: View {
             }
             .menuStyle(.button)
             .fixedSize()
+            // No focus ring: it sat as a bright outline around Add whenever the Library showed.
+            .focusEffectDisabled()
         }
         .overlay(alignment: .bottomLeading) {
             if let n = ui.notice {
@@ -456,10 +458,11 @@ private struct LibraryHero: View {
     }
 
     private var layout: Layout {
-        // On the grid: the book you're reading spans columns 1–5 (1–3 of 8); the covers fill columns 6–16
+        // On the grid: the book you are reading spans columns 1–4 (1–3 of 8); the covers fill columns 5–16
         // (4–8), one gutter after it and a gutter apart. The hero's cover top lines up with the first row;
         // its Keep reading row with the ask box at the bottom.
-        let heroCols = grid.columns >= 16 ? 5 : 3
+        // Four columns: the cover keeps its full width with where-you-are under it, still on the grid.
+        let heroCols = grid.columns >= 16 ? 4 : 3
         // The covers start one gutter after the hero (no empty column), so the alley matches the gaps
         // between covers; five across (two in a narrow window) share the rest of the columns exactly.
         let firstCover = heroCols + 1
@@ -606,8 +609,9 @@ private struct LibraryHero: View {
     @ViewBuilder private func heroColumn(_ l: Layout) -> some View {
         VStack(alignment: .leading, spacing: grid.gutter) {
             if let b = current {
+                // Left on the column edge, with the facts under it (narrower than the column when capped by height).
                 CoverView(book: b)
-                    .frame(width: l.heroW, height: l.heroH)
+                    .frame(width: min(l.heroW, l.heroH / 1.5), height: l.heroH)
                     .shadow(color: .black.opacity(hover ? 0.24 : 0.16), radius: hover ? 16 : 12, y: 8)
                     .opacity(drag?.item.id == ShelfItem(title: b.title, author: b.author, book: b, upNext: false).id ? 0.35 : 1)
                     .contentShape(Rectangle())

@@ -11,19 +11,63 @@ struct CalliopeApp: App {
     var body: some Scene {
         WindowGroup {
             PhoneRoot()
+                .modifier(PhoneAppearance())
                 .environment(model)
                 .environment(activity)
                 .tint(Theme.accent)
                 .onAppear {
                     if tracker == nil { tracker = PhoneActivityTracker(store: activity) }
                     tracker?.start(model: model)
-                    model.startSync(activity: activity, deviceName: UIDevice.current.name, platform: "iphone")
+                    if AppPaths.sandboxRoot == nil {
+                        model.startSync(activity: activity, deviceName: UIDevice.current.name, platform: "iphone")
+                    }
                     model.warmChapterTimes()
                 }
         }
         .onChange(of: phase) { _, p in
             model.sceneChanged(p)
             if p == .background { activity.save() }
+        }
+    }
+}
+
+/// Applies the Appearance setting to the whole window, so sheets and full-screen covers follow it too.
+struct PhoneAppearance: ViewModifier {
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
+    func body(content: Content) -> some View {
+        content
+            .onAppear { apply() }
+            .onChange(of: appearance) { _, _ in apply() }
+    }
+    private func apply() {
+        let style: UIUserInterfaceStyle = switch AppAppearance(rawValue: appearance) ?? .system {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            for w in (scene as? UIWindowScene)?.windows ?? [] { w.overrideUserInterfaceStyle = style }
+        }
+    }
+}
+
+/// Settings on the phone, from the Library: appearance and the reading toggles.
+struct PhoneSettings: View {
+    @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
+    @AppStorage("sessionRing") private var sessionRing = true
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Session ring while reading", isOn: $sessionRing)
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

@@ -17,6 +17,7 @@ struct CalliopeMacApp: App {
                 .environment(ui)
                 .environment(activity)
                 .onAppear {
+                    MacAppearance.apply()
                     // Straight back to where you were: the book you were reading, the library, or Activity.
                     // Straight back to the book you were reading, at your place; the Library only with no books.
                     ui.restore(AppRoute.opening(books: model.store.books), model: model)
@@ -24,7 +25,9 @@ struct CalliopeMacApp: App {
                     tracker?.start(model: model, ui: ui)
                     PlaceSyncer.apply(model: model, ui: ui)
                     activity.seed(fromOtherDevices: PlaceSyncer.folder(model.store.paths), books: model.store.books)
-                    model.startSync(activity: activity, deviceName: Host.current().localizedName ?? "Mac", platform: "mac")
+                    if AppPaths.sandboxRoot == nil {
+                        model.startSync(activity: activity, deviceName: Host.current().localizedName ?? "Mac", platform: "mac")
+                    }
                     model.warmChapterTimes()
                     // Covers for every book (the cache is per version), so no slot waits on a book being opened.
                     CoverStore.alternate = { ReadCollection.coverURL(title: $0.title, author: $0.author) }
@@ -39,6 +42,7 @@ struct CalliopeMacApp: App {
                 .onChange(of: model.coversFetched) { _, _ in CoverCache.shared.generation += 1 }
                 .onChange(of: ui.route(model: model)) { _, r in r.save() }
                 .task(id: model.finishedBooks.map(\.id.uuidString) + (model.mind.finished ?? []).map(\.title)) {
+                    guard AppPaths.sandboxRoot == nil else { return }
                     let notes = await CollectionWriter.sync(model)
                     if !notes.isEmpty { ui.notice = notes.joined(separator: ". ") + "." }
                 }
@@ -46,6 +50,7 @@ struct CalliopeMacApp: App {
                 .onChange(of: model.cloud?.root) { _, r in if let r { Task { await ShelfExport.publish(root: r) } } }
                 .tint(Theme.accent)
                 .frame(minWidth: 640, minHeight: 480)
+                .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in MacAppearance.apply() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.session?.save(now: true)
                     tracker?.closeSession()
@@ -59,6 +64,8 @@ struct CalliopeMacApp: App {
         .defaultSize(width: 1100, height: 760)
         .onChange(of: phase) { _, p in model.sceneChanged(p) }
         .commands { CalliopeCommands(model: model, ui: ui, activity: activity) }
+
+        Settings { SettingsView() }
 
 
         .defaultSize(width: 640, height: 720)

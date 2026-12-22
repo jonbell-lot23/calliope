@@ -9,6 +9,7 @@ struct LibraryView: View {
     @Environment(SectionStrip.self) private var strip: SectionStrip?
     @State private var showingActivity = false
     @State private var showingTaste = false
+    @State private var showingSettings = false
     @State private var question = ""
     @State private var importing = false
     @State private var flow = ImportFlow()
@@ -47,6 +48,7 @@ struct LibraryView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $details) { b in BookDetailsView(book: b) }
+        .sheet(isPresented: $showingSettings) { PhoneSettings() }
         .fullScreenCover(isPresented: $showingActivity) { PhoneMotivation() }
         .fullScreenCover(isPresented: $showingTaste) { PhoneTaste() }
         .overlay(alignment: .bottom) {
@@ -88,6 +90,9 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .searchable(text: $store.lastQuery, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title or author")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { importing = true } label: { Label("Import", systemImage: "plus") }
                         .disabled(flow.isBusy)
