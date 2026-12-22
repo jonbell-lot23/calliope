@@ -18,7 +18,8 @@ struct CalliopeMacApp: App {
                 .environment(activity)
                 .onAppear {
                     // Straight back to where you were: the book you were reading, the library, or Activity.
-                    ui.restore(AppRoute.launch(books: model.store.books), model: model)
+                    // Straight back to the book you were reading, at your place; the Library only with no books.
+                    ui.restore(AppRoute.opening(books: model.store.books), model: model)
                     if tracker == nil { tracker = ActivityTracker(store: activity) }
                     tracker?.start(model: model, ui: ui)
                     PlaceSyncer.apply(model: model, ui: ui)

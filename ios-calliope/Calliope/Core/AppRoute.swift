@@ -37,6 +37,13 @@ enum AppRoute: Codable, Equatable, Sendable {
         return self
     }
 
+    /// What a launch opens: always the book you were reading, at your place, whenever there is one (the saved
+    /// book, else the current one, chosen by the caller); the Library only with no books at all.
+    static func opening(books: [Book], defaults: UserDefaults = .standard) -> AppRoute {
+        if let id = load(from: defaults)?.bookID, books.contains(where: { $0.id == id }) { return .reader(book: id) }
+        return books.isEmpty ? .library : .home
+    }
+
     /// The saved route, checked against the library; Home if there's none.
     static func launch(books: [Book], defaults: UserDefaults = .standard) -> AppRoute {
         load(from: defaults)?.resolved(bookIDs: Set(books.map(\.id))) ?? .home

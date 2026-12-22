@@ -35,10 +35,11 @@ struct PhoneRoot: View {
         .onAppear {
             guard !restored else { return }
             restored = true
-            let r = AppRoute.launch(books: model.store.books)
+            // Straight back to the book you were reading, at your place; the Library only with no book.
+            let r = AppRoute.opening(books: model.store.books)
             if case .reader(let id) = r, model.selectedBook != id { model.selectedBook = id }
             if model.session == nil { PhoneHome.chooseBook(model: model, activity: activity) }
-            strip.jump(r.section)
+            strip.jump(model.selectedBook == nil ? .library : .read)
         }
         .onChange(of: route) { _, r in if restored { r.save() } }
         .onChange(of: phase) { _, _ in if restored { route.save() } }
@@ -203,8 +204,16 @@ struct PhoneHome: View {
         return ((lo...hi).map { (flow.string as NSString).substring(with: flow.paragraphs[$0].range) }, pi - lo)
     }
 
+    private func homeFacts(_ s: ReaderSession) -> HomeFacts { Self.facts(s, model: model, activity: activity) }
+
+    @MainActor private static var chapterCache: (UUID, [Chapter])?
+
     /// Chapter, time left in it and in the book (at your speed), and your average sitting with this book.
-    private func homeFacts(_ s: ReaderSession) -> HomeFacts {
+    static func facts(_ s: ReaderSession, model: AppModel, activity: ActivityStore) -> HomeFacts {
+        func word(_ s: ReaderSession) -> Int {
+            guard let text = s.text else { return 0 }
+            return max(text.resolve(s.state.reading), s.narratorWord ?? 0)
+        }
         let b = s.book, st = model.store.state(for: b.id), speed = max(st.speed, 0.5)
         var f = HomeFacts()
         f.averageSitting = activity.averageSitting(book: b.id)
@@ -215,9 +224,9 @@ struct PhoneHome: View {
         let w = word(s)
         let now = b.hasAudio ? (st.mode != .read ? st.narratorTime : (s.time(forWord: w) ?? st.narratorTime)) : 0
         let cs: [Chapter]
-        if let c = chapters, c.0 == s.id { cs = c.1 } else {
+        if let c = chapterCache, c.0 == s.id { cs = c.1 } else {
             cs = Chapters.build(doc: s.doc, text: text, flow: s.flow)
-            DispatchQueue.main.async { chapters = (s.id, cs) }
+            chapterCache = (s.id, cs)
         }
         if let (i, _) = Chapters.locate(w, in: cs, wordCount: text.words.count) {
             let pos = Chapters.position(i, in: cs)

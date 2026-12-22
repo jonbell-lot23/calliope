@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
+    @Environment(ActivityStore.self) private var activity
     @State private var importing = false
     @State private var dropTargeted = false
     @State private var keys = KeyMonitor()
@@ -45,7 +46,11 @@ struct ContentView: View {
         .animation(ReaderUI.listenSpring, value: ui.hideListenText)
         .animation(ReaderUI.listenSpring, value: ui.hideListenCover)
         .modifier(ImportHandling(importing: $importing, dropTargeted: $dropTargeted, add: add, chooseFolder: chooseLibraryFolder))
-        .onAppear { keys.install(model: model, ui: ui); swipe.install(ui: ui) }
+        .onAppear {
+            keys.install(model: model, ui: ui); swipe.install(ui: ui)
+            CurrentBook.choose(model: model, ui: ui, activity: activity)
+        }
+        .onChange(of: model.store.books.count) { _, _ in CurrentBook.choose(model: model, ui: ui, activity: activity) }
     }
 
     /// Section 1: the book you're reading, at your place (or, with none open, a way to the Library).
@@ -70,8 +75,6 @@ struct ContentView: View {
                     }
                     CoverLayer(session: s, layout: layout)
                 }
-                // Home's code stays (it also picks the book to open at launch); its layer is no longer shown.
-                HomeView(layout: layout)
                 if model.session == nil, !model.store.books.isEmpty {
                     VStack(spacing: 12) {
                         Text("Pick a book").font(.system(size: 30, weight: .semibold, design: .serif))

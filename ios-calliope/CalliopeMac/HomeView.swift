@@ -122,18 +122,25 @@ struct HomeView: View {
         .font(HomeChrome.uiFont)
     }
 
-    /// The book last read anywhere (this Mac's reading time or another device's saved place); failing that,
-    /// the plan's first "Now" book; failing that, the newest saved place, or any book. It is opened quietly,
-    /// so its text is already laid out at your place under Home.
-    private func choose() {
+    private func choose() { CurrentBook.choose(model: model, ui: ui, activity: activity) }
+}
+
+/// The book to open at launch when none was open: the one last read anywhere (this Mac's reading time or another
+/// device's saved place); failing that, the plan's first "Now" book; failing that, the newest saved place, or
+/// any book. Opened quietly, so the reader is at your place before anything shows.
+@MainActor enum CurrentBook {
+    static func choose(model: AppModel, ui: ReaderUI, activity: ActivityStore) {
         guard model.session == nil else { return }
         let store = model.store
         // The book you were in when Calliope last closed comes first.
         if let id = AppRoute.load()?.bookID, store.book(id) != nil { model.selectedBook = id; return }
         var book: Book?
         var newest = Date.distantPast
+        // The same book the Library shows big: read most recently on any device, not taken off, not finished.
         for b in store.books {
-            let d = [activity.lastRead(b.id), ui.elsewhere[b.id]?.date].compactMap { $0 }.max()
+            let s = store.states[b.id]
+            if PlaceSync.hiddenFromNow(s, lastRead: activity.lastRead(b.id)) || Finish.isFinished(s) { continue }
+            let d = [activity.lastRead(b.id), ui.elsewhere[b.id]?.date, model.syncSeen[b.id]?.date, s?.updatedAt].compactMap { $0 }.max()
             if let d, d > newest { newest = d; book = b }
         }
         if book == nil, let plan = model.readingPlan {

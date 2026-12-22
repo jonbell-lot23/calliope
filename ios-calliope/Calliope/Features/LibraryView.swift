@@ -221,19 +221,22 @@ struct LibraryView: View {
     }
 
     /// The book you're reading, large, with Keep reading.
+    /// The book you're reading, big, with where you are in it beside the cover (what Home used to show).
+    /// Tapping either opens it at your place.
     private func hero(_ b: Book) -> some View {
-        HStack(alignment: .bottom, spacing: 16) {
-            Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
-                CoverTile(book: b, percent: "", available: model.store.isAvailable(b)).frame(width: 140)
+        Button { if let onOpen { onOpen(b.id) } else { model.selectedBook = b.id } } label: {
+            HStack(alignment: .top, spacing: 18) {
+                CoverTile(book: b, percent: "", available: model.store.isAvailable(b)).frame(width: 150)
                     .shadow(color: .black.opacity(0.14), radius: 10, y: 6)
+                if let s = model.session, s.book.id == b.id, let activity = model.activity {
+                    HomeFactsBlock(facts: PhoneHome.facts(s, model: model, activity: activity))
+                } else {
+                    Text(model.coverLabel(b)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .buttonStyle(.plain)
-            // The title and author are on the cover; just where you are and the way back in.
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.coverLabel(b)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            .padding(.bottom, 24)
         }
+        .buttonStyle(.plain)
     }
 
     struct UpcomingItem: Identifiable { var title: String; var author: String; var book: Book?; var id: String { MindList.key(title: title, author: "") } }

@@ -435,6 +435,7 @@ private struct LibraryHero: View {
     @Environment(\.macGrid) private var grid
     @Environment(AppModel.self) private var model
     @Environment(ReaderUI.self) private var ui
+    @Environment(ActivityStore.self) private var activity
     @State private var question = ""
     @State private var hover = false
     /// A cover being dragged toward Remove or Finish, and where the pointer is (in "library" space).
@@ -451,6 +452,7 @@ private struct LibraryHero: View {
         var heroW: CGFloat, heroH: CGFloat, gap: CGFloat, rightW: CGFloat
         var coverW: CGFloat, across: Int, rows: Int
         static let ask: CGFloat = 40
+        static let facts: CGFloat = 150
     }
 
     private var layout: Layout {
@@ -470,7 +472,8 @@ private struct LibraryHero: View {
         let heroW = grid.width(1, heroCols)
         // The hero's cover ends where the last row of covers does, its progress line level with their badges.
         let rowsBottom = CGFloat(rows) * (coverW * 1.5 + badge) + CGFloat(rows - 1) * grid.gutter
-        let heroH = min(heroW * 1.5, rowsBottom - badge)
+        // Room under the cover for where you are in the book (chapter, time left), as Home used to show.
+        let heroH = min(heroW * 1.5, rowsBottom - Layout.facts)
         return Layout(heroW: heroW, heroH: heroH, gap: grid.gutter,
                       rightW: grid.width(firstCover, grid.columns), coverW: coverW, across: across, rows: rows)
     }
@@ -620,9 +623,17 @@ private struct LibraryHero: View {
                     Button("Open") { ui.open(b.id, model: model) }
                     MindButton(title: b.title, author: b.author)
                 }
-                Text(model.coverLabel(b)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(width: l.heroW, height: 14, alignment: .trailing)
-                    .padding(.top, 6 - grid.gutter)
+                Group {
+                    if let s = model.session, s.book.id == b.id {
+                        HomeFactsBlock(facts: HomePlace(book: b, state: model.store.state(for: b.id), session: s, ui: ui,
+                                                        averageSitting: activity.averageSitting(book: b.id)).facts)
+                    } else {
+                        Text(model.coverLabel(b)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: l.heroW, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { ui.open(b.id, model: model) }
                 Spacer(minLength: 0)
             } else {
                 Text("Nothing on the go. Pick a book on the right to start.").foregroundStyle(.secondary)

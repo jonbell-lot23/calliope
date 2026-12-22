@@ -480,3 +480,19 @@ final class SectionStripTests: XCTestCase {
         XCTAssertEqual(AppRoute.launch(books: [], defaults: d).section, .read)
     }
 }
+
+final class LaunchOpensTheBookTests: XCTestCase {
+    func testLaunchGoesToTheBookWheneverThereIsOne() {
+        let d = UserDefaults(suiteName: "open-\(UUID().uuidString)")!
+        let book = Book(id: UUID(), title: "T", author: "A", createdAt: .now, lastOpenedAt: nil, pdf: nil, audio: [], alignment: nil)
+        // Last on the Library, Activity or Taste: still back to reading.
+        for r in [AppRoute.library, .activity, .taste, .home] {
+            r.save(to: d)
+            XCTAssertEqual(AppRoute.opening(books: [book], defaults: d).section, .read)
+        }
+        AppRoute.reader(book: book.id).save(to: d)
+        XCTAssertEqual(AppRoute.opening(books: [book], defaults: d), .reader(book: book.id))
+        // No books: the Library.
+        XCTAssertEqual(AppRoute.opening(books: [], defaults: d), .library)
+    }
+}
