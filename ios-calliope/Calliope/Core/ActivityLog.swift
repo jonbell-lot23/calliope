@@ -149,6 +149,8 @@ final class ActivityStore {
             save()
         }
         if startedOn == nil { startedOn = summary.days.keys.min() }
+        // The widgets read a snapshot; refresh it at launch even when the summary came from the cache.
+        SittingShare.schedule { [weak self] in self?.sessions ?? [] }
     }
 
     /// Every session, latest version of each, oldest first.
