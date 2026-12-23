@@ -72,12 +72,35 @@ struct BookText: Sendable {
         return TextAnchor(word: i, page: words[i].page, quote: quote)
     }
 
-    /// Applies a saved anchor, falling back to its page when the text has changed under it.
-    func resolve(_ a: TextAnchor) -> Int {
-        guard !words.isEmpty else { return 0 }
-        if words.indices.contains(a.word), a.quote.isEmpty || anchor(for: a.word).quote == a.quote { return a.word }
-        if pageStarts.indices.contains(a.page) { return min(words.count - 1, pageStarts[a.page]) }
-        return 0
+    /// Applies a saved anchor. When the text has changed under it (a better extraction moves word numbers),
+    /// the same words are looked for nearby, then anywhere; only then its page's start.
+    func resolve(_ a: TextAnchor) -> Int { resolveWithSource(a).word }
+
+    enum ResolveSource: String, Sendable { case exact, quoteNearby, quoteAnywhere, page, start }
+
+    func resolveWithSource(_ a: TextAnchor) -> (word: Int, source: ResolveSource) {
+        guard !words.isEmpty else { return (0, .start) }
+        if words.indices.contains(a.word), a.quote.isEmpty || anchor(for: a.word).quote == a.quote { return (a.word, .exact) }
+        if let w = find(a, within: 4000) { return (w, .quoteNearby) }
+        if let w = find(a, within: words.count) { return (w, .quoteAnywhere) }
+        if pageStarts.indices.contains(a.page) { return (min(words.count - 1, pageStarts[a.page]), .page) }
+        return (0, .start)
+    }
+
+    /// The word whose surrounding quote matches the anchor's, nearest its old number, within `range` words.
+    private func find(_ a: TextAnchor, within range: Int) -> Int? {
+        let tokens = a.quote.split(separator: " ").map(String.init)
+        guard tokens.count >= 3 else { return nil }
+        let c = min(2, a.word)                       // where the anchored word sits in its quote
+        guard tokens.indices.contains(c) else { return nil }
+        let centre = min(max(0, a.word), words.count - 1)
+        for d in 0...range {
+            for i in d == 0 ? [centre] : [centre - d, centre + d] where words.indices.contains(i) {
+                if text(of: i) == tokens[c], anchor(for: i).quote == a.quote { return i }
+            }
+            if centre - d < 0 && centre + d >= words.count { break }
+        }
+        return nil
     }
 
     /// Sentence-ish passage around a word, for previews and the Listen view.

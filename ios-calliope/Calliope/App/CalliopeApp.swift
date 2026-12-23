@@ -72,6 +72,11 @@ struct PhoneSettings: View {
                     .onChange(of: dayEnds) { _, _ in activity.recountDays() }
                 } footer: { Text("Reading after midnight counts toward the day before, until this time.") }
                 Toggle("Session ring while reading", isOn: $sessionRing)
+                Section("Recent opens") {
+                    let lines = RestoreLog.entries().reversed().map(RestoreLog.line)
+                    if lines.isEmpty { Text("No books opened yet.").foregroundStyle(.secondary) }
+                    ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element).font(.caption).monospacedDigit() }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

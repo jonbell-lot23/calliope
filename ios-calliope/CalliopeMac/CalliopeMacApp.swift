@@ -138,6 +138,13 @@ struct CalliopeCommands: Commands {
                                                  set: { UserDefaults.standard.set($0, forKey: "sessionRing") }))
             Button("Export Activity (CSV)…") { ActivityExporter.run(activity) }
             Button("Text Check…") { TextCheckReport.show(model) }
+            Button("Recent Opens…") {
+                let a = NSAlert()
+                a.messageText = "Recent opens"
+                let lines = RestoreLog.entries().reversed().map(RestoreLog.line)
+                a.informativeText = lines.isEmpty ? "No books opened yet." : lines.joined(separator: "\n")
+                a.runModal()
+            }
             Divider()
             ForEach(Array([ReaderMode.read, .listen].enumerated()), id: \.offset) { i, m in
                 // ⌥⌘1 / ⌥⌘2: plain ⌘1–⌘4 move between sections.

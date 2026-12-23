@@ -36,7 +36,13 @@ struct FlowReaderView: UIViewRepresentable {
         let follow = session.state.follow && session.state.mode == .both
         if let r = session.scrollRequest, r.id != c.lastRequest {
             c.lastRequest = r.id
-            if let p = session.flow?.paragraph(forWord: r.word) { c.scroll(to: p, animated: r.animated, force: true) }
+            if let p = session.flow?.paragraph(forWord: r.word) {
+                // Until the person scrolls, the opening place is held and re-applied whenever the layout
+                // changes (the first real width, a tab appearing), so it can't land somewhere else.
+                if !c.userHasScrolled { c.held = p }
+                c.scroll(to: p, animated: r.animated, force: true)
+                c.correctSoon()
+            }
         } else if follow, let n = narrator, n != c.lastFollowed, !c.userInteracting {
             c.lastFollowed = n
             c.scroll(to: n, animated: true, force: false)
@@ -49,6 +55,9 @@ struct FlowReaderView: UIViewRepresentable {
         var lastRequest: UUID?
         var lastFollowed: Int?
         var userInteracting = false
+        var userHasScrolled = false
+        /// The opening place, held until the person scrolls.
+        var held: Int?
         private var filled: (ContentSizeCategory, CGFloat)?
         private var painted: (Int?, Int?) = (nil, nil)
 
@@ -71,10 +80,18 @@ struct FlowReaderView: UIViewRepresentable {
         func widthChanged(to width: CGFloat) {
             guard let tv, width > 0 else { return }
             let new = Self.insets(width: width)
-            guard tv.textContainerInset != new else { return }
-            let top = tv.attributedText.length > 0 ? topParagraph() : nil
-            tv.textContainerInset = new
-            if let top { DispatchQueue.main.async { self.scroll(to: top, animated: false, force: true, band: 0) } }
+            let keep = held ?? (tv.attributedText.length > 0 ? topParagraph() : nil)
+            if tv.textContainerInset != new { tv.textContainerInset = new }
+            // Any width change reflows the text (the first real layout included): go back to the place.
+            if let keep { DispatchQueue.main.async { self.scroll(to: keep, animated: false, force: true, band: self.held == nil ? 0 : 0.18) } }
+        }
+
+        /// A second pass shortly after opening, once TextKit's layout has settled.
+        func correctSoon() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, let p = self.held, !self.userInteracting else { return }
+                self.scroll(to: p, animated: false, force: true)
+            }
         }
 
         func fill(sizeCategory: ContentSizeCategory, scale: CGFloat) {
@@ -138,7 +155,8 @@ struct FlowReaderView: UIViewRepresentable {
 
         /// With `force` false, only moves when the paragraph has drifted out of the reading band.
         func scroll(to p: Int, animated: Bool, force: Bool, band: CGFloat = 0.18) {
-            guard let tv, let r = rect(of: p) else { return }
+            // Not laid out yet: the held place is applied when the width arrives.
+            guard let tv, tv.bounds.width > 0, tv.bounds.height > 0, let r = rect(of: p) else { return }
             let visTop = tv.contentOffset.y + tv.adjustedContentInset.top
             let h = tv.bounds.height - tv.adjustedContentInset.top - tv.adjustedContentInset.bottom
             if !force, r.minY >= visTop + h * 0.04, r.minY <= visTop + h * 0.55 { return }
@@ -169,7 +187,8 @@ struct FlowReaderView: UIViewRepresentable {
         }
 
         func scrollViewWillBeginDragging(_ sv: UIScrollView) {
-            userInteracting = true; reportTop()
+            // Not reported here: where a drag starts isn't a place the person chose.
+            userInteracting = true; userHasScrolled = true; held = nil
             Task { @MainActor in ReaderChrome.shared.userScrolled() }
         }
         func scrollViewDidEndDragging(_ sv: UIScrollView, willDecelerate: Bool) { if !willDecelerate { userInteracting = false; reportTop() } }

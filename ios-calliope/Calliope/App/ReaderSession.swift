@@ -123,7 +123,10 @@ final class ReaderSession: Identifiable {
         }
         updateNarratorWord()
         if let text {
-            let w = text.resolve(state.reading)
+            let found = text.resolveWithSource(state.reading)
+            let w = found.word
+            RestoreLog.record(.init(date: .now, book: book.title, savedWord: state.reading.word, savedPage: state.reading.page,
+                                    openedWord: w, source: found.source.rawValue, savedAt: store.states[book.id]?.updatedAt))
             if state.mode == .both, state.follow, let n = narratorWord { scrollRequest = .init(word: n, animated: false) }
             else { scrollRequest = .init(word: w, animated: false) }
         }

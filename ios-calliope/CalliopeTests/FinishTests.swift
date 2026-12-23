@@ -612,3 +612,35 @@ final class TodayTimelineTests: XCTestCase {
         XCTAssertEqual(ReadingSpan.weeks(days: [:], today: at(12), calendar: cal, fitting: 60), 1)
     }
 }
+
+final class RestorePlaceTests: XCTestCase {
+    func text(_ pages: [String]) -> BookText {
+        var t = BookText()
+        for (i, p) in pages.enumerated() {
+            t.pageStarts.append(t.words.count); t.pageStrings.append(p)
+            BookText.tokenize(p, page: i, into: &t)
+        }
+        return t
+    }
+
+    func testAPlaceIsFoundAgainAfterTheTextShifts() {
+        let original = text(["one two three four five six seven eight nine ten", "eleven twelve thirteen fourteen fifteen sixteen"])
+        let a = original.anchor(for: 12)            // "thirteen"
+        XCTAssertEqual(original.resolveWithSource(a).source, .exact)
+        // A better extraction drops two words before it: the number moves, the words don't.
+        let fixed = text(["one two three four five six seven eight", "eleven twelve thirteen fourteen fifteen sixteen"])
+        let r = fixed.resolveWithSource(a)
+        XCTAssertEqual(fixed.text(of: r.word), "thirteen")
+        XCTAssertEqual(r.source, .quoteNearby)
+    }
+
+    func testTheLogKeepsTheLastTwenty() {
+        let d = UserDefaults(suiteName: "restore-\(UUID().uuidString)")!
+        for i in 0..<25 {
+            RestoreLog.record(.init(date: .now, book: "B\(i)", savedWord: i, savedPage: 0, openedWord: i, source: "exact", savedAt: nil), d)
+        }
+        let e = RestoreLog.entries(d)
+        XCTAssertEqual(e.count, 20)
+        XCTAssertEqual(e.last?.book, "B24")
+    }
+}
