@@ -153,7 +153,12 @@ enum SittingFile {
     static func save(_ s: SittingSnapshot) -> Bool {
         guard let url else { return false }
         if let old = load(), old.sittings == s.sittings { return false }
-        guard let d = try? encoder.encode(s) else { return false }
-        return (try? d.write(to: url, options: .atomic)) != nil
+        do {
+            try encoder.encode(s).write(to: url, options: .atomic)
+            return true
+        } catch {
+            print("[sittings] save failed: \(error)")
+            return false
+        }
     }
 }
