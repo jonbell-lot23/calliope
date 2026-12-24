@@ -96,8 +96,8 @@ struct DayBlocks: View {
         let visits = TodayTimeline.visits(sessions, day: day, now: now, calendar: calendar)
         let minutes = visits.map { max(0.2, $0.seconds / 60) }
         let total = minutes.reduce(0, +)
-        let full = CGSize(width: width, height: min(280, max(140, width * 0.62)))
-        let box = Treemap.dayBox(total: total, reference: max(reference, total, 30), full: full)
+        let full = CGSize(width: width, height: boxHeight(width))
+        let box = Treemap.dayBox(total: total, reference: max(reference, total, 1), full: full)
         let rects = Treemap.layout(minutes, in: CGRect(origin: .zero, size: box))
         let books = Array(Set(visits.compactMap(\.books.first))).sorted()
         let palette = [1.0, 0.72, 0.52, 0.86, 0.62]
@@ -111,12 +111,16 @@ struct DayBlocks: View {
         }
     }
 
+    /// A day's full box (the biggest day of the row fills it): roughly square, a little taller than wide.
+    private func boxHeight(_ w: CGFloat) -> CGFloat { min(260, max(90, w * 1.15)) }
+
     @ViewBuilder private func content(_ p: Plan) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(.title3, design: .serif).weight(.semibold))
-            Text(line(p)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                .lineLimit(2).frame(minHeight: 20, alignment: .topLeading)
-            blocks(p)
+        VStack(alignment: .leading, spacing: 8) {
+            // Boxes sit on a shared baseline, like bars.
+            blocks(p).frame(height: boxHeight(width), alignment: .bottomLeading)
+            Text(title).font(.system(.subheadline, design: .serif).weight(.semibold)).lineLimit(1)
+            Text(line(p)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .lineLimit(3).frame(minHeight: 16, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -126,15 +130,15 @@ struct DayBlocks: View {
 
     private func line(_ p: Plan) -> String {
         if let i = selected, p.visits.indices.contains(i) { return TodayTimeline.detail(p.visits[i], calendar: calendar) }
-        return TodayTimeline.summary(p.visits, today: false)
+        guard !p.visits.isEmpty else { return "—" }
+        return "\(p.visits.count) · " + TodayTimeline.minutesShort(p.visits.reduce(0) { $0 + $1.seconds })
     }
 
     @ViewBuilder private func blocks(_ p: Plan) -> some View {
         if p.visits.isEmpty {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                .frame(width: 120, height: 72)
-                .overlay { Text(daysBack == 0 ? "Nothing yet" : "No reading").font(.caption).foregroundStyle(.secondary) }
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+                .frame(width: min(width, 44), height: 10)
         } else {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(p.rects.enumerated()), id: \.offset) { i, r in
@@ -175,48 +179,56 @@ private struct SittingBlock: View {
     }
 }
 
-/// Today and the day before, each as blocks at its own size: side by side on a Mac, stacked on a phone.
-/// The arrows (or a swipe) step both back a day at a time.
+/// The last five reading days as blocks, on one scale (the biggest of the five fills its box), so the days
+/// compare at a glance: a row on the Mac, three and two on a phone. The arrows step five days at a time.
 struct RecentDays: View {
     let sessions: [ReadingSession]
     var calendar: Calendar = .current
-    /// Minutes of your best day: the size of a full box.
     var reference: Double = 120
     var sideBySide = true
     var gutter: CGFloat = 24
+    static let days = 5
     @State private var back = 0
 
     var body: some View {
+        let offsets = (0..<Self.days).map { back + Self.days - 1 - $0 }   // oldest left, today right
+        let totals = offsets.map { n -> Double in
+            let d = calendar.date(byAdding: .day, value: -n, to: .now) ?? .now
+            return TodayTimeline.visits(sessions, day: d, calendar: calendar).reduce(0) { $0 + $1.seconds } / 60
+        }
+        let scale = max(totals.max() ?? 0, 1)
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
+                Text(back == 0 ? "Last five days" : "Five days to \(name(back))").font(.system(.title3, design: .serif).weight(.semibold))
                 Spacer()
-                Button { withAnimation(.easeOut(duration: 0.2)) { back += 1 } } label: { Image(systemName: "chevron.left") }
+                Button { withAnimation(.easeOut(duration: 0.2)) { back += Self.days } } label: { Image(systemName: "chevron.left") }
                     .help("Earlier days").disabled(back >= 60)
-                Button { withAnimation(.easeOut(duration: 0.2)) { back = max(0, back - 1) } } label: { Image(systemName: "chevron.right") }
+                Button { withAnimation(.easeOut(duration: 0.2)) { back = max(0, back - Self.days) } } label: { Image(systemName: "chevron.right") }
                     .help("Later days").disabled(back == 0)
             }
             .buttonStyle(.borderless)
-            let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: gutter)) : AnyLayout(VStackLayout(alignment: .leading, spacing: gutter))
-            layout {
-                DayBlocks(sessions: sessions, calendar: calendar, daysBack: back, reference: reference, title: name(back)).id("d\(back)")
-                DayBlocks(sessions: sessions, calendar: calendar, daysBack: back + 1, reference: reference, title: name(back + 1)).id("d\(back + 1)")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .bottom), count: sideBySide ? Self.days : 3),
+                      alignment: .leading, spacing: gutter) {
+                ForEach(offsets, id: \.self) { n in
+                    DayBlocks(sessions: sessions, calendar: calendar, daysBack: n, reference: scale, title: name(n)).id("d\(n)")
+                }
             }
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { v in
             guard abs(v.translation.width) > abs(v.translation.height) * 2 else { return }
-            withAnimation(.easeOut(duration: 0.2)) { back = v.translation.width > 0 ? back + 1 : max(0, back - 1) }
+            withAnimation(.easeOut(duration: 0.2)) { back = v.translation.width > 0 ? back + Self.days : max(0, back - Self.days) }
         })
     }
 
-    /// Today, Yesterday, then "Monday 15 Dec".
+    /// Today, Yesterday, then "Mon 22".
     private func name(_ n: Int) -> String {
         switch n {
         case 0: return "Today"
         case 1: return "Yesterday"
         default:
             let d = calendar.date(byAdding: .day, value: -n, to: ReadingDay.day(of: .now, calendar: calendar)) ?? .now
-            let f = DateFormatter(); f.calendar = calendar; f.dateFormat = "EEEE d MMM"
+            let f = DateFormatter(); f.calendar = calendar; f.dateFormat = "EEE d"
             return f.string(from: d)
         }
     }
