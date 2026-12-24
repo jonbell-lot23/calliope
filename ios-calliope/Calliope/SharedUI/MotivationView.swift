@@ -19,10 +19,13 @@ struct MotivationView<Export: View>: View {
 
     var body: some View {
         let sittings = SittingSnapshot.build(activity.sessions).sittings
+        // Books finished are what's marked finished now, so taking a finish back takes it out of every count.
+        let finishedNow = model.finishedBooks.map { (title: $0.title, on: model.store.states[$0.id]?.finish?.finishedOn ?? .now) }
         let r = ReadingRecords.build(summary: activity.summary, log: activity.log, sittings: sittings, calendar: Self.calendar,
-                                     finishedElsewhere: model.mind.finished ?? [])
+                                     finishedElsewhere: model.mind.finished ?? [], finishedNow: finishedNow.map(\.on))
         let year = Self.calendar.component(.year, from: .now)
-        let books = YearBooks.counts(summary: activity.summary, mind: model.mind, year: year, calendar: Self.calendar)
+        let books = YearBooks.counts(summary: activity.summary, mind: model.mind, year: year, calendar: Self.calendar,
+                                     finishedNow: finishedNow)
         let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
             Hero(r: r)

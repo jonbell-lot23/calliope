@@ -725,3 +725,16 @@ final class SustainedReadingTests: XCTestCase {
         XCTAssertEqual(BookText.joinLetterSpaced("III U N F A I R  G A M E S 1 No one"), "III UNFAIR GAMES 1 No one")
     }
 }
+
+final class FinishedCountsTests: XCTestCase {
+    func testOnlyWhatIsFinishedNowCounts() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        var sum = ActivitySummary()
+        var b = BookActivity(id: "x", title: "Jumped To The End"); b.finishedOn = "2026-12-23"
+        sum.books["x"] = b
+        let fromSessions = YearBooks.counts(summary: sum, mind: MindList(), year: 2026, calendar: cal)
+        XCTAssertEqual(fromSessions.finished, 1)
+        let now = YearBooks.counts(summary: sum, mind: MindList(), year: 2026, calendar: cal, finishedNow: [])
+        XCTAssertEqual(now.finished, 0, "un-finished: out of the count")
+    }
+}

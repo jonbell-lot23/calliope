@@ -40,7 +40,8 @@ struct ReadingRecords: Equatable, Sendable {
     var hasAnyReading = false
 
     static func build(summary: ActivitySummary, log: ActivityLog, sittings: [Sitting] = [], today now: Date = .now,
-                      calendar c: Calendar, finishedElsewhere: [FinishedElsewhere] = []) -> ReadingRecords {
+                      calendar c: Calendar, finishedElsewhere: [FinishedElsewhere] = [],
+                      finishedNow: [Date]? = nil) -> ReadingRecords {
         var r = ReadingRecords()
         let instant = now
         // Days are reading days (ending at 4am by default): work from the moment moved back by that much.
@@ -99,8 +100,13 @@ struct ReadingRecords: Equatable, Sendable {
         // Books finished this year against the best earlier year.
         let year = c.component(.year, from: now)
         var byYear: [Int: Int] = [:]
-        for b in summary.books.values {
-            if let f = b.finishedOn, let d = Streaks.date(f, calendar: c) { byYear[c.component(.year, from: d), default: 0] += 1 }
+        // From what's finished now (so un-finishing a book takes it out), else from the sessions.
+        if let finishedNow {
+            for d in finishedNow { byYear[c.component(.year, from: d), default: 0] += 1 }
+        } else {
+            for b in summary.books.values {
+                if let f = b.finishedOn, let d = Streaks.date(f, calendar: c) { byYear[c.component(.year, from: d), default: 0] += 1 }
+            }
         }
         // Books finished outside Calliope count too.
         for f in finishedElsewhere { byYear[c.component(.year, from: f.finishedOn), default: 0] += 1 }
@@ -144,14 +150,18 @@ struct ReadingRecords: Equatable, Sendable {
 
 /// This year's books, in Calliope and elsewhere: how many started and how many finished, each counted once.
 enum YearBooks {
-    static func counts(summary: ActivitySummary, mind: MindList, year: Int, calendar c: Calendar) -> (started: Int, finished: Int) {
+    static func counts(summary: ActivitySummary, mind: MindList, year: Int, calendar c: Calendar,
+                       finishedNow: [(title: String, on: Date)]? = nil) -> (started: Int, finished: Int) {
         func key(_ t: String) -> String { MindList.key(title: t, author: "") }
         var started = Set<String>(), finished = Set<String>()
         for b in summary.books.values {
             if let f = b.firstRead, c.component(.year, from: f) == year { started.insert(key(b.title)) }
-            if let f = b.finishedOn, let d = Streaks.date(f, calendar: c), c.component(.year, from: d) == year {
+            if finishedNow == nil, let f = b.finishedOn, let d = Streaks.date(f, calendar: c), c.component(.year, from: d) == year {
                 finished.insert(key(b.title)); started.insert(key(b.title))
             }
+        }
+        for f in finishedNow ?? [] where c.component(.year, from: f.on) == year {
+            finished.insert(key(f.title)); started.insert(key(f.title))
         }
         for e in mind.elsewhere ?? [] where c.component(.year, from: e.recordedOn) == year { started.insert(key(e.title)) }
         for f in mind.finished ?? [] where c.component(.year, from: f.finishedOn) == year {
