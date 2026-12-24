@@ -196,7 +196,6 @@ final class ReadingRecordsTests: XCTestCase {
         let r = ReadingRecords.build(summary: s, log: s.log(startedOn: nil), today: now, calendar: cal)
         XCTAssertEqual(r.today, 18, accuracy: 0.01)
         XCTAssertEqual(r.bestDay, 74, accuracy: 0.01)
-        XCTAssertEqual(r.heroLine, "56 min to beat your best day.")
         let day = r.records.first { $0.id == "day" }!
         XCTAssertFalse(day.broken)
         XCTAssertEqual(day.toGo, 56, accuracy: 0.01)
@@ -214,10 +213,8 @@ final class ReadingRecordsTests: XCTestCase {
         let s = summary(["2026-12-01": 30, "2026-12-20": 45])
         let r = ReadingRecords.build(summary: s, log: s.log(startedOn: nil), today: now, calendar: cal)
         XCTAssertTrue(r.records.first { $0.id == "day" }!.broken)
-        XCTAssertEqual(r.heroLine, "A new record. Every minute from here adds to it.")
         let empty = ReadingRecords.build(summary: ActivitySummary(), log: ActivityLog(), today: now, calendar: cal)
         XCTAssertFalse(empty.hasAnyReading)
-        XCTAssertEqual(empty.heroLine, "Read for 5 minutes to set your first record.")
         XCTAssertFalse(empty.records.contains { $0.broken })
     }
 }
@@ -673,8 +670,9 @@ final class TreemapTests: XCTestCase {
     func testDayBoxScalesWithTheDay() {
         let full = CGSize(width: 400, height: 200)
         XCTAssertEqual(Treemap.dayBox(total: 120, reference: 120, full: full), full)
-        let half = Treemap.dayBox(total: 30, reference: 120, full: full)
-        XCTAssertEqual(Double(half.width * half.height), 400 * 200 * 0.25, accuracy: 1)
+        let quarter = Treemap.dayBox(total: 30, reference: 120, full: full)
+        XCTAssertEqual(quarter.width, 400, "every day the full column wide")
+        XCTAssertEqual(Double(quarter.width * quarter.height), 400 * 200 * 0.25, accuracy: 1)
         XCTAssertEqual(Treemap.dayBox(total: 0, reference: 120, full: full), .zero)
     }
 }

@@ -52,11 +52,12 @@ enum Treemap {
         return max(w * w * mx / (s * s), (s * s) / (w * w * mn))
     }
 
-    /// How big a day's box is: the same shape as the full box, its area in proportion to the day's minutes
-    /// against a reference (your best day), so a short day is a small box.
+    /// How big a day's box is: full width, its height (so its area) in proportion to the day's minutes against
+    /// a reference (the biggest of the days shown), so a short day is a low box.
     static func dayBox(total: Double, reference: Double, full: CGSize) -> CGSize {
         guard total > 0, reference > 0 else { return .zero }
-        let f = min(1, total / reference).squareRoot()
-        return CGSize(width: full.width * f, height: full.height * f)
+        // Every day is the full column wide (so the days line up evenly); only the height grows with the
+        // minutes, which keeps area in proportion on one scale.
+        return CGSize(width: full.width, height: full.height * min(1, total / reference))
     }
 }

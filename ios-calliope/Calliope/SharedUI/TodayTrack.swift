@@ -134,7 +134,7 @@ struct DayBlocks: View {
         if p.visits.isEmpty {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(Color.primary.opacity(0.05))
-                .frame(width: min(width, 44), height: 10)
+                .frame(width: max(0, width), height: 4)
         } else {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(p.rects.enumerated()), id: \.offset) { i, r in

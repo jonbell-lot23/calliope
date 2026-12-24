@@ -1,8 +1,8 @@
 import Charts
 import SwiftUI
 
-/// Activity & Motivation: one page that makes you want to beat your own records. Today against your best day
-/// up top, then your records (each with how close you are), a year of reading days, this week against last,
+/// Activity: one page that makes you want to beat your own records. The last five days as blocks up top,
+/// then your records (each with how close you are), a year of reading days, this week against last,
 /// and pages this year against last year's pace. One accent colour; text in the page's inks; labels on the
 /// marks instead of legends.
 struct MotivationView<Export: View>: View {
@@ -28,7 +28,6 @@ struct MotivationView<Export: View>: View {
                                      finishedNow: finishedNow)
         let stats = SittingStats(SittingSnapshot(updated: .now, sittings: sittings), includeListening: true, calendar: Self.calendar)
         VStack(alignment: .leading, spacing: gutter * 2) {
-            Hero(r: r)
             RecentDays(sessions: activity.sessions, calendar: Self.calendar, reference: max(r.bestDay, r.today, 30),
                        sideBySide: columns >= 3, gutter: gutter)
             // This year's books, in Calliope and elsewhere (Apple Books, paper).
@@ -97,41 +96,6 @@ private struct Heading: View {
             Text(text).font(.system(.title2, design: .serif).weight(.semibold))
             if let detail { Text(detail).font(.callout).foregroundStyle(.secondary) }
         }
-    }
-}
-
-/// Today against your best day, as one big number and a bar that fills toward the record.
-private struct Hero: View {
-    let r: ReadingRecords
-
-    private var big: some View {
-        Text(Minutes.short(r.today)).font(.system(size: 64, weight: .semibold, design: .serif)).monospacedDigit()
-            .lineLimit(1).fixedSize()
-    }
-    private var today: some View {
-        Text("today").font(.system(.title3, design: .serif)).foregroundStyle(.secondary).fixedSize()
-    }
-    @ViewBuilder private var best: some View {
-        if r.bestDay > 0 {
-            Text("·  best day \(Minutes.short(r.bestDay))" + (r.bestDayOn.map { ", \($0)" } ?? ""))
-                .font(.system(.title3, design: .serif)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // One line where it fits; on a phone the big number keeps its line and the rest goes under it.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) { big; today; best }
-                VStack(alignment: .leading, spacing: 2) { big; HStack(alignment: .firstTextBaseline, spacing: 10) { today; best } }
-            }
-            RecordBar(progress: r.bestDay > 0 ? min(1, r.today / r.bestDay) : (r.today > 0 ? 1 : 0),
-                      broken: r.today > r.bestDay && r.bestDay > 0, height: 10)
-                .frame(maxWidth: 560)
-            Label(r.heroLine, systemImage: r.today > r.bestDay && r.bestDay > 0 ? "sparkles" : "flag.checkered")
-                .font(.headline).foregroundStyle(r.today > r.bestDay && r.bestDay > 0 ? Theme.accent : .primary)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

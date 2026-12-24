@@ -138,14 +138,6 @@ struct ReadingRecords: Equatable, Sendable {
         return r
     }
 
-    /// "56 min to a new record", "New record!", or how to start.
-    var heroLine: String {
-        if !hasAnyReading { return "Read for 5 minutes to set your first record." }
-        if bestDay == 0 { return today > 0 ? "Your first day: every minute is a record." : "Read today to set your first record." }
-        if today > bestDay { return "A new record. Every minute from here adds to it." }
-        let left = Int((bestDay - today).rounded(.up))
-        return "\(left) min to beat your best day."
-    }
 }
 
 /// This year's books, in Calliope and elsewhere: how many started and how many finished, each counted once.
