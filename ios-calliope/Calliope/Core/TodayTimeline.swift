@@ -93,6 +93,13 @@ enum TodayTimeline {
         return parts.joined(separator: " · ")
     }
 
+    /// "22m", "1h 5m", "<1m": short enough to sit inside a block.
+    static func minutesShort(_ seconds: Double) -> String {
+        let m = Int((seconds / 60).rounded())
+        if m < 1 { return "<1m" }
+        return m < 60 ? "\(m)m" : (m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m")
+    }
+
     static func minutes(_ seconds: Double) -> String {
         let m = Int((seconds / 60).rounded())
         if m < 1 { return "under a minute" }

@@ -29,6 +29,7 @@
 		227F539D518D6B295BC552B8 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7755894A674121D681A4B619 /* Provider.swift */; };
 		22CB18405BA8AFDAECCBDEC1 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94EB37217B9992A5DB325E4 /* LibraryStore.swift */; };
 		24A263D1F57BF95F8D12E92B /* TasteSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2722875F0A7068BBCF95761F /* TasteSnapshotTests.swift */; };
+		24C43C058AA809472DBF2981 /* Treemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740CC36A5BA59D9146BCDC58 /* Treemap.swift */; };
 		25F55A2C7C245F11E037ADA7 /* TastePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F956CE1680E8303AB2304CB0 /* TastePage.swift */; };
 		2773B8FA1BEBE771746C4026 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280D252A169E599705AEF1FA /* ContentView.swift */; };
 		28E02A9C5709223173F39C16 /* TodayTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EF0622F0AB813036ACBCCD /* TodayTrack.swift */; };
@@ -80,6 +81,7 @@
 		5D23BBEE809B83160891B0D5 /* ActivityExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2A5DB4E8732D392F31B2AD /* ActivityExporter.swift */; };
 		5FC3DF80EB30E3CA81080EA6 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F879265AAB9AF624BBBF4C50 /* LibraryView.swift */; };
 		60DD03DC1C2A76EA98C7E69E /* Widgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CA6CAB2EFD52FA061C9E14 /* Widgets.swift */; };
+		61E65B0BD075B3A3741319CB /* Treemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740CC36A5BA59D9146BCDC58 /* Treemap.swift */; };
 		620F57D387F7166E7D5AC36E /* TasteProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771DAFCD23B960C66290A544 /* TasteProfileTests.swift */; };
 		63FB50456686B1A447BA29D0 /* ReadingRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77305C73D83DB8E76A35C887 /* ReadingRecords.swift */; };
 		66DDF93578F5117A54880988 /* TasteMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C1F439187604927A6064A7 /* TasteMemory.swift */; };
@@ -307,6 +309,7 @@
 		72E5AC940DDA8BC6F4F19574 /* SessionRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRing.swift; sourceTree = "<group>"; };
 		7344C9D8C22C959E70020798 /* PhoneListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneListen.swift; sourceTree = "<group>"; };
 		73EF0622F0AB813036ACBCCD /* TodayTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayTrack.swift; sourceTree = "<group>"; };
+		740CC36A5BA59D9146BCDC58 /* Treemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Treemap.swift; sourceTree = "<group>"; };
 		771DAFCD23B960C66290A544 /* TasteProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasteProfileTests.swift; sourceTree = "<group>"; };
 		77305C73D83DB8E76A35C887 /* ReadingRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingRecords.swift; sourceTree = "<group>"; };
 		7755894A674121D681A4B619 /* Provider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Provider.swift; sourceTree = "<group>"; };
@@ -495,6 +498,7 @@
 				718F60594C9A8C98F244D7F2 /* TextQuality.swift */,
 				46A32EDD47FB54A633E99E0A /* TodayTimeline.swift */,
 				0969F9CDFDB1B895736B107B /* Transcript.swift */,
+				740CC36A5BA59D9146BCDC58 /* Treemap.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -917,6 +921,7 @@
 				28E02A9C5709223173F39C16 /* TodayTrack.swift in Sources */,
 				58B14580DF102485AA4A1687 /* Transcript.swift in Sources */,
 				731DE8D5D0144DFD3D8C70DF /* TransitionRecorder.swift in Sources */,
+				24C43C058AA809472DBF2981 /* Treemap.swift in Sources */,
 				2DF3D6566291D16D00BDC9D2 /* TypeCover.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1038,6 +1043,7 @@
 				6FA2FFD38ED6AF66BF19F859 /* TodayTrack.swift in Sources */,
 				E019BDE1DACCAA6FE42FE3B1 /* Transcript.swift in Sources */,
 				8FA417DE72F5C2B1177A79B7 /* TransportBar.swift in Sources */,
+				61E65B0BD075B3A3741319CB /* Treemap.swift in Sources */,
 				8C1684FCD49BAE3CE77A3159 /* TypeCover.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

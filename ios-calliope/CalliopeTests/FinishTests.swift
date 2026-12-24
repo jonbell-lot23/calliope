@@ -644,3 +644,37 @@ final class RestorePlaceTests: XCTestCase {
         XCTAssertEqual(e.last?.book, "B24")
     }
 }
+
+final class TreemapTests: XCTestCase {
+    func check(_ values: [Double], _ r: CGRect) {
+        let rects = Treemap.layout(values, in: r)
+        XCTAssertEqual(rects.count, values.count)
+        let total = values.reduce(0, +), area = Double(r.width * r.height)
+        for (v, x) in zip(values, rects) {
+            XCTAssertEqual(Double(x.width * x.height), v / total * area, accuracy: area * 0.001)
+            XCTAssertTrue(r.insetBy(dx: -0.01, dy: -0.01).contains(x), "inside the box")
+        }
+        for a in 0..<rects.count { for b in (a + 1)..<rects.count {
+            let o = rects[a].intersection(rects[b])
+            XCTAssertTrue(o.isNull || o.width * o.height < 0.01, "no overlap")
+        } }
+        XCTAssertEqual(Treemap.layout(values, in: r), rects, "deterministic")
+    }
+
+    func testTwoSittings() { check([22, 15], CGRect(x: 0, y: 0, width: 300, height: 200)) }
+    func testManySmallOnesAreNearSquare() {
+        let r = CGRect(x: 0, y: 0, width: 400, height: 260)
+        check(Array(repeating: 2, count: 83), r)
+        let rects = Treemap.layout(Array(repeating: 2, count: 83), in: r)
+        let worst = rects.map { max($0.width / $0.height, $0.height / $0.width) }.max()!
+        XCTAssertLessThan(worst, 3)
+    }
+    func testMixed() { check([45, 3, 12, 1, 30, 7, 7, 2], CGRect(x: 10, y: 20, width: 500, height: 180)) }
+    func testDayBoxScalesWithTheDay() {
+        let full = CGSize(width: 400, height: 200)
+        XCTAssertEqual(Treemap.dayBox(total: 120, reference: 120, full: full), full)
+        let half = Treemap.dayBox(total: 30, reference: 120, full: full)
+        XCTAssertEqual(Double(half.width * half.height), 400 * 200 * 0.25, accuracy: 1)
+        XCTAssertEqual(Treemap.dayBox(total: 0, reference: 120, full: full), .zero)
+    }
+}
