@@ -335,6 +335,7 @@ struct FlowReaderView: NSViewRepresentable {
             userHasScrolled = true
             following = false
             let vis = sv.contentView.bounds
+            markEdge(d > 0 ? vis.maxY : vis.minY, down: d > 0)
             let maxY = max(0, tv.frame.height - vis.height)
             var y = min(maxY, max(0, vis.minY + CGFloat(d) * vis.height * 0.93))
             // Snap to the top of the line there.
@@ -358,6 +359,43 @@ struct FlowReaderView: NSViewRepresentable {
                     self?.reportBand()
                 }
             })
+        }
+
+        private var edgeLine: NSView?
+        private var edgeFade: DispatchWorkItem?
+
+        /// A thin line under the last line you could see (above the first, going back), drawn in the text so it
+        /// rides up with the scroll: where to pick up. Fades in, holds a moment, fades out slowly.
+        private func markEdge(_ y: CGFloat, down: Bool) {
+            guard let tv, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
+            let origin = tv.textContainerOrigin
+            let probe = NSPoint(x: 1, y: (down ? y - 2 : y + 2) - origin.y)
+            var line = lm.lineFragmentRect(forGlyphAt: lm.glyphIndex(for: probe, in: tc), effectiveRange: nil)
+            guard line.height > 0 else { return }
+            line.origin.y += origin.y
+            if down, line.maxY > y {
+                // That line is cut off at the bottom: mark under the one above it, the last you read whole.
+                let prev = lm.glyphIndex(for: NSPoint(x: 1, y: line.minY - origin.y - 2), in: tc)
+                var p = lm.lineFragmentRect(forGlyphAt: prev, effectiveRange: nil)
+                p.origin.y += origin.y
+                if p.height > 0, p.maxY <= y { line = p }
+            }
+            let markY = down ? line.maxY + 2 : line.minY - 2
+            edgeFade?.cancel()
+            edgeLine?.removeFromSuperview()
+            let v = NSView(frame: NSRect(x: origin.x, y: markY, width: tc.size.width, height: 1))
+            v.wantsLayer = true
+            v.layer?.backgroundColor = Theme.accentNS.withAlphaComponent(0.7).cgColor
+            v.alphaValue = 0
+            tv.addSubview(v)
+            edgeLine = v
+            NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.15; v.animator().alphaValue = 1 }
+            let fade = DispatchWorkItem { [weak v] in
+                NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 1.2; v?.animator().alphaValue = 0 },
+                                                     completionHandler: { [weak v] in MainActor.assumeIsolated { v?.removeFromSuperview() } })
+            }
+            edgeFade = fade
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: fade)
         }
 
         /// Arrow keys: one paragraph on or back, pulled to the reading line.
