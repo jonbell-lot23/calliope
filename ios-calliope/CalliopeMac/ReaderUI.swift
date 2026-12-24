@@ -5,7 +5,7 @@ import SwiftUI
 /// Window-level reading state that only the Mac has: Home, the library, text size and paragraph steps.
 @MainActor @Observable
 final class ReaderUI {
-    struct Step: Equatable { var id = UUID(); var delta: Int }
+    struct Step: Equatable { var id = UUID(); var delta: Int; var page = false }
 
     var textScale: Double = UserDefaults.standard.object(forKey: "textScale") as? Double ?? 1 {
         didSet { UserDefaults.standard.set(textScale, forKey: "textScale") }
@@ -171,6 +171,8 @@ final class ReaderUI {
     }
 
     func stepParagraph(_ d: Int) { movedAway = true; step = Step(delta: d) }
+    /// Space / Shift-Space, Page Down / Page Up: a screenful on or back.
+    func page(_ d: Int) { movedAway = true; step = Step(delta: d, page: true) }
 
     func changeTextSize(by d: Double) { textScale = min(2.0, max(0.8, ((textScale + d) * 10).rounded() / 10)) }
 

@@ -107,7 +107,34 @@ struct BookText: Sendable {
     func passage(around i: Int, before: Int = 18, after: Int = 30) -> String {
         guard !words.isEmpty else { return "" }
         let a = max(0, i - before), b = min(words.count - 1, i + after)
-        return (a...b).map { text(of: $0) }.joined(separator: " ")
+        // From the page text itself, so letter-spaced headings ("U N F A I R  G A M E S") can be joined.
+        var parts: [String] = []
+        var k = a
+        while k <= b {
+            let p = words[k].page
+            var e = k
+            while e + 1 <= b, words[e + 1].page == p { e += 1 }
+            let start = words[k].range.location, end = NSMaxRange(words[e].range)
+            parts.append((pageStrings[p] as NSString).substring(with: NSRange(location: start, length: end - start)))
+            k = e + 1
+        }
+        return Self.joinLetterSpaced(parts.joined(separator: " "))
+    }
+
+    /// "U N F A I R  G A M E S" → "UNFAIR GAMES": runs of three or more single capitals joined, the wider
+    /// gaps kept as word breaks; then every run of white space made one space.
+    static func joinLetterSpaced(_ s: String) -> String {
+        let spaced = try! NSRegularExpression(pattern: #"(?<![\p{L}])(?:\p{Lu}[ \u00A0]){2,}\p{Lu}(?![\p{L}])"#)
+        let ns = s as NSString
+        var out = ""
+        var last = 0
+        for m in spaced.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            out += ns.substring(with: m.range).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "\u{00A0}", with: "")
+            last = NSMaxRange(m.range)
+        }
+        out += ns.substring(from: last)
+        return out.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     struct Hit: Identifiable, Sendable { var id: Int { word }; var word: Int; var page: Int; var snippet: String }
@@ -127,7 +154,7 @@ struct BookText: Sendable {
                     let lo = max(0, f.location - 50), hi = min(ns.length, NSMaxRange(f) + 70)
                     let snip = ns.substring(with: NSRange(location: lo, length: hi - lo))
                         .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
-                    hits.append(Hit(word: w, page: p, snippet: (lo > 0 ? "…" : "") + snip + (hi < ns.length ? "…" : "")))
+                    hits.append(Hit(word: w, page: p, snippet: (lo > 0 ? "…" : "") + Self.joinLetterSpaced(snip) + (hi < ns.length ? "…" : "")))
                 }
                 r = NSRange(location: NSMaxRange(f), length: ns.length - NSMaxRange(f))
             }

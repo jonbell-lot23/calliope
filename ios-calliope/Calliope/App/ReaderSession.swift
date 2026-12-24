@@ -210,7 +210,25 @@ final class ReaderSession: Identifiable {
         apply(.remember(.skip))
     }
 
-    func preview(word: Int) { if let text { send(.preview(text.anchor(for: word))) } }
+    /// Goes straight to a place chosen from Contents, search or Listen: no preview card to confirm. The place
+    /// you left is kept for one step back (⌘Z on the Mac).
+    func preview(word: Int) {
+        guard let text else { return }
+        backPlace = state.reading
+        send(.preview(text.anchor(for: word)))
+        if state.mode == .listen, book.hasAudio { listenHere() } else { send(.readHere) }
+    }
+
+    /// Where you were before the last jump, for one step back.
+    var backPlace: TextAnchor?
+
+    func goBack() {
+        guard let b = backPlace, let text else { return }
+        backPlace = nil
+        send(.preview(b))
+        send(.readHere)
+        _ = text
+    }
 
     func listenHere() {
         guard let p = state.preview, let t = time(forWord: text?.resolve(p) ?? 0) else { return }

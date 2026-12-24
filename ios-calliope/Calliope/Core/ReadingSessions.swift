@@ -277,7 +277,10 @@ struct SessionRecorder {
         if let w = s.word { o.endWord = w }
         if let n = s.narratorTime { o.endNarrator = n }
         if o.bookTitle == nil { o.bookTitle = s.title }
-        if !wasFinished, BookFinish.isFinished(furthestWord: max(s.furthestWord ?? 0, s.word ?? 0),
+        // Only places actually read count: the saved furthest, or this place if it was reached page by page in
+        // this session (a jump to the last page doesn't finish a book).
+        let readOn = s.word.flatMap { w in lastWord.flatMap { p in w >= p && w - p <= SustainedReading.stepWords ? w : nil } } ?? 0
+        if !wasFinished, BookFinish.isFinished(furthestWord: max(s.furthestWord ?? 0, readOn),
                                                furthestNarrator: max(s.furthestNarrator ?? 0, s.narratorTime ?? 0), geometry: geo) {
             wasFinished = true
             o.finishedBook = true

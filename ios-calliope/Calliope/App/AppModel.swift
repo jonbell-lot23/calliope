@@ -24,6 +24,8 @@ final class AppModel {
     private(set) var cloud: CloudSync?
     /// Places on other devices worth offering rather than moving to silently, by book.
     var syncOffers: [UUID: OutsidePlace] = [:]
+    /// Each book's most recent place on another device (shown in the Mac's Contents rail).
+    var remotePlaces: [UUID: OutsidePlace] = [:]
     /// Where and when each book was last read on another device.
     private(set) var syncSeen: [UUID: (source: String, date: Date)] = [:]
     /// A one-line note after a place was taken from another device.
@@ -58,6 +60,7 @@ final class AppModel {
         syncSeen = seen
         for (id, r) in results {
             guard store.book(id) != nil else { continue }
+            if let l = r.latest { remotePlaces[id] = l }
             if r.furthest != nil || r.hiddenAt != nil || r.shownAt != nil || r.finish != nil {
                 var s = store.state(for: id)
                 if let f = r.furthest { s.furthest = f }

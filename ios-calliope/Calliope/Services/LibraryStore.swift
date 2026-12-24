@@ -168,6 +168,9 @@ final class LibraryStore {
 
     /// `touch: false` keeps the place's own date: for changes that aren't you reading (a furthest place
     /// arriving from another device), so this device doesn't look as if it read just now.
+    /// Per book, the last place reached by reading, so jumps don't move Furthest.
+    @ObservationIgnored private var sustained: [UUID: SustainedReading] = [:]
+
     func setState(_ s: ReadingState, immediately: Bool, touch: Bool = true) {
         var s = s
         // Whatever this save says, the furthest place never goes back; a furthest place passed in (from
@@ -175,7 +178,14 @@ final class LibraryStore {
         let incoming = s.furthest
         s.furthest = states[s.bookID]?.furthest ?? incoming
         if let incoming { var o = ReadingState(bookID: s.bookID); o.furthest = incoming; s.raiseFurthest(with: o) }
-        s.raiseFurthest()
+        // This device's own reading raises it only when read, not when jumped to (see SustainedReading).
+        var gate = sustained[s.bookID] ?? SustainedReading(trusted: states[s.bookID]?.reading.word ?? s.reading.word)
+        let readTo = touch ? gate.observe(s.reading.word, at: .now) : nil
+        sustained[s.bookID] = gate
+        var counted = s
+        if readTo == nil { counted.reading = s.furthest?.reading ?? .start }
+        counted.raiseFurthest()
+        s.furthest = counted.furthest
         // An open book saves its own copy of the state, which can predate a change made from the library or
         // another device: the newest "taken off Reading now" and finish decision always survive.
         if let old = states[s.bookID] {

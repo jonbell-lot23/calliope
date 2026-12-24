@@ -19,6 +19,12 @@ final class KeyMonitor {
 
     private static func handle(_ e: NSEvent, model: AppModel, ui: ReaderUI) -> Bool {
         let mods = e.modifierFlags.intersection([.command, .option, .control])
+        // ⌘Z in the book, right after a jump from Contents or search: back to where you were.
+        if mods == .command, e.charactersIgnoringModifiers == "z", !ui.showingPage,
+           !((NSApp.keyWindow?.firstResponder as? NSText)?.isEditable ?? false),
+           let s = model.session, s.backPlace != nil {
+            s.goBack(); return true
+        }
         guard mods.isEmpty else { return false }
         // Leave typing, sheets and menus alone.
         if let r = NSApp.keyWindow?.firstResponder as? NSText, r.isEditable { return false }
@@ -27,9 +33,13 @@ final class KeyMonitor {
         if ui.showingHome || ui.showingPage || NSApp.keyWindow?.attachedSheet != nil { return false }
         guard let s = model.session, !s.isLoading else { return false }
         switch e.keyCode {
-        case 49: // space
-            guard s.book.hasAudio else { return false }
+        case 49: // space: a page in Read; play/pause in Listen
+            if s.state.mode == .read || !s.book.hasAudio {
+                ui.page(e.modifierFlags.contains(.shift) ? -1 : 1); return true
+            }
             s.send(.togglePlay); return true
+        case 121: ui.page(1); return true    // page down (fn-↓)
+        case 116: ui.page(-1); return true   // page up (fn-↑)
         case 123: guard s.book.hasAudio else { return false }; s.skip(-15); return true // ←
         case 124: guard s.book.hasAudio else { return false }; s.skip(15); return true  // →
         case 125: ui.stepParagraph(1); return true   // ↓

@@ -77,7 +77,7 @@ struct FlowReaderView: NSViewRepresentable {
         } else if preview == nil { c.lastPreview = nil }
         if let st = ui.step, st.id != c.lastStep {
             c.lastStep = st.id
-            c.step(st.delta)
+            if st.page { c.page(st.delta) } else { c.step(st.delta) }
         }
     }
 
@@ -325,6 +325,39 @@ struct FlowReaderView: NSViewRepresentable {
         private func reportBand() {
             guard let p = bandParagraph(), let flow = session.flow else { return }
             session.userScrolled(toWord: flow.paragraphs[p].firstWord)
+        }
+
+        /// Space: about 93% of the visible text on (or back), smoothly, with the new top on a line boundary so
+        /// the last line or two you read stay in view and nothing is cut in half.
+        func page(_ d: Int) {
+            guard let sv, let tv, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
+            held = nil
+            userHasScrolled = true
+            following = false
+            let vis = sv.contentView.bounds
+            let maxY = max(0, tv.frame.height - vis.height)
+            var y = min(maxY, max(0, vis.minY + CGFloat(d) * vis.height * 0.93))
+            // Snap to the top of the line there.
+            let inset = tv.textContainerOrigin
+            let pt = NSPoint(x: 1, y: y - inset.y)
+            let g = lm.glyphIndex(for: pt, in: tc)
+            var lr = NSRange()
+            let line = lm.lineFragmentRect(forGlyphAt: g, effectiveRange: &lr)
+            if line.height > 0 { y = min(maxY, max(0, line.minY + inset.y - 4)) }
+            sv.programmaticScroll = true
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.28
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                ctx.allowsImplicitAnimation = true
+                sv.contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: y))
+            }, completionHandler: { [weak self, weak sv] in
+                MainActor.assumeIsolated {
+                    guard let sv else { return }
+                    sv.reflectScrolledClipView(sv.contentView)
+                    sv.programmaticScroll = false
+                    self?.reportBand()
+                }
+            })
         }
 
         /// Arrow keys: one paragraph on or back, pulled to the reading line.

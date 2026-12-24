@@ -99,8 +99,26 @@ struct ChapterRail: View {
 
     // MARK: open
 
+    /// Where this book was last read on another device, found in this copy by its words.
+    private var elsewhere: (word: Int, label: String)? {
+        guard let o = model.remotePlaces[session.book.id], let text = session.text,
+              PlaceSync.hasRealProgress(o.state) else { return nil }
+        let w = text.resolve(o.state.reading)
+        let t = o.state.updatedAt.formatted(Calendar.current.isDateInToday(o.state.updatedAt)
+                                              ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated).hour().minute())
+        let device = o.source.lowercased().contains("iphone") ? "iPhone" : o.source
+        return (w, "Last read on \(device) · \(t)")
+    }
+
+    private func goToElsewhere(_ w: Int) {
+        session.preview(word: w)
+    }
+
     private func list(_ cs: [Chapter], here: (index: Int, progress: Double)?, furthest: Int?, count: Int) -> some View {
         let furthestChapter = furthest.flatMap { Chapters.locate($0, in: cs, wordCount: count)?.index }
+        let other = elsewhere
+        let otherChapter = other.flatMap { Chapters.locate($0.word, in: cs, wordCount: count)?.index }
+        let away = other.map { abs(ReaderUI.currentWord(session) - $0.word) > 200 } ?? false
         let behind = furthest.map { ReaderUI.currentWord(session) + 200 < $0 } ?? false
         return VStack(alignment: .leading, spacing: 0) {
             Text("Contents")
@@ -111,7 +129,8 @@ struct ChapterRail: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(cs.enumerated()), id: \.offset) { i, c in
                             row(i, c, current: i == here?.index, progress: i == here?.index ? here?.progress : nil,
-                                furthest: i == furthestChapter ? furthest : nil)
+                                furthest: i == furthestChapter ? furthest : nil,
+                                elsewhere: i == otherChapter ? other : nil)
                                 .id(i)
                         }
                     }
@@ -119,6 +138,16 @@ struct ChapterRail: View {
                 }
                 .scrollIndicators(.never)
                 .onAppear { if let i = here?.index { proxy.scrollTo(i, anchor: .center) } }
+            }
+            if away, let o = other {
+                Divider().opacity(0.5)
+                Button { goToElsewhere(o.word) } label: {
+                    Label("Go to where I was on iPhone", systemImage: "iphone")
+                        .font(Self.metaFont.weight(.medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, grid.margin).padding(.vertical, 14)
             }
             if behind, let f = furthest {
                 Divider().opacity(0.5)
@@ -134,7 +163,8 @@ struct ChapterRail: View {
         .frame(width: openWidth, alignment: .leading)
     }
 
-    private func row(_ i: Int, _ c: Chapter, current: Bool, progress: Double?, furthest: Int?) -> some View {
+    private func row(_ i: Int, _ c: Chapter, current: Bool, progress: Double?, furthest: Int?,
+                     elsewhere: (word: Int, label: String)? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Button { session.preview(word: c.firstWord) } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -174,6 +204,18 @@ struct ChapterRail: View {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 28)
                 .help("Go to your furthest place")
+            }
+            if let e = elsewhere {
+                Button { goToElsewhere(e.word) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "iphone").font(.system(size: 9))
+                        Text(e.label).font(Self.metaFont)
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 28)
+                .help("Go to where you were reading on the other device")
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 7)

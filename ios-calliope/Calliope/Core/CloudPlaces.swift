@@ -10,6 +10,8 @@ struct DevicePlaces: Codable, Equatable, Sendable {
         var pdfSHA: String?
         var audioSHAs: [String]
         var state: ReadingState
+        /// Pages in this device's copy, so a place can be carried over to a different copy of the same book.
+        var pageCount: Int? = nil
     }
     var version = 1
     var deviceID: String
@@ -25,7 +27,8 @@ struct DevicePlaces: Codable, Equatable, Sendable {
         self.platform = platform
         self.written = written
         self.books = books.compactMap { b in
-            states[b.id].map { Entry(bookID: b.id, title: b.title, pdfSHA: b.pdf?.sha256, audioSHAs: b.audio.map(\.sha256), state: $0) }
+            states[b.id].map { Entry(bookID: b.id, title: b.title, pdfSHA: b.pdf?.sha256, audioSHAs: b.audio.map(\.sha256), state: $0,
+                                     pageCount: b.pdf?.pageCount) }
         }
     }
 }
@@ -44,6 +47,8 @@ enum PlaceMerge {
         var shownAt: Date?
         /// Finished (or not) on another device, decided more recently than here.
         var finish: FinishMark?
+        /// The most recent real place on another device, whatever was done with it (for "Last read on iPhone").
+        var latest: OutsidePlace?
         var isEmpty: Bool { adopt == nil && offer == nil && furthest == nil && hiddenAt == nil && shownAt == nil && finish == nil }
     }
 
@@ -53,7 +58,23 @@ enum PlaceMerge {
     /// The same book on another device: the very same PDF, or the very same audio.
     static func matches(_ e: DevicePlaces.Entry, _ b: Book) -> Bool {
         if let p = e.pdfSHA, p == b.pdf?.sha256 { return true }
-        return !e.audioSHAs.isEmpty && e.audioSHAs == b.audio.map(\.sha256)
+        if !e.audioSHAs.isEmpty && e.audioSHAs == b.audio.map(\.sha256) { return true }
+        return sameTitle(e, b)
+    }
+
+    /// A different copy of the same book (an EPUB-made PDF on one device, another PDF on the other):
+    /// matched by title, its place carried over by its words.
+    static func sameTitle(_ e: DevicePlaces.Entry, _ b: Book) -> Bool {
+        let a = MindList.key(title: e.title, author: ""), c = MindList.key(title: b.title, author: "")
+        return a.count > 3 && a == c
+    }
+
+    /// A place in another copy, put at the same point of this one: the page in proportion, the word number
+    /// scaled the same way, and the quote kept, so opening finds the very words (BookText.resolve).
+    static func carry(_ a: TextAnchor, from remotePages: Int, to localPages: Int) -> TextAnchor {
+        guard remotePages > 0, localPages > 0 else { return .start }
+        let r = Double(localPages) / Double(remotePages)
+        return TextAnchor(word: Int((Double(a.word) * r).rounded()), page: min(localPages - 1, Int((Double(a.page) * r).rounded())), quote: a.quote)
     }
 
     /// A remote entry's state, made safe to use for a local book: word places only carry over for the same
@@ -61,7 +82,14 @@ enum PlaceMerge {
     static func translate(_ e: DevicePlaces.Entry, for b: Book) -> ReadingState {
         var s = e.state
         s.bookID = b.id
-        if e.pdfSHA != b.pdf?.sha256 { s.reading = .start; s.furthest?.reading = .start }
+        if e.pdfSHA != b.pdf?.sha256 {
+            if sameTitle(e, b), let rp = e.pageCount, let lp = b.pdf?.pageCount {
+                s.reading = carry(s.reading, from: rp, to: lp)
+                if let f = s.furthest?.reading { s.furthest?.reading = carry(f, from: rp, to: lp) }
+            } else {
+                s.reading = .start; s.furthest?.reading = .start
+            }
+        }
         if e.audioSHAs != b.audio.map(\.sha256) { s.narratorTime = 0; s.furthest?.narratorTime = 0 }
         return s
     }
@@ -91,6 +119,7 @@ enum PlaceMerge {
         func place(_ x: (source: String, state: ReadingState)) -> OutsidePlace {
             OutsidePlace(source: x.source, state: x.state, fraction: PlaceSync.fraction(x.state, book: book))
         }
+        r.latest = place(newest)
 
         // Nothing real here yet: take the most recent place from anywhere.
         guard let local, PlaceSync.hasRealProgress(local) else { r.adopt = newest.state; return r }

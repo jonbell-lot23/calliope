@@ -678,3 +678,50 @@ final class TreemapTests: XCTestCase {
         XCTAssertEqual(Treemap.dayBox(total: 0, reference: 120, full: full), .zero)
     }
 }
+
+final class SustainedReadingTests: XCTestCase {
+    func testJumpingToTheEndAndBackDoesNotCount() {
+        var g = SustainedReading(trusted: 20_000)
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(g.observe(130_000, at: t))                 // flick to the end
+        XCTAssertNil(g.observe(130_050, at: t + 30))            // a glance there
+        XCTAssertEqual(g.observe(20_100, at: t + 40), 20_100)   // back to where you were
+        XCTAssertEqual(g.trusted, 20_100)
+    }
+
+    func testReadingPageByPageCounts() {
+        var g = SustainedReading(trusted: 20_000)
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        var w = 20_000
+        for i in 1...20 { w += 300; XCTAssertEqual(g.observe(w, at: t + Double(i) * 60), w) }
+        XCTAssertEqual(g.trusted, 26_000)
+    }
+
+    func testStayingAfterAJumpCounts() {
+        var g = SustainedReading(trusted: 1_000)
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertNil(g.observe(50_000, at: t))
+        XCTAssertNil(g.observe(50_300, at: t + 60))
+        XCTAssertEqual(g.observe(50_600, at: t + 130), 50_600)
+    }
+
+    @MainActor func testTheStoreOnlyRaisesFurthestByReading() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = LibraryStore(paths: AppPaths(root: dir))
+        let id = UUID()
+        var s = ReadingState(bookID: id); s.reading = TextAnchor(word: 1000, page: 3, quote: "")
+        store.setState(s, immediately: true)
+        s.reading = TextAnchor(word: 1300, page: 4, quote: ""); store.setState(s, immediately: true)
+        XCTAssertEqual(store.states[id]?.furthest?.reading.word, 1300)
+        s.reading = TextAnchor(word: 90_000, page: 400, quote: ""); store.setState(s, immediately: true)
+        XCTAssertEqual(store.states[id]?.furthest?.reading.word, 1300, "a jump doesn't move Furthest")
+    }
+
+    func testAPlaceIsCarriedToAnotherCopy() {
+        let a = TextAnchor(word: 46_912, page: 195, quote: "worth exploring.) As part of their")
+        let c = PlaceMerge.carry(a, from: 560, to: 505)
+        XCTAssertEqual(c.page, 176)
+        XCTAssertEqual(c.quote, a.quote)
+        XCTAssertEqual(BookText.joinLetterSpaced("III U N F A I R  G A M E S 1 No one"), "III UNFAIR GAMES 1 No one")
+    }
+}
