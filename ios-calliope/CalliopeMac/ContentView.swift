@@ -344,10 +344,7 @@ private struct ChromeCorner: View {
     var body: some View {
         let listening = model.session?.state.mode != .read
         ZStack(alignment: .topTrailing) {
-            // A strip along the top edge: resting the pointer there offers the button, not the whole bar.
-            Color.clear.frame(height: 10).frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .onContinuousHover { if case .active = $0 { chrome.peek() } }
+            // Nothing while reading: only a click on the page offers Menu (no hover strip).
             ChromePeekButton(visible: !chrome.revealed && (chrome.peeking || listening))
                 .padding(.top, 14).padding(.trailing, 16)
         }

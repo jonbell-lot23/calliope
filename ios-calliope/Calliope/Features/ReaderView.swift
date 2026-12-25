@@ -59,17 +59,20 @@ struct ReaderView: View {
         .overlay(alignment: .bottomTrailing) {
             if !session.isLoading, session.state.mode == .read { SessionRingView().padding(.trailing, 18).padding(.bottom, 14) }
         }
+        // Reading: nothing on screen. A tap on the page eases in "Menu" at the top right (not a toolbar item,
+        // which keeps a glass circle even when empty); another tap, scrolling or a few seconds puts it away.
+        // In Listen a tap on the text means something else, so the button stays.
+        .overlay(alignment: .topTrailing) {
+            if !chrome.revealed {
+                ChromePeekButton(visible: chrome.peeking || session.state.mode != .read || !session.hasText)
+                    .padding(.top, 6).padding(.trailing, 16)
+            }
+        }
         .navigationTitle(chrome.revealed ? session.book.title : "")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(!chrome.revealed)
         .onAppear { chrome.hide() }
         .toolbar {
-            if !chrome.revealed {
-                ToolbarItem(placement: .primaryAction) {
-                    // In Listen a tap on the text means something else, so the button stays.
-                    ChromePeekButton(visible: chrome.peeking || session.state.mode != .read || !session.hasText)
-                }
-            }
             if chrome.revealed { ToolbarItem(placement: .principal) { modePicker } }
             if chrome.revealed { ToolbarItemGroup(placement: .primaryAction) {
                 if textSizable, hSize == .regular {

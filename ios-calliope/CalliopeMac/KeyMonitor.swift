@@ -35,6 +35,7 @@ final class KeyMonitor {
         switch e.keyCode {
         case 49: // space: a page in Read; play/pause in Listen
             if s.state.mode == .read || !s.book.hasAudio {
+                ReaderChrome.shared.userScrolled()
                 ui.page(e.modifierFlags.contains(.shift) ? -1 : 1); return true
             }
             s.send(.togglePlay); return true
