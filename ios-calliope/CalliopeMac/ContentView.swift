@@ -348,9 +348,8 @@ private struct ChromeCorner: View {
             Color.clear.frame(height: 10).frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
                 .onContinuousHover { if case .active = $0 { chrome.peek() } }
-            if !chrome.revealed && (chrome.peeking || listening) {
-                ChromePeekButton().padding(.top, 14).padding(.trailing, 16)
-            }
+            ChromePeekButton(visible: !chrome.revealed && (chrome.peeking || listening))
+                .padding(.top, 14).padding(.trailing, 16)
         }
     }
 }

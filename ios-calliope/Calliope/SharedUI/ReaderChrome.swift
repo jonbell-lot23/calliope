@@ -13,6 +13,8 @@ final class ReaderChrome {
     @ObservationIgnored private var fade: Task<Void, Never>?
 
     static let animation = Animation.easeInOut(duration: 0.22)
+    /// The Menu button's own arrival and departure: a soft spring.
+    static let buttonSpring = Animation.spring(response: 0.35, dampingFraction: 0.85)
 
     /// A tap on the text: put the bar away if it's out, else offer the button.
     func tapText() {
@@ -21,12 +23,12 @@ final class ReaderChrome {
 
     func peek(for seconds: Double = 3) {
         guard !revealed else { return }
-        withAnimation(Self.animation) { peeking = true }
+        withAnimation(Self.buttonSpring) { peeking = true }
         fade?.cancel()
         fade = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            withAnimation(Self.animation) { self?.peeking = false }
+            withAnimation(ReaderChrome.buttonSpring) { self?.peeking = false }
         }
     }
 
@@ -45,22 +47,29 @@ final class ReaderChrome {
 }
 
 /// The small round button that brings the top bar back.
+/// "Menu": a small capsule that brings the top bar back. Always in place, it only fades and scales in and out
+/// (a soft spring), so nothing pops and the text never moves.
 struct ChromePeekButton: View {
     var chrome = ReaderChrome.shared
+    var visible = true
 
     var body: some View {
         Button { chrome.reveal() } label: {
-            Image(systemName: "ellipsis")
+            Text("Menu")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 32, height: 32)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(.primary.opacity(0.08)))
-                .contentShape(Circle())
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Show controls")
+        .opacity(visible ? 1 : 0)
+        .scaleEffect(visible ? 1 : 0.85)
+        .allowsHitTesting(visible)
+        .animation(ReaderChrome.buttonSpring, value: visible)
+        .accessibilityHidden(!visible)
+        .accessibilityLabel("Menu")
         .help("Show controls")
-        .transition(.opacity.combined(with: .scale(scale: 0.85)))
     }
 }

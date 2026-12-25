@@ -16,6 +16,7 @@ struct MotivationView<Export: View>: View {
     @State private var yearWidth: CGFloat = 0
 
     static var calendar: Calendar { ActivityView.calendar }
+    static var showRecords: Bool { false }
 
     var body: some View {
         let sittings = SittingSnapshot.build(activity.sessions).sittings
@@ -42,6 +43,8 @@ struct MotivationView<Export: View>: View {
                     YearCount(value: books.finished, label: "finished in \(String(year))")
                 }
             }
+            // Records and the day grid are hidden for now (kept, with their tests); flip this to bring them back.
+            if Self.showRecords {
             VStack(alignment: .leading, spacing: 14) {
                 Heading("Your records", detail: r.hasAnyReading ? "Each bar is how close you are today, this week or this year." : nil)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .top), count: columns),
@@ -60,16 +63,10 @@ struct MotivationView<Export: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { yearWidth = $0 }
             }
-            HStack(alignment: .top, spacing: gutter * 2) {
-                WeekChart(r: r).frame(maxWidth: .infinity, alignment: .leading)
-                if columns >= 3 { PagesChart(r: r).frame(maxWidth: .infinity, alignment: .leading) }
             }
-            if columns < 3 { PagesChart(r: r) }
-            SessionChart(stats: stats)
-            HStack {
-                Spacer()
-                export()
-            }
+            WeekChart(r: r).frame(maxWidth: .infinity, alignment: .leading)
+            // Pages this year and the CSV button are off the page (the Mac keeps Export Activity in its menu).
+            SixHourSessionChart(sittings: sittings, calendar: Self.calendar)
         }
         .tint(Theme.accent)
     }
@@ -382,5 +379,58 @@ private struct YearCount: View {
                 .lineLimit(1).fixedSize()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Average session length in six-hour blocks over the last seven days (midnight–6, 6–noon, noon–6, 6–midnight),
+/// from every device's sittings. Blocks with no reading are gaps, not zeros; a dashed line for the average.
+private struct SixHourSessionChart: View {
+    let sittings: [Sitting]
+    let calendar: Calendar
+
+    var body: some View {
+        let blocks = SixHourBlocks.build(sittings, calendar: calendar)
+        let overall = SixHourBlocks.average(sittings, calendar: calendar)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Average session").font(.system(.title2, design: .serif).weight(.semibold))
+                Text(overall.map { "\(HomeFacts.sitting($0)) average · last 7 days" } ?? "No sessions in the last 7 days")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if !blocks.isEmpty {
+                Chart {
+                    ForEach(blocks, id: \.start) { b in
+                        BarMark(xStart: .value("From", b.start), xEnd: .value("To", b.start.addingTimeInterval(6 * 3600 - 900)),
+                                y: .value("Minutes", b.minutes))
+                            .foregroundStyle(Theme.accent)
+                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3))
+                    }
+                    if let overall {
+                        RuleMark(y: .value("Average", overall))
+                            .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                            .annotation(position: .top, alignment: .leading, spacing: 2) {
+                                Text("Your average \(HomeFacts.sitting(overall))").font(.caption).foregroundStyle(.secondary)
+                            }
+                    }
+                }
+                .chartXScale(domain: SixHourBlocks.window(calendar: calendar))
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .hour, count: 6)) { v in
+                        AxisTick(length: 3).foregroundStyle(Color.primary.opacity(0.15))
+                        if let d = v.as(Date.self), calendar.component(.hour, from: d) == 0 {
+                            AxisValueLabel { Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.caption2) }
+                        }
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { v in
+                        AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+                        AxisValueLabel { if let m = v.as(Double.self) { Text(Minutes.short(m)).font(.caption2) } }
+                    }
+                }
+                .frame(height: 160)
+                .accessibilityLabel("Average session length in six-hour blocks over the last seven days")
+            }
+        }
     }
 }

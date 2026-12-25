@@ -67,7 +67,7 @@ struct ReaderView: View {
             if !chrome.revealed {
                 ToolbarItem(placement: .primaryAction) {
                     // In Listen a tap on the text means something else, so the button stays.
-                    if chrome.peeking || session.state.mode != .read || !session.hasText { ChromePeekButton() }
+                    ChromePeekButton(visible: chrome.peeking || session.state.mode != .read || !session.hasText)
                 }
             }
             if chrome.revealed { ToolbarItem(placement: .principal) { modePicker } }

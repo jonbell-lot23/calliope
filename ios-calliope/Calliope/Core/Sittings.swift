@@ -157,3 +157,34 @@ enum SittingFile {
         return (try? d.write(to: url, options: .atomic)) != nil
     }
 }
+
+/// Average sitting length per six-hour block (00–06, 06–12, 12–18, 18–24 by the clock) over the last seven
+/// days; only blocks with sittings appear.
+enum SixHourBlocks {
+    struct Block: Equatable, Sendable { var start: Date; var minutes: Double; var count: Int }
+
+    static func window(now: Date = .now, calendar c: Calendar) -> ClosedRange<Date> {
+        let end = c.date(byAdding: .day, value: 1, to: c.startOfDay(for: now)) ?? now
+        return (c.date(byAdding: .day, value: -7, to: end) ?? end)...end
+    }
+
+    static func build(_ sittings: [Sitting], now: Date = .now, calendar c: Calendar) -> [Block] {
+        let w = window(now: now, calendar: c)
+        var sums: [Date: (Double, Int)] = [:]
+        for s in sittings where w.contains(s.start) {
+            let day = c.startOfDay(for: s.start)
+            let h = c.component(.hour, from: s.start) / 6 * 6
+            let k = c.date(byAdding: .hour, value: h, to: day) ?? day
+            let v = sums[k] ?? (0, 0)
+            sums[k] = (v.0 + s.minutes, v.1 + 1)
+        }
+        return sums.map { Block(start: $0.key, minutes: $0.value.0 / Double($0.value.1), count: $0.value.1) }.sorted { $0.start < $1.start }
+    }
+
+    /// The average sitting over the same seven days.
+    static func average(_ sittings: [Sitting], now: Date = .now, calendar c: Calendar) -> Double? {
+        let w = window(now: now, calendar: c)
+        let m = sittings.filter { w.contains($0.start) }.map(\.minutes)
+        return m.isEmpty ? nil : m.reduce(0, +) / Double(m.count)
+    }
+}

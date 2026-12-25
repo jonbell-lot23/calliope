@@ -736,3 +736,19 @@ final class FinishedCountsTests: XCTestCase {
         XCTAssertEqual(now.finished, 0, "un-finished: out of the count")
     }
 }
+
+final class SixHourBlocksTests: XCTestCase {
+    func testBlocksAverageAndGaps() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ d: Int, _ h: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h))! }
+        let s = [Sitting(start: at(24, 7), end: at(24, 8), seconds: 600, listening: false, book: nil),
+                 Sitting(start: at(24, 9), end: at(24, 10), seconds: 1200, listening: false, book: nil),
+                 Sitting(start: at(25, 20), end: at(25, 21), seconds: 240, listening: false, book: nil),
+                 Sitting(start: at(10, 9), end: at(10, 10), seconds: 9999, listening: false, book: nil)]   // too old
+        let b = SixHourBlocks.build(s, now: at(25, 22), calendar: cal)
+        XCTAssertEqual(b.count, 2, "only blocks with sittings; empty ones are gaps")
+        XCTAssertEqual(b[0].start, at(24, 6)); XCTAssertEqual(b[0].minutes, 15, accuracy: 0.01)
+        XCTAssertEqual(b[1].start, at(25, 18)); XCTAssertEqual(b[1].minutes, 4, accuracy: 0.01)
+        XCTAssertEqual(SixHourBlocks.average(s, now: at(25, 22), calendar: cal)!, (10 + 20 + 4) / 3.0, accuracy: 0.01)
+    }
+}
