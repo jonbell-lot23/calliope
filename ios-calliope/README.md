@@ -84,3 +84,12 @@ Places (with the furthest place) and reading sessions sync through iCloud Drive 
 The App ID `com.lot23.calliope` uses the team's legacy App ID prefix `77RP6FCMA6` (the prefix the phone's
 first install had), so updates install in place. `scripts/install-phone.sh <device>` backs up the phone's
 library.json and installs over it.
+
+## Sibling projects
+
+Both are optional, private and read at runtime from folders on the Mac; none of their data belongs in this repository.
+
+- **the-grand-collection** (a sibling folder, `collectionFolder` default): the list of books read and to read. The Mac app shows it as the
+  Read shelf and adds each finished book to its `src/data/books.ts` (`ReadCollection.swift`, `CollectionEntry.swift`).
+- **MyTaste** (a sibling folder): taste across films, music, TV, games and books, used by the Taste chat. Its nightly
+  `scripts/sync-books.ts` picks finished books up from the collection, so Calliope never writes to MyTaste itself.
