@@ -67,6 +67,8 @@ struct TasteProfile: Equatable, Sendable {
     var collection: [CollectionBook] = []
     /// What the reader has told the chat about their taste, oldest first.
     var notes: [String] = []
+    /// Everything else they love, from MyTaste (films, TV, music, games).
+    var wider: MyTaste?
     var library: [LibraryBook] = []
     var plan: ReadingPlan?
     var minutesLast30 = 0.0
@@ -123,6 +125,12 @@ struct TasteProfile: Equatable, Sendable {
             }
         }
 
+        if let w = wider, !w.isEmpty {
+            out.append("")
+            out.append("THEIR WIDER TASTE (from MyTaste: films, TV, music, games, and more; use it to understand why they love what they love):")
+            out.append(w.summary(compact: detail == .compact))
+        }
+
         if let plan {
             out.append("")
             out.append("HIS READING PLAN (as of \(plan.asOf)):")
@@ -172,6 +180,10 @@ struct TasteProfile: Equatable, Sendable {
         Read their record below as evidence, not as a script. Work out the deeper reasons behind what they love \
         (the kind of voice, structure, feeling, ideas or pace) and talk about those. Don't quote their notes back \
         to them, and don't match on surface details like a shared word or genre label.
+
+        Their wider taste (films, TV, music, games) is often the best clue to why a book works for them: draw \
+        connections across it when it helps, and use the searchMyTaste tool to check how they felt about a \
+        particular film, show, album or game. A rating there means interest, not always that they've finished it.
 
         When recommending, mostly suggest books that are NOT in their record: use the lookUpBooks tool to find real \
         candidates and check titles, authors and years before you name them. Never recommend a book their record \

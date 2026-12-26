@@ -174,6 +174,8 @@ struct PlanCover: View {
 /// Shares the Read shelf with the phone: Sync/shelf/read.json and 300-pixel covers, rewriting only what changed.
 enum ShelfExport {
     static func publish(root: URL) async {
+        // MyTaste's digest goes along for the phone's taste chat.
+        await Task.detached(priority: .utility) { MyTaste.load(folder: MyTasteFolder.url)?.publish(cloudRoot: root) }.value
         await Task.detached(priority: .utility) {
             let books = ReadCollection.load()
             guard !books.isEmpty else { return }

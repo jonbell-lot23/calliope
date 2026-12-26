@@ -42,7 +42,9 @@ struct PhoneTaste: View {
                     try? await Task.sleep(for: .seconds(2))
                 }
             }
-            chat.load(TasteChat.profile(model: model, activity: activity, collection: collection),
+            var profile = TasteChat.profile(model: model, activity: activity, collection: collection)
+            if let root = model.cloud?.root { profile.wider = await Task.detached { MyTaste.loadShared(cloudRoot: root) }.value }
+            chat.load(profile,
                       memoryURL: TasteMemory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root),
                       historyURL: TasteHistory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root))
             if let q = model.tasteQuestion { model.tasteQuestion = nil; chat.ask(q) }

@@ -215,8 +215,9 @@ final class TasteChat {
             TasteProfile.instructions + "\n\nTHE READER'S READING RECORD\n\n" + profile.text(d)
                 + (recapText.isEmpty ? "" : "\n\nYOUR CONVERSATION SO FAR (pick up from here)\n\n" + recapText)
         }
-        let tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }, LookUpBooksTool()]
-        searchCount = (tools.last as? LookUpBooksTool)?.count
+        var tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }, LookUpBooksTool()]
+        if let w = profile.wider, !w.items.isEmpty { tools.append(SearchMyTasteTool(taste: w)) }
+        searchCount = (tools.first { $0 is LookUpBooksTool } as? LookUpBooksTool)?.count
         switch engine {
         case .cloud:
             if #available(iOS 27.0, macOS 27.0, *) {
@@ -377,6 +378,22 @@ struct LookUpBooksTool: Tool {
         if n > Self.maxSearches { return "That's enough searching for now. Answer with what you have." }
         return await BookLookup.search(arguments.query)
     }
+}
+
+/// Lets the model look anything up in MyTaste: how they felt about a film, show, album, game or book.
+@available(iOS 26.0, macOS 26.0, *)
+struct SearchMyTasteTool: Tool {
+    let name = "searchMyTaste"
+    let description = "Search the reader's MyTaste library (films, TV, music, games, manga, books) by title, creator or words in their notes. Returns their rating and notes."
+    let taste: MyTaste
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "A title, a creator, or a word from their notes, e.g. \"Sopranos\", \"Wes Anderson\" or \"self-deception\"")
+        var query: String
+    }
+
+    func call(arguments: Arguments) async throws -> String { taste.search(arguments.query) }
 }
 
 // MARK: - The page

@@ -45,10 +45,20 @@ struct MacTaste: View {
         .task {
             guard !chat.loaded else { return }
             let collection = await Task.detached { CollectionBook.load(folder: ReadCollection.folder) }.value
-            chat.load(TasteChat.profile(model: model, activity: activity, collection: collection),
+            var profile = TasteChat.profile(model: model, activity: activity, collection: collection)
+            profile.wider = await Task.detached { MyTaste.load(folder: MyTasteFolder.url) }.value
+            chat.load(profile,
                       memoryURL: TasteMemory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root),
                       historyURL: TasteHistory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root))
             if let q = model.tasteQuestion { model.tasteQuestion = nil; chat.ask(q) }
         }
+    }
+}
+
+/// MyTaste's folder on this Mac: ~/cmd/mytaste, or `defaults write com.lot23.calliope.mac mytasteFolder <path>`.
+enum MyTasteFolder {
+    static var url: URL {
+        if let p = UserDefaults.standard.string(forKey: "mytasteFolder") { return URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("cmd/mytaste")
     }
 }
