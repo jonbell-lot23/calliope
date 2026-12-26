@@ -46,7 +46,8 @@ struct MacTaste: View {
             guard !chat.loaded else { return }
             let collection = await Task.detached { CollectionBook.load(folder: ReadCollection.folder) }.value
             chat.load(TasteChat.profile(model: model, activity: activity, collection: collection),
-                      memoryURL: TasteMemory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root))
+                      memoryURL: TasteMemory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root),
+                      historyURL: TasteHistory.url(cloudRoot: model.cloud?.root, localRoot: model.store.paths.root))
             if let q = model.tasteQuestion { model.tasteQuestion = nil; chat.ask(q) }
         }
     }

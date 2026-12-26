@@ -14,6 +14,9 @@ final class TasteChat {
         var role: Role
         var text: String
         var failed = false
+        var at = Date.now
+        /// From an earlier visit, shown for context.
+        var earlier = false
     }
 
     enum Engine: Equatable {
@@ -44,9 +47,14 @@ final class TasteChat {
     /// What it remembers from earlier conversations, and anything said in this one.
     private(set) var memory = TasteMemory()
     @ObservationIgnored private var memoryURL: URL?
+    /// The recent conversation, kept between visits.
+    @ObservationIgnored private var history = TasteHistory()
+    @ObservationIgnored private var historyURL: URL?
     /// Notes the model saved during the answer in progress.
     @ObservationIgnored private var savedThisTurn = 0
     @ObservationIgnored private var session: Any?
+    /// Resets the lookup budget at each question.
+    @ObservationIgnored private var searchCount: AnyObject?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     static let starters = [
@@ -70,9 +78,17 @@ final class TasteChat {
         return "Grounded in \(list)."
     }
 
-    func load(_ profile: TasteProfile, memoryURL: URL? = nil) {
+    func load(_ profile: TasteProfile, memoryURL: URL? = nil, historyURL: URL? = nil) {
         self.memoryURL = memoryURL
         if let memoryURL { memory = TasteMemory.load(from: memoryURL) }
+        self.historyURL = historyURL
+        if let historyURL {
+            history = TasteHistory.load(from: historyURL)
+            // Opens like a chat: the most recent things said, as they were.
+            messages = history.entries.map {
+                Message(id: $0.id, role: $0.role == .me ? .me : .calliope, text: $0.text, at: $0.at, earlier: true)
+            }
+        }
         var p = profile
         p.notes = memory.current.map(\.text)
         self.profile = p
@@ -86,9 +102,12 @@ final class TasteChat {
     func showForPreview(_ m: [Message], engine: Engine = .cloud) { messages = m; self.engine = engine; loaded = true }
     #endif
 
+    /// A fresh conversation: the screen and the model start over; the history file keeps what was said.
     func reset() {
         task?.cancel()
         messages = []
+        history.clearedAt = .now
+        saveHistory()
         busy = false
         session = nil
         profile.notes = memory.current.map(\.text)
@@ -124,11 +143,35 @@ final class TasteChat {
         messages.append(Message(role: .calliope, text: ""))
         busy = true
         savedThisTurn = 0
+        if #available(iOS 26.0, macOS 26.0, *), let c = searchCount as? LookUpBooksTool.Count { c.lock.withLock { c.n = 0 } }
         task = Task {
             await answer(text)
+            keepExchange()
             // When the model didn't keep anything but the reader said something about themselves, keep their words.
             if savedThisTurn == 0, !TasteChat.starters.contains(text), TasteMemory.worthKeeping(text) { remember(text) }
         }
+    }
+
+    /// Adds the last question and its answer to the history, unless the answer failed.
+    private func keepExchange() {
+        guard messages.count >= 2 else { return }
+        let q = messages[messages.count - 2], a = messages[messages.count - 1]
+        guard q.role == .me, a.role == .calliope, !a.failed, !a.text.isEmpty else { return }
+        history.append([.init(id: q.id, role: .me, text: q.text, at: q.at), .init(id: a.id, role: .calliope, text: a.text, at: .now)])
+        saveHistory()
+    }
+
+    private func saveHistory() {
+        guard let historyURL else { return }
+        let h = history
+        Task.detached(priority: .utility) { h.save(to: historyURL) }
+    }
+
+    /// The recent conversation for a new session, unless "New chat" came after it.
+    private var recap: String {
+        let since = history.clearedAt ?? .distantPast
+        var h = history; h.entries = h.entries.filter { $0.at > since }
+        return h.recap()
     }
 
     // MARK: talking to the model
@@ -167,10 +210,13 @@ final class TasteChat {
 
     @available(iOS 26.0, macOS 26.0, *)
     private func makeSession(_ engine: Engine) -> LanguageModelSession? {
+        let recapText = recap
         let instructions: (TasteProfile.Detail) -> String = { [profile] d in
             TasteProfile.instructions + "\n\nTHE READER'S READING RECORD\n\n" + profile.text(d)
+                + (recapText.isEmpty ? "" : "\n\nYOUR CONVERSATION SO FAR (pick up from here)\n\n" + recapText)
         }
-        let tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }]
+        let tools: [any Tool] = [RememberTool { [weak self] note in await self?.remember(note) }, LookUpBooksTool()]
+        searchCount = (tools.last as? LookUpBooksTool)?.count
         switch engine {
         case .cloud:
             if #available(iOS 27.0, macOS 27.0, *) {
@@ -309,6 +355,30 @@ struct RememberTool: Tool {
     }
 }
 
+/// Lets the model look books up online (Open Library) to recommend beyond the reader's record.
+@available(iOS 26.0, macOS 26.0, *)
+struct LookUpBooksTool: Tool {
+    let name = "lookUpBooks"
+    let description = "Search Open Library for real books by subject, theme, title or author. Use it to find and check books to recommend that aren't in the reader's record."
+
+    /// Searches so far in this session; the model is told to stop after a few so it doesn't spiral.
+    final class Count: @unchecked Sendable { var n = 0; let lock = NSLock() }
+    let count = Count()
+    static let maxSearches = 4
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Two to four words: a subject, a title or an author, e.g. \"video game novel\", \"Hernan Diaz\" or \"friendship collaboration fiction\"")
+        var query: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        let n = count.lock.withLock { count.n += 1; return count.n }
+        if n > Self.maxSearches { return "That's enough searching for now. Answer with what you have." }
+        return await BookLookup.search(arguments.query)
+    }
+}
+
 // MARK: - The page
 
 /// A plain chat: big bubbles, your messages on the right, a few suggestions when it's empty, the field at the
@@ -333,7 +403,11 @@ struct TasteChatView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if chat.messages.isEmpty { empty }
-                        ForEach(chat.messages) { m in
+                        ForEach(Array(chat.messages.enumerated()), id: \.element.id) { i, m in
+                            if let label = dayLabel(at: i) {
+                                Text(label).font(.caption).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity).padding(.top, i == 0 ? 0 : 8)
+                            }
                             TasteBubble(message: m, busy: chat.busy && m.id == chat.messages.last?.id, size: textSize)
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -364,6 +438,19 @@ struct TasteChatView: View {
                 chat.recheck()
             }
         }
+    }
+
+    /// "Yesterday", "Mon 21 Dec", "Today": over the first message, and where a new day or this visit starts.
+    private func dayLabel(at i: Int) -> String? {
+        let ms = chat.messages, m = ms[i]
+        let cal = Calendar.current
+        let starts = i == 0 ? ms.first(where: \.earlier) != nil
+            : !cal.isDate(ms[i - 1].at, inSameDayAs: m.at) || (ms[i - 1].earlier && !m.earlier)
+        guard starts else { return nil }
+        if i > 0, ms[i - 1].earlier, !m.earlier { return "Now" }
+        if cal.isDateInToday(m.at) { return "Today" }
+        if cal.isDateInYesterday(m.at) { return "Yesterday" }
+        return m.at.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
     private var empty: some View {
@@ -518,7 +605,13 @@ struct TasteBubble: View {
     }
 
     /// Bold and italics from the model's markdown; lists stay as the lines it wrote.
-    static func rendered(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+    static func rendered(_ raw: String) -> AttributedString {
+        // "* " and "- " list lines read as bullets rather than raw markdown.
+        let s = raw.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            let t = line.drop { $0 == " " }
+            if t.hasPrefix("* ") || t.hasPrefix("- ") { return "• " + t.dropFirst(2) }
+            return String(line)
+        }.joined(separator: "\n")
+        return (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
     }
 }
