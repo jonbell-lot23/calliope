@@ -358,6 +358,12 @@ private struct PartBar: View {
                     let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
                     Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
                 }
+                // A thin divider at each hour inside the part.
+                let hours = part.span.to - part.span.from
+                ForEach(1..<max(hours, 2), id: \.self) { h in
+                    Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)
+                        .offset(x: width * CGFloat(h) / CGFloat(hours) - 0.5)
+                }
             }
             .frame(height: 22)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
