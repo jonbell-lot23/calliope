@@ -4,7 +4,6 @@ import WidgetKit
 @main
 struct CalliopeWidgets: WidgetBundle {
     var body: some Widget {
-        AverageSittingWidget()
         RecentSittingsWidget()
         NextSittingWidget()
         SittingTrendWidget()
@@ -17,84 +16,6 @@ private func config<V: View>(_ kind: String, _ content: @escaping (SittingEntry)
     AppIntentConfiguration(kind: kind, intent: SittingOptions.self, provider: SittingProvider()) { e in
         content(e).sittingBackground()
     }
-}
-
-// MARK: - Average sitting
-
-struct AverageSittingWidget: Widget {
-    var body: some WidgetConfiguration {
-        config("calliope.sitting.average") { AverageSittingView(entry: $0) }
-            .configurationDisplayName("Average sitting")
-            .description("Minutes per sitting this week, against last week and your goal.")
-            .supportedFamilies(Self.families)
-    }
-
-    static var families: [WidgetFamily] {
-        #if os(iOS)
-        [.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline]
-        #else
-        [.systemSmall]
-        #endif
-    }
-}
-
-struct AverageSittingView: View {
-    let entry: SittingEntry
-    @Environment(\.widgetFamily) private var family
-
-    private var avg: Double? { entry.stats.weekAverage }
-
-    var body: some View {
-        switch family {
-        #if os(iOS)
-        case .accessoryCircular: circular
-        case .accessoryRectangular: rectangular
-        case .accessoryInline: Text(avg.map { "Avg sitting \(SittingFormat.short($0))" } ?? "No sittings this week")
-        #endif
-        default: small
-        }
-    }
-
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Avg sitting").font(.label).foregroundStyle(.secondary)
-            Spacer(minLength: 4)
-            if let avg {
-                BigMinutes(minutes: avg, size: 44)
-                Text("\(entry.stats.weekCount) sittings · 7 days").font(.caption2).foregroundStyle(.secondary)
-                if let d = deltaText(avg, entry.stats.priorWeekAverage) {
-                    Text(d).font(.caption2.weight(.medium)).foregroundStyle(Palette.accent)
-                }
-                Spacer(minLength: 6)
-                GoalBar(value: avg, goal: entry.goal)
-            } else {
-                EmptyNote(text: "No sittings this week yet.")
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    #if os(iOS)
-    private var circular: some View {
-        Gauge(value: min(avg ?? 0, entry.goal), in: 0...entry.goal) {
-            Text("min")
-        } currentValueLabel: {
-            Text(avg.map(SittingFormat.number) ?? "–").font(.serif(16, .semibold))
-        }
-        .gaugeStyle(.accessoryCircularCapacity)
-        .widgetAccentable()
-    }
-
-    private var rectangular: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("Avg sitting").font(.caption2.weight(.semibold)).widgetAccentable()
-            Text(avg.map(SittingFormat.short) ?? "–").font(.serif(22, .semibold))
-            Text(avg == nil ? "nothing this week" : "goal \(SittingFormat.short(entry.goal)) · \(entry.stats.weekCount) this week")
-                .font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    #endif
 }
 
 // MARK: - Last 16 sittings
@@ -282,25 +203,6 @@ struct BigMinutes: View {
             Text(SittingFormat.unit(minutes)).font(.serif(size * 0.32)).foregroundStyle(.secondary)
         }
         .foregroundStyle(tint)
-    }
-}
-
-/// A hairline track filled toward the goal.
-struct GoalBar: View {
-    let value: Double
-    let goal: Double
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.rule)
-                    Capsule().fill(Palette.accent).frame(width: g.size.width * min(1, value / max(goal, 0.1)))
-                }
-            }
-            .frame(height: 4)
-            Text("goal \(SittingFormat.short(goal))").font(.system(size: 9)).foregroundStyle(.secondary)
-        }
     }
 }
 
