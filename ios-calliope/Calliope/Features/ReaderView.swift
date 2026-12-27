@@ -73,6 +73,15 @@ struct ReaderView: View {
             switch ProcessInfo.processInfo.environment["CALLIOPE_CHROME"] {
             case "peek": chrome.peek(for: 600)
             case "menu": chrome.reveal()
+            case "demo":
+                // Tap the page, tap the round button, put the menu away, twice over.
+                Task { @MainActor in
+                    for _ in 0..<2 {
+                        try? await Task.sleep(for: .seconds(1.2)); chrome.peek(for: 600)
+                        try? await Task.sleep(for: .seconds(1.2)); chrome.reveal()
+                        try? await Task.sleep(for: .seconds(2.0)); chrome.hide()
+                    }
+                }
             default: break
             }
             #endif
