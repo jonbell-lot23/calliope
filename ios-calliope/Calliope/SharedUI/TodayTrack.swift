@@ -332,7 +332,7 @@ private struct DayPage: View {
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 if !visits.isEmpty {
                     // The whole day as one map of fragments, always.
-                    FragmentMap(seconds: visits.map(\.seconds))
+                    FragmentMap(seconds: visits.map(\.seconds), starts: visits.map(\.start), calendar: calendar)
                     // Then the four parts of the day, each a bar across its hours that fills in where you read.
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(DayPart.allCases, id: \.self) { p in
@@ -352,18 +352,35 @@ private struct DayPage: View {
     }
 }
 
-/// A day's sittings as one square-cornered map: each block's area is its minutes, in the order read. No labels.
+/// A day's sittings as one square-cornered map: each block's area is its minutes, in the order read, with the
+/// minutes on blocks big enough to hold them.
 private struct FragmentMap: View {
     let seconds: [Double]
+    var starts: [Date] = []
+    var calendar: Calendar = .current
     @State private var width: CGFloat = 0
 
     var body: some View {
         let size = CGSize(width: width, height: min(320, max(120, width * 0.75)))
         let rects = Treemap.layout(seconds.map { max(12, $0) }, in: CGRect(origin: .zero, size: size))
         ZStack(alignment: .topLeading) {
-            ForEach(Array(rects.enumerated()), id: \.offset) { _, r in
+            ForEach(Array(rects.enumerated()), id: \.offset) { i, r in
                 let b = r.insetBy(dx: 1, dy: 1)
                 Rectangle().fill(Theme.accent)
+                    .overlay(alignment: .topLeading) {
+                        // The minutes read, on blocks big enough to hold them.
+                        if b.width >= 34, b.height >= 22 {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(TodayTimeline.minutesShort(seconds[i])).font(.caption.weight(.semibold))
+                                // When it started, where there's room.
+                                if b.width >= 64, b.height >= 40, i < starts.count {
+                                    Text(PartTime.text(starts[i], calendar)).font(.caption2).opacity(0.8)
+                                }
+                            }
+                            .monospacedDigit().foregroundStyle(Color.white.opacity(0.92))
+                            .padding(.horizontal, 6).padding(.top, 4)
+                        }
+                    }
                     .frame(width: max(0, b.width), height: max(0, b.height))
                     .offset(x: b.minX, y: b.minY)
             }
@@ -450,5 +467,14 @@ private struct SittingList: View {
         parts.append(TodayTimeline.minutes(v.seconds))
         if v.pages > 0 { parts.append("\(v.pages) \(v.pages == 1 ? "page" : "pages")") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// "11:32am"
+enum PartTime {
+    static func text(_ d: Date, _ c: Calendar) -> String {
+        let f = DateFormatter(); f.calendar = c; f.timeZone = c.timeZone; f.dateFormat = "h:mma"
+        f.amSymbol = "am"; f.pmSymbol = "pm"
+        return f.string(from: d)
     }
 }
