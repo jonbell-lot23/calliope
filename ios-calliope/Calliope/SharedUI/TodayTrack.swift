@@ -9,6 +9,8 @@ struct TodayTrack: View {
     /// Days back from today: 0 today, 1 yesterday.
     var daysBack = 0
     var muted = false
+    /// Hover or tap a visit for its details. Off where the visits are already listed (a day's details).
+    var interactive = true
     @State private var width: CGFloat = 0
     @State private var selected: Int?
     @State private var pulse = false
@@ -43,9 +45,9 @@ struct TodayTrack: View {
                             }
                             .offset(x: f.x)
                             .contentShape(Rectangle().inset(by: -6))
-                            .onTapGesture { selected = selected == i ? nil : i }
+                            .onTapGesture { if interactive { selected = selected == i ? nil : i } }
                             #if os(macOS)
-                            .onHover { selected = $0 ? i : (selected == i ? nil : selected) }
+                            .onHover { h in if interactive { selected = h ? i : (selected == i ? nil : selected) } }
                             #endif
                     }
                     // Now.
@@ -278,8 +280,9 @@ struct DayDetail: View {
                     } else {
                         DayBlocks(sessions: sessions, calendar: calendar, daysBack: daysBack, reference: max(total, 1),
                                   title: title, caption: false)
-                        // The track's own line gives the count, minutes and longest; tap a visit there for it alone.
-                        TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack)
+                        // The track's line gives the count, minutes and longest; the visits are listed below, so the
+                        // track stays still (no hover or tap details).
+                        TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack, interactive: false)
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
                                 if i > 0 { Divider() }

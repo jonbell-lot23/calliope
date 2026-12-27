@@ -38,11 +38,3 @@ extension View {
         containerBackground(for: .widget) { Palette.paper }
     }
 }
-
-/// "+1.2m vs last week", or nothing when there's no last week to compare with.
-func deltaText(_ now: Double?, _ before: Double?) -> String? {
-    guard let now, let before else { return nil }
-    let d = now - before
-    if abs(d) < 0.05 { return "same as last week" }
-    return (d > 0 ? "+" : "−") + SittingFormat.short(abs(d)) + " vs last week"
-}
