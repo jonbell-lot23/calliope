@@ -59,56 +59,24 @@ struct ReaderView: View {
         .overlay(alignment: .bottomTrailing) {
             if !session.isLoading, session.state.mode == .read { SessionRingView().padding(.trailing, 18).padding(.bottom, 14) }
         }
-        // Reading: nothing on screen. A tap on the page eases in "Menu" at the top right (not a toolbar item,
-        // which keeps a glass circle even when empty); another tap, scrolling or a few seconds puts it away.
-        // In Listen a tap on the text means something else, so the button stays.
-        .overlay(alignment: .topTrailing) {
-            if !chrome.revealed {
-                ChromePeekButton(visible: chrome.peeking || session.state.mode != .read || !session.hasText)
-                    .padding(.top, 6).padding(.trailing, 16)
+        // Reading: nothing on screen. A tap on the page brings in one round glass button at the top right;
+        // tapping it, the top controls flow out of it across the top (Liquid Glass morph on iOS 26), and they
+        // swoop back into it when put away. The bar's height never changes, so the text never moves.
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            menuBar.frame(height: 48).padding(.horizontal, 14).background(Theme.paper)
+        }
+        .onAppear {
+            chrome.hide()
+            #if DEBUG
+            // Screenshots: CALLIOPE_CHROME=peek|menu shows the round button or the open menu.
+            switch ProcessInfo.processInfo.environment["CALLIOPE_CHROME"] {
+            case "peek": chrome.peek(for: 600)
+            case "menu": chrome.reveal()
+            default: break
             }
+            #endif
         }
-        .navigationTitle(chrome.revealed ? session.book.title : "")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(!chrome.revealed)
-        .onAppear { chrome.hide() }
-        .toolbar {
-            if chrome.revealed { ToolbarItem(placement: .principal) { modePicker } }
-            if chrome.revealed { ToolbarItemGroup(placement: .primaryAction) {
-                if textSizable, hSize == .regular {
-                    Button { sizingText = true } label: { Label("Text size", systemImage: "textformat.size") }
-                        .popover(isPresented: $sizingText) {
-                            TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
-                        }
-                }
-                Button { showingContents = true } label: { Label("Contents", systemImage: "list.bullet") }
-                    .disabled(session.isLoading || session.loadError != nil || !session.hasText)
-                Button { searching = true } label: { Label("Search", systemImage: "magnifyingglass") }
-                    .disabled(session.isLoading || session.loadError != nil)
-                Menu {
-                    if textSizable, hSize != .regular {
-                        Button { sizingTextFromMenu = true } label: { Label("Text Size", systemImage: "textformat.size") }
-                    }
-                    Label(session.quality.label, systemImage: session.quality.isMapped ? "checkmark.seal" : "waveform.badge.exclamationmark")
-                    ForEach(session.alignmentWarnings, id: \.self) { Text($0) }
-                    if session.correction.offset != 0 {
-                        Button { session.resetCorrection() } label: {
-                            Label("Reset sync correction (\(String(format: "%+.1f s", session.correction.offset)))", systemImage: "arrow.uturn.backward")
-                        }
-                    }
-                    if session.flow?.isEmpty == false {
-                        Toggle(isOn: $showOriginal) { Label("Show original pages", systemImage: "doc.richtext") }
-                    }
-                    Toggle(isOn: $sessionRing) { Label("Session Ring", systemImage: "circle.dashed") }
-                    Button { showingDetails = true } label: { Label("Details", systemImage: "info.circle") }
-                } label: { Label("More", systemImage: "ellipsis.circle") }
-                .popover(isPresented: $sizingTextFromMenu) {
-                    TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
-                }
-            } }
-        }
-        .animation(ReaderChrome.animation, value: chrome.revealed)
-        .toolbarBackground(Theme.paper, for: .navigationBar)
         .sheet(isPresented: $searching) { SearchView(session: session) }
         .sheet(isPresented: $showingContents) { ChapterSheet(session: session) }
         // Two modes on the phone too: anything that asks for Both (Play in Read, Listen here, an older save)
@@ -131,6 +99,85 @@ struct ReaderView: View {
         .alert("Audio problem", isPresented: Binding(get: { session.player.error != nil }, set: { if !$0 { session.player.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(session.player.error ?? "") }
+    }
+
+    @Namespace private var glassSpace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The round button the menu grows from (and goes back into).
+    private var showCircle: Bool {
+        !chrome.revealed && (chrome.peeking || session.state.mode != .read || !session.hasText)
+    }
+
+    @ViewBuilder private var menuBar: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: 12) { menuRow(glass: true) }
+        } else {
+            menuRow(glass: false)
+        }
+    }
+
+    private func menuRow(glass: Bool) -> some View {
+        HStack(spacing: 10) {
+            if chrome.revealed {
+                modePicker.padding(.horizontal, 8).frame(height: 40)
+                    .modifier(GlassShape(glass: glass, id: "mode", space: glassSpace, capsule: true))
+                Spacer(minLength: 0)
+                roundButton("list.bullet", "Contents", glass: glass, id: "contents") { showingContents = true }
+                    .disabled(session.isLoading || session.loadError != nil || !session.hasText)
+                roundButton("magnifyingglass", "Search", glass: glass, id: "search") { searching = true }
+                    .disabled(session.isLoading || session.loadError != nil)
+                moreMenu.modifier(GlassShape(glass: glass, id: "more", space: glassSpace, capsule: false))
+                // The circle you tapped becomes the way back.
+                roundButton("xmark", "Close menu", glass: glass, id: "menu") { chrome.hide() }
+            } else if showCircle {
+                Spacer(minLength: 0)
+                roundButton("ellipsis", "Menu", glass: glass, id: "menu") { chrome.reveal() }
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.82), value: chrome.revealed)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : ReaderChrome.buttonSpring, value: showCircle)
+    }
+
+    private func roundButton(_ symbol: String, _ label: String, glass: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).frame(width: 40, height: 40)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.primary)
+        .modifier(GlassShape(glass: glass, id: id, space: glassSpace, capsule: false))
+        .accessibilityLabel(label)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if textSizable {
+                Button { sizingTextFromMenu = true } label: { Label("Text Size", systemImage: "textformat.size") }
+            }
+            Label(session.quality.label, systemImage: session.quality.isMapped ? "checkmark.seal" : "waveform.badge.exclamationmark")
+            ForEach(session.alignmentWarnings, id: \.self) { Text($0) }
+            if session.correction.offset != 0 {
+                Button { session.resetCorrection() } label: {
+                    Label("Reset sync correction (\(String(format: "%+.1f s", session.correction.offset)))", systemImage: "arrow.uturn.backward")
+                }
+            }
+            if session.flow?.isEmpty == false {
+                Toggle(isOn: $showOriginal) { Label("Show original pages", systemImage: "doc.richtext") }
+            }
+            Toggle(isOn: $sessionRing) { Label("Session Ring", systemImage: "circle.dashed") }
+            Button { showingDetails = true } label: { Label("Details", systemImage: "info.circle") }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 40, height: 40)
+                .contentShape(Circle())
+        }
+        .menuIndicator(.hidden)
+        .foregroundStyle(.primary)
+        .accessibilityLabel("More")
+        .popover(isPresented: $sizingTextFromMenu) {
+            TextSizeControl(scale: $textScale).presentationCompactAdaptation(.popover)
+        }
     }
 
     private var modePicker: some View {
@@ -290,6 +337,31 @@ struct ListenView: View {
             }
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Liquid Glass where there is iOS 26 (shapes that morph into one another, sharing an id space), a material
+/// circle or capsule with the same motion before it.
+private struct GlassShape: ViewModifier {
+    let glass: Bool
+    let id: String
+    let space: Namespace.ID
+    let capsule: Bool
+
+    func body(content: Content) -> some View {
+        if glass, #available(iOS 26, *) {
+            if capsule {
+                content.glassEffect(.regular.interactive(), in: Capsule()).glassEffectID(id, in: space)
+            } else {
+                content.glassEffect(.regular.interactive(), in: Circle()).glassEffectID(id, in: space)
+            }
+        } else {
+            Group {
+                if capsule { content.background(.ultraThinMaterial, in: Capsule()) }
+                else { content.background(.ultraThinMaterial, in: Circle()) }
+            }
+            .matchedGeometryEffect(id: id, in: space)
         }
     }
 }
