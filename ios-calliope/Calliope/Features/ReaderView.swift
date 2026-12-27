@@ -36,9 +36,10 @@ struct ReaderView: View {
             } else if !session.hasText {
                 ListenView(session: session, textScale: textScale)
             } else if let flow = session.flow, !flow.isEmpty, !showOriginal {
-                FlowReaderView(session: session, textScale: textScale).ignoresSafeArea(edges: .bottom)
+                // Edge to edge: the text scrolls up under the status bar to the very top (it starts below it).
+                FlowReaderView(session: session, textScale: textScale).ignoresSafeArea(edges: [.top, .bottom])
             } else if session.doc != nil {
-                PDFReaderView(session: session).ignoresSafeArea(edges: .bottom)
+                PDFReaderView(session: session).ignoresSafeArea(edges: [.top, .bottom])
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -63,8 +64,10 @@ struct ReaderView: View {
         // tapping it, the top controls flow out of it across the top (Liquid Glass morph on iOS 26), and they
         // swoop back into it when put away. The bar's height never changes, so the text never moves.
         .toolbar(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            menuBar.frame(height: 48).padding(.horizontal, 14).background(Theme.paper)
+        // The menu floats over the text in the top-right corner, just under the status bar; no band is kept
+        // for it, so opening or closing it never moves the text.
+        .overlay(alignment: .top) {
+            menuBar.frame(height: 44).padding(.horizontal, 12).padding(.top, 2)
         }
         .onAppear {
             chrome.hide()
