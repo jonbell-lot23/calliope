@@ -69,17 +69,12 @@ final class AppModel {
                 if let m = r.finish { s.finish = m }
                 store.setState(s, immediately: false, touch: false)
             }
+            // Follow the other device quietly: a newer place further on is taken with no badge or prompt. Never
+            // under someone mid-read (or listening): it waits for the next time Calliope comes to the front.
             if let a = r.adopt {
-                if session?.book.id == id, session?.state.wantsPlay == true {
-                    syncOffers[id] = OutsidePlace(source: seen[id]?.source ?? "your other device", state: a, fraction: 0)
-                } else {
-                    adoptPlace(a)
-                    syncOffers[id] = nil
-                    if let b = store.book(id) { syncNote = "Picked up \(b.title) where you left off on \(seen[id]?.source ?? "your other device")." }
-                }
-            } else if let o = r.offer {
-                syncOffers[id] = o
+                if readingNow(id) { pendingPlaces[id] = a } else { followQuietly(a) }
             }
+            syncOffers[id] = nil
         }
     }
 
@@ -167,6 +162,40 @@ final class AppModel {
 
     /// Moves a book to a place from elsewhere (reading place, narrator, mode, speed), keeping this device's
     /// sync correction and recent places. An open copy is reopened so it can't save over it.
+    /// Places from the other device waiting for the next activation (this book was being read when they came).
+    var pendingPlaces: [UUID: ReadingState] = [:]
+    /// Where each book was before a quiet move to the other device's place, for "Back to where I was".
+    var placeBeforeSync: [UUID: ReadingState] = [:]
+
+    /// This book is open and being read or listened to right now.
+    func readingNow(_ id: UUID) -> Bool {
+        guard let s = session, s.book.id == id else { return false }
+        if s.state.wantsPlay { return true }
+        // Just opened or brought to the front: not mid-read yet, so the other device's place can be taken.
+        guard appActive, Date().timeIntervalSince(activatedAt) > 10 else { return false }
+        return Date().timeIntervalSince(store.state(for: id).updatedAt) < 120
+    }
+    private var appActive = true
+    private var activatedAt = Date()
+
+    func followQuietly(_ place: ReadingState) {
+        placeBeforeSync[place.bookID] = store.state(for: place.bookID)
+        adoptPlace(place)
+    }
+
+    /// Calliope came to the front: take any place that waited.
+    func applyPendingPlaces() {
+        let waiting = pendingPlaces
+        pendingPlaces = [:]
+        for (_, p) in waiting { followQuietly(p) }
+    }
+
+    /// Back to where this device was before the last quiet move.
+    func backToBeforeSync(_ id: UUID) {
+        guard let before = placeBeforeSync.removeValue(forKey: id) else { return }
+        adoptPlace(before)
+    }
+
     func adoptPlace(_ place: ReadingState) {
         let id = place.bookID
         var s = store.state(for: id)
@@ -431,7 +460,10 @@ final class AppModel {
     }
 
     func sceneChanged(_ phase: ScenePhase) {
+        appActive = phase == .active
         guard phase != .active else {
+            activatedAt = .now
+            applyPendingPlaces()
             readingPlan = ReadingPlan.load(from: ReadingPlan.fileURL(in: store.paths))
             Task { await importInbox() }
             cloud?.pull()

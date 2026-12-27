@@ -35,7 +35,6 @@ struct ReaderContent: View {
             } else {
                 page
                 VStack(spacing: 10) {
-                    SyncOfferBanner(bookID: session.book.id)
                     if session.state.preview != nil { PreviewBar(session: session) }
                 }
                 .padding(.horizontal, 20)

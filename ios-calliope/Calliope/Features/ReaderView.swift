@@ -44,7 +44,6 @@ struct ReaderView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
-                SyncOfferBanner(bookID: session.book.id)
                 if session.state.preview != nil {
                     PreviewCard(session: session)
                         .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
@@ -179,6 +178,9 @@ struct ReaderView: View {
                 Toggle(isOn: $showOriginal) { Label("Show original pages", systemImage: "doc.richtext") }
             }
             Toggle(isOn: $sessionRing) { Label("Session Ring", systemImage: "circle.dashed") }
+            if model.placeBeforeSync[session.book.id] != nil {
+                Button { model.backToBeforeSync(session.book.id) } label: { Label("Back to where I was", systemImage: "arrow.uturn.backward") }
+            }
             Button { showingDetails = true } label: { Label("Details", systemImage: "info.circle") }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 40, height: 40)

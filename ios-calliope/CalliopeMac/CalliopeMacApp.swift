@@ -100,6 +100,9 @@ struct CalliopeCommands: Commands {
             Button("Next Section") { ui.move(1) }
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(ui.section.moved(1) == nil)
+            Divider()
+            Button("Back to Where I Was on This Mac") { if let id = session?.book.id { model.backToBeforeSync(id) } }
+                .disabled(session.map { model.placeBeforeSync[$0.book.id] == nil } ?? true)
         }
         CommandGroup(before: .sidebar) {
             Button("Get Places from iPhone") {

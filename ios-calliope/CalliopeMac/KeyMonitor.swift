@@ -22,8 +22,10 @@ final class KeyMonitor {
         // ⌘Z in the book, right after a jump from Contents or search: back to where you were.
         if mods == .command, e.charactersIgnoringModifiers == "z", !ui.showingPage,
            !((NSApp.keyWindow?.firstResponder as? NSText)?.isEditable ?? false),
-           let s = model.session, s.backPlace != nil {
-            s.goBack(); return true
+           let s = model.session, s.backPlace != nil || model.placeBeforeSync[s.book.id] != nil {
+            // Once, right after a jump or a quiet move to the other device's place.
+            if s.backPlace != nil { s.goBack() } else { model.backToBeforeSync(s.book.id) }
+            return true
         }
         guard mods.isEmpty else { return false }
         // Leave typing, sheets and menus alone.
