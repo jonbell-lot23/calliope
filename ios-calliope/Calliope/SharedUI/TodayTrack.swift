@@ -290,8 +290,8 @@ struct DayDetail: View {
                         // Then the four parts of the day, each a bar that fills in where you read.
                         VStack(alignment: .leading, spacing: 16) {
                             ForEach(DayPart.allCases, id: \.self) { p in
-                                PartBar(part: p, range: p.range(on: day, calendar: calendar),
-                                        visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p })
+                                PartBar(part: p, visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p },
+                                        calendar: calendar)
                             }
                         }
                         if Self.showSittings {
@@ -335,11 +335,12 @@ private struct FragmentMap: View {
     }
 }
 
-/// One part of the day as a bar across its hours, filled where you read. Square corners; nothing to tap.
+/// One part of the day as a bar from when you started reading in it to when you stopped, with those times at
+/// its ends, filled where you read and a thin divider at each hour inside. Square corners; nothing to tap.
 private struct PartBar: View {
     let part: DayPart
-    let range: ClosedRange<Date>
     let visits: [TodayTimeline.Visit]
+    let calendar: Calendar
     @State private var width: CGFloat = 0
 
     var body: some View {
@@ -347,29 +348,53 @@ private struct PartBar: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(part.name).font(.system(.subheadline, design: .serif).weight(.semibold))
-                Text(part.hours).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text(visits.isEmpty ? "—" : TodayTimeline.minutesShort(total))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Color.primary.opacity(0.07))
-                ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
-                    let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
-                    Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
+            if let first = visits.map(\.start).min(), let last = visits.map(\.end).max() {
+                let range = first...max(last, first.addingTimeInterval(60))
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Color.primary.opacity(0.07))
+                    ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
+                        let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
+                        Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
+                    }
+                    // A thin divider at each hour that falls inside the stretch.
+                    ForEach(Array(Self.hours(in: range, calendar: calendar).enumerated()), id: \.offset) { _, h in
+                        Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)
+                            .offset(x: TodayTimeline.x(h, in: range, width: width) - 0.5)
+                    }
                 }
-                // A thin divider at each hour inside the part.
-                let hours = part.span.to - part.span.from
-                ForEach(1..<max(hours, 2), id: \.self) { h in
-                    Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)
-                        .offset(x: width * CGFloat(h) / CGFloat(hours) - 0.5)
+                .frame(height: 22)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                HStack {
+                    Text(Self.time(range.lowerBound, calendar))
+                    Spacer()
+                    Text(visits.contains(where: \.live) ? "now" : Self.time(last, calendar))
                 }
+                .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            } else {
+                Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 2)
             }
-            .frame(height: 22)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(part.name): " + (visits.isEmpty ? "no reading" : TodayTimeline.minutes(total)))
+    }
+
+    /// Whole hours strictly inside the range.
+    static func hours(in r: ClosedRange<Date>, calendar c: Calendar) -> [Date] {
+        guard var h = c.dateInterval(of: .hour, for: r.lowerBound)?.end else { return [] }
+        var out: [Date] = []
+        while h < r.upperBound { out.append(h); h = h.addingTimeInterval(3600) }
+        return out
+    }
+
+    /// "6:19am"
+    static func time(_ d: Date, _ c: Calendar) -> String {
+        let f = DateFormatter(); f.calendar = c; f.timeZone = c.timeZone; f.dateFormat = "h:mma"
+        f.amSymbol = "am"; f.pmSymbol = "pm"
+        return f.string(from: d)
     }
 }
 
