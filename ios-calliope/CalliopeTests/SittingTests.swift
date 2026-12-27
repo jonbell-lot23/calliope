@@ -96,3 +96,17 @@ final class FragmentDayTests: XCTestCase {
         XCTAssertEqual(snap.bestDayMinutes, 30)
     }
 }
+
+final class DayPartTests: XCTestCase {
+    func testPartsByClock() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ h: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: h, minute: 30))! }
+        XCTAssertEqual(DayPart.of(at(6), calendar: cal), .morning)
+        XCTAssertEqual(DayPart.of(at(12), calendar: cal), .afternoon)
+        XCTAssertEqual(DayPart.of(at(18), calendar: cal), .evening)
+        XCTAssertEqual(DayPart.of(at(22), calendar: cal), .night)
+        XCTAssertEqual(DayPart.of(at(2), calendar: cal), .night)
+        XCTAssertEqual(DayPart.of(at(3), calendar: cal), .morning)
+    }
+}

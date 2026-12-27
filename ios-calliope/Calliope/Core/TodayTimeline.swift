@@ -132,3 +132,43 @@ enum ReadingSpan {
         return max(1, min(n, fitting))
     }
 }
+
+/// The four parts of a reading day, by the clock: morning 3am–noon, afternoon noon–5pm, evening 5–9pm, and
+/// night 9pm–3am (night runs past midnight to 3am, as a reading day does).
+enum DayPart: Int, CaseIterable, Sendable {
+    case morning, afternoon, evening, night
+
+    static func of(_ d: Date, calendar c: Calendar) -> DayPart {
+        switch c.component(.hour, from: d) {
+        case 3..<12: .morning
+        case 12..<17: .afternoon
+        case 17..<21: .evening
+        default: .night
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .morning: "Morning"
+        case .afternoon: "Afternoon"
+        case .evening: "Evening"
+        case .night: "Night"
+        }
+    }
+
+    /// "3am–noon", for the part's heading.
+    var hours: String {
+        switch self {
+        case .morning: "3am–noon"
+        case .afternoon: "noon–5pm"
+        case .evening: "5–9pm"
+        case .night: "9pm–3am"
+        }
+    }
+
+    /// A day's visits by part, in day order; parts with no reading are left out.
+    static func split(_ visits: [TodayTimeline.Visit], calendar c: Calendar) -> [(part: DayPart, visits: [TodayTimeline.Visit])] {
+        let groups = Dictionary(grouping: visits) { of($0.start, calendar: c) }
+        return allCases.compactMap { p in groups[p].map { (p, $0.sorted { $0.start < $1.start }) } }
+    }
+}

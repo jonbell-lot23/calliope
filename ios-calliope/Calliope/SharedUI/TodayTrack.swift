@@ -27,7 +27,7 @@ struct TodayTrack: View {
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                     .lineLimit(2).frame(minHeight: 20, alignment: .leading)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.07)).frame(height: 16)
+                    Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 16)
                     // Hour ticks.
                     ForEach(Array(TodayTimeline.labels(in: range, calendar: calendar).enumerated()), id: \.offset) { _, l in
                         Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 16)
@@ -35,11 +35,11 @@ struct TodayTrack: View {
                     }
                     ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
                         let f = TodayTimeline.frame(v, in: range, width: width)
-                        Capsule().fill(Theme.accent.opacity((selected == nil || selected == i ? 1 : 0.45) * (muted ? 0.6 : 1)))
+                        Rectangle().fill(Theme.accent.opacity((selected == nil || selected == i ? 1 : 0.45) * (muted ? 0.6 : 1)))
                             .frame(width: f.width, height: 16)
                             .overlay(alignment: .trailing) {
                                 if v.live {
-                                    Circle().fill(Theme.accent).frame(width: 16, height: 16)
+                                    Rectangle().fill(Theme.accent).frame(width: 16, height: 16)
                                         .scaleEffect(pulse ? 1.8 : 1).opacity(pulse ? 0 : 0.5)
                                 }
                             }
@@ -270,27 +270,27 @@ struct DayDetail: View {
     var body: some View {
         let day = calendar.date(byAdding: .day, value: -daysBack, to: .now) ?? .now
         let visits = TodayTimeline.visits(sessions, day: day, calendar: calendar)
-        let total = visits.reduce(0) { $0 + $1.seconds } / 60
+        let parts = DayPart.split(visits, calendar: calendar)
+        let books = visits.reduce(into: [String]()) { a, v in for b in v.books where !a.contains(b) { a.append(b) } }
+        // Usually one book a day: name it once, and only in the rows when the day had more than one.
+        let oneBook = books.count <= 1
+        let biggest = parts.map { $0.visits.reduce(0) { $0 + $1.seconds } }.max() ?? 0
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 32) {
                     if visits.isEmpty {
                         Text(TodayTimeline.summary(visits, today: daysBack == 0))
                             .font(.callout).foregroundStyle(.secondary)
                     } else {
-                        DayBlocks(sessions: sessions, calendar: calendar, daysBack: daysBack, reference: max(total, 1),
-                                  title: title, caption: false)
-                        // The track's line gives the count, minutes and longest; the visits are listed below, so the
-                        // track stays still (no hover or tap details).
-                        TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack, interactive: false)
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
-                                if i > 0 { Divider() }
-                                Text(TodayTimeline.detail(v, calendar: calendar))
-                                    .font(.callout).monospacedDigit()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, 10)
+                        VStack(alignment: .leading, spacing: 18) {
+                            if oneBook, let b = books.first {
+                                Text(b).font(.system(.title3, design: .serif)).italic()
                             }
+                            // The whole day on one still track; the parts below list every sitting.
+                            TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack, interactive: false)
+                        }
+                        ForEach(parts, id: \.part) { p in
+                            PartSection(part: p.part, visits: p.visits, reference: biggest, showBooks: !oneBook, calendar: calendar)
                         }
                     }
                 }
@@ -304,5 +304,67 @@ struct DayDetail: View {
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 560)
         #endif
+    }
+}
+
+/// One part of the day: its name and hours, its sittings as square blocks (area is minutes, on one scale for
+/// the whole day, so a short part is a low box), then each sitting on its own line.
+private struct PartSection: View {
+    let part: DayPart
+    let visits: [TodayTimeline.Visit]
+    /// Seconds that fill the full box: the day's biggest part.
+    let reference: Double
+    let showBooks: Bool
+    let calendar: Calendar
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let total = visits.reduce(0) { $0 + $1.seconds }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(part.name).font(.system(.title3, design: .serif).weight(.semibold))
+                Text(part.hours).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(visits.count) · \(TodayTimeline.minutesShort(total))")
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            }
+            blocks(total: total)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
+                    if i > 0 { Divider() }
+                    Text(row(v)).font(.callout).monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 9)
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    @ViewBuilder private func blocks(total: Double) -> some View {
+        let full = CGSize(width: width, height: min(160, max(60, width * 0.45)))
+        let box = Treemap.dayBox(total: total, reference: max(reference, total, 1), full: full)
+        let rects = Treemap.layout(visits.map { max(12, $0.seconds) }, in: CGRect(origin: .zero, size: box))
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(rects.enumerated()), id: \.offset) { _, r in
+                let b = r.insetBy(dx: 1, dy: 1)
+                Rectangle().fill(Theme.accent)
+                    .frame(width: max(0, b.width), height: max(0, b.height))
+                    .offset(x: b.minX, y: b.minY)
+            }
+        }
+        .frame(width: box.width, height: box.height, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+
+    /// "6:19–6:26 · 6 min · 8 pages · iPhone", with the book only on a day of several.
+    private func row(_ v: TodayTimeline.Visit) -> String {
+        let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "h:mm"
+        var parts = ["\(f.string(from: v.start))–\(v.live ? "now" : f.string(from: v.end))"]
+        if showBooks, !v.books.isEmpty { parts.append(v.books.joined(separator: ", ")) }
+        parts.append(TodayTimeline.minutes(v.seconds))
+        if v.pages > 0 { parts.append("\(v.pages) \(v.pages == 1 ? "page" : "pages")") }
+        parts.append(v.devices.map { $0 == .mac ? "Mac" : "iPhone" }.joined(separator: " + "))
+        return parts.joined(separator: " · ")
     }
 }
