@@ -357,14 +357,13 @@ private struct PartSection: View {
         .accessibilityHidden(true)
     }
 
-    /// "6:19–6:26 · 6 min · 8 pages · iPhone", with the book only on a day of several.
+    /// "6:19–6:26 · 6 min · 8 pages", with the book only on a day of several. Which device doesn't matter.
     private func row(_ v: TodayTimeline.Visit) -> String {
         let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "h:mm"
         var parts = ["\(f.string(from: v.start))–\(v.live ? "now" : f.string(from: v.end))"]
         if showBooks, !v.books.isEmpty { parts.append(v.books.joined(separator: ", ")) }
         parts.append(TodayTimeline.minutes(v.seconds))
         if v.pages > 0 { parts.append("\(v.pages) \(v.pages == 1 ? "page" : "pages")") }
-        parts.append(v.devices.map { $0 == .mac ? "Mac" : "iPhone" }.joined(separator: " + "))
         return parts.joined(separator: " · ")
     }
 }
