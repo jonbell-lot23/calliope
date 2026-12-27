@@ -53,12 +53,17 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         UIFileSharingEnabled: true
         CFBundleDisplayName: Calliope
+        # calliope://day/2026-12-27 opens that day's details (the fragments widget links here).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.lot23.calliope
+            CFBundleURLSchemes: [calliope]
   CalliopeWidgets:
     type: app-extension
     platform: iOS
     sources:
       - path: CalliopeWidgets
       - path: Calliope/Core/Sittings.swift
+      - path: Calliope/Core/Treemap.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.widgets
@@ -82,6 +87,7 @@ targets:
     sources:
       - path: CalliopeWidgets
       - path: Calliope/Core/Sittings.swift
+      - path: Calliope/Core/Treemap.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.mac.widgets

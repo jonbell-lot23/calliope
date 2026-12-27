@@ -9,6 +9,7 @@ struct CalliopeWidgets: WidgetBundle {
         NextSittingWidget()
         SittingTrendWidget()
         SittingShapeWidget()
+        FragmentsWidget()
     }
 }
 

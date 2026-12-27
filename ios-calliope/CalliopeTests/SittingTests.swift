@@ -73,3 +73,26 @@ final class SittingTests: XCTestCase {
         XCTAssertEqual(SittingFormat.number(75), "1:15")
     }
 }
+
+final class FragmentDayTests: XCTestCase {
+    func testTodayAndYesterdayFragments() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)   // a moment inside "today"
+        func session(_ offsetHours: Double, _ minutes: Double) -> ReadingSession {
+            let start = now.addingTimeInterval(offsetHours * 3600)
+            var s = ReadingSession(id: UUID(), bookID: UUID(), bookTitle: "B", device: .iphone, mode: .read, start: start,
+                                   end: start.addingTimeInterval(minutes * 60), timeZone: "UTC")
+            s.activeSeconds = minutes * 60
+            return s
+        }
+        let todayStart = TodayTimeline.bounds(now, calendar: cal).lowerBound
+        let hoursIn = now.timeIntervalSince(todayStart) / 3600
+        let sessions = [session(-hoursIn + 0.5, 10), session(-hoursIn + 1, 5), session(-hoursIn - 2, 30)]
+        let snap = SittingSnapshot(updated: now, sittings: []).withFragments(sessions, now: now, calendar: cal)
+        XCTAssertEqual(snap.fragments(at: now)?.seconds, [600, 300])
+        XCTAssertEqual(snap.fragments(at: now)?.key, ReadingDay.key(now, calendar: cal))
+        XCTAssertEqual(snap.days?.first?.seconds, [1800])
+        XCTAssertEqual(snap.bestDayMinutes, 30)
+    }
+}

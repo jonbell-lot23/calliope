@@ -46,6 +46,12 @@ struct PhoneRoot: View {
                let s = AppSection.allCases.first(where: { $0.title.lowercased() == t }) { strip.jump(s) }
             #endif
         }
+        // calliope://day/2026-12-27 (the fragments widget): that day's details, in Activity.
+        .onOpenURL { url in
+            guard url.scheme == "calliope", url.host == "day" else { return }
+            strip.jump(.activity)
+            DayLink.shared.requested = url.lastPathComponent == "today" ? Streaks.key(ReadingDay.day(of: .now, calendar: ActivityView.calendar), calendar: ActivityView.calendar) : url.lastPathComponent
+        }
         .onChange(of: route) { _, r in if restored { r.save() } }
         .onChange(of: phase) { _, _ in if restored { route.save() } }
     }

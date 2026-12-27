@@ -37,6 +37,25 @@ extension SittingSnapshot {
 
 /// Keeps the widgets' snapshot current: rebuilt from every device's sessions a moment after they change, and
 /// the widgets told to redraw only when the sittings actually changed.
+extension SittingSnapshot {
+    /// Adds today's and yesterday's fragments and the best recent day, from the same visits Activity draws.
+    func withFragments(_ sessions: [ReadingSession], now: Date = Date(), calendar: Calendar) -> SittingSnapshot {
+        var s = self
+        func day(_ back: Int) -> (FragmentDay, Double) {
+            // An instant inside the day (as Activity does): the bounds and key work out the reading day from it.
+            let d = calendar.date(byAdding: .day, value: -back, to: now) ?? now
+            let b = TodayTimeline.bounds(d, calendar: calendar)
+            let v = TodayTimeline.visits(sessions, day: d, now: now, calendar: calendar)
+            let f = FragmentDay(key: ReadingDay.key(d, calendar: calendar), start: b.lowerBound, end: b.upperBound,
+                                seconds: v.map(\.seconds))
+            return (f, f.total / 60)
+        }
+        s.days = [day(1).0, day(0).0]
+        s.bestDayMinutes = (0..<30).map { day($0).1 }.max()
+        return s
+    }
+}
+
 @MainActor
 enum SittingShare {
     private static var pending: Task<Void, Never>?
@@ -50,7 +69,10 @@ enum SittingShare {
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }
             let all = sessions()
-            let changed = await Task.detached(priority: .utility) { SittingFile.save(SittingSnapshot.build(all)) }.value
+            let cal = ActivityView.calendar
+            let changed = await Task.detached(priority: .utility) {
+                SittingFile.save(SittingSnapshot.build(all).withFragments(all, calendar: cal))
+            }.value
             if changed { WidgetCenter.shared.reloadAllTimelines() }
         }
     }

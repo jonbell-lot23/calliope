@@ -81,6 +81,10 @@ struct DayBlocks: View {
     /// Minutes that fill the whole box (your best day).
     var reference: Double
     var title: String
+    /// Tapping the day opens its details.
+    var onOpen: (() -> Void)?
+    /// The day's name and count under the blocks (off where the page already says them).
+    var caption = true
     @State private var width: CGFloat = 0
 
     struct Plan {
@@ -115,14 +119,19 @@ struct DayBlocks: View {
         VStack(alignment: .leading, spacing: 8) {
             // Boxes sit on a shared baseline, like bars.
             blocks(p).frame(height: boxHeight(width), alignment: .bottomLeading)
-            Text(title).font(.system(.subheadline, design: .serif).weight(.semibold)).lineLimit(1)
-            Text(line(p)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                .lineLimit(3).frame(minHeight: 16, alignment: .topLeading)
+            if caption {
+                Text(title).font(.system(.subheadline, design: .serif).weight(.semibold)).lineLimit(1)
+                Text(line(p)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .lineLimit(3).frame(minHeight: 16, alignment: .topLeading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(Rectangle())
+        .onTapGesture { onOpen?() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title + ": " + TodayTimeline.summary(p.visits, today: false))
+        .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
     }
 
     private func line(_ p: Plan) -> String {
@@ -181,6 +190,9 @@ struct RecentDays: View {
     var gutter: CGFloat = 24
     static let days = 5
     @State private var back = 0
+    @State private var opened: OpenedDay?
+
+    struct OpenedDay: Identifiable { let back: Int; var id: Int { back } }
 
     var body: some View {
         let offsets = (0..<Self.days).map { back + Self.days - 1 - $0 }   // oldest left, today right
@@ -202,7 +214,8 @@ struct RecentDays: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gutter, alignment: .bottom), count: sideBySide ? Self.days : 3),
                       alignment: .leading, spacing: gutter) {
                 ForEach(offsets, id: \.self) { n in
-                    DayBlocks(sessions: sessions, calendar: calendar, daysBack: n, reference: scale, title: name(n)).id("d\(n)")
+                    DayBlocks(sessions: sessions, calendar: calendar, daysBack: n, reference: scale, title: name(n),
+                              onOpen: { opened = OpenedDay(back: n) }).id("d\(n)")
                 }
             }
         }
@@ -211,6 +224,17 @@ struct RecentDays: View {
             guard abs(v.translation.width) > abs(v.translation.height) * 2 else { return }
             withAnimation(.easeOut(duration: 0.2)) { back = v.translation.width > 0 ? back + Self.days : max(0, back - Self.days) }
         })
+        .sheet(item: $opened) { o in
+            DayDetail(sessions: sessions, calendar: calendar, daysBack: o.back, title: name(o.back))
+        }
+        // A day asked for from outside (the fragments widget).
+        .onChange(of: DayLink.shared.requested, initial: true) { _, key in
+            guard let key else { return }
+            DayLink.shared.requested = nil
+            let today = ReadingDay.day(of: .now, calendar: calendar)
+            let n = Streaks.date(key, calendar: calendar).flatMap { calendar.dateComponents([.day], from: $0, to: today).day } ?? 0
+            opened = OpenedDay(back: max(0, n))
+        }
     }
 
     /// Today, Yesterday, then "Mon 22".
@@ -223,5 +247,59 @@ struct RecentDays: View {
             let f = DateFormatter(); f.calendar = calendar; f.dateFormat = "EEE d"
             return f.string(from: d)
         }
+    }
+}
+
+/// A day to open, asked for by a link (calliope://day/2026-12-27) before Activity is on screen.
+@MainActor @Observable final class DayLink {
+    static let shared = DayLink()
+    var requested: String?
+}
+
+/// One reading day in full: its map of fragments, the day on a track (tap a visit there for its details), and
+/// every sitting listed with its time, book, minutes, pages and device.
+struct DayDetail: View {
+    let sessions: [ReadingSession]
+    var calendar: Calendar = .current
+    let daysBack: Int
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let day = calendar.date(byAdding: .day, value: -daysBack, to: .now) ?? .now
+        let visits = TodayTimeline.visits(sessions, day: day, calendar: calendar)
+        let total = visits.reduce(0) { $0 + $1.seconds } / 60
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    if visits.isEmpty {
+                        Text(TodayTimeline.summary(visits, today: daysBack == 0))
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        DayBlocks(sessions: sessions, calendar: calendar, daysBack: daysBack, reference: max(total, 1),
+                                  title: title, caption: false)
+                        // The track's own line gives the count, minutes and longest; tap a visit there for it alone.
+                        TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
+                                if i > 0 { Divider() }
+                                Text(TodayTimeline.detail(v, calendar: calendar))
+                                    .font(.callout).monospacedDigit()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 10)
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 640, alignment: .leading)
+            }
+            .background(Theme.paper)
+            .navigationTitle(title)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 560)
+        #endif
     }
 }

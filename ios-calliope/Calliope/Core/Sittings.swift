@@ -21,6 +21,11 @@ struct SittingSnapshot: Codable, Equatable, Sendable {
     var v = 1
     var updated: Date
     var sittings: [Sitting]
+    /// Today's and yesterday's fragments (the sittings of each reading day, as Activity draws them), so the
+    /// fragments widget turns over at the day boundary without the app.
+    var days: [FragmentDay]?
+    /// Minutes that fill a day's whole box: the best day of the last 30, so a short day looks short.
+    var bestDayMinutes: Double?
 
     /// Sittings shorter than this are a glance at the app, not reading.
     static let minimumSeconds: Double = 20
@@ -28,6 +33,23 @@ struct SittingSnapshot: Codable, Equatable, Sendable {
     static let joinGap: Double = 120
     /// How far back the snapshot reaches: sixteen weeks, for the trend.
     static let keepDays = 16 * 7
+}
+
+/// One reading day's fragments: each sitting's active seconds, in the order read.
+struct FragmentDay: Codable, Equatable, Sendable {
+    /// The reading day, "2026-12-27".
+    var key: String
+    /// Boundary to boundary (4am to 4am by default).
+    var start: Date
+    var end: Date
+    var seconds: [Double]
+
+    var total: Double { seconds.reduce(0, +) }
+}
+
+extension SittingSnapshot {
+    /// The day `now` falls in, if the snapshot holds it.
+    func fragments(at now: Date) -> FragmentDay? { days?.first { $0.start <= now && now < $0.end } }
 }
 
 /// The numbers the widgets show, for one choice of what counts.
@@ -152,7 +174,7 @@ enum SittingFile {
     @discardableResult
     static func save(_ s: SittingSnapshot) -> Bool {
         guard let url else { return false }
-        if let old = load(), old.sittings == s.sittings { return false }
+        if let old = load(), old.sittings == s.sittings, old.days == s.days, old.bestDayMinutes == s.bestDayMinutes { return false }
         do {
             try encoder.encode(s).write(to: url, options: .atomic)
             return true
