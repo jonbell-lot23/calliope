@@ -166,6 +166,24 @@ enum DayPart: Int, CaseIterable, Sendable {
         }
     }
 
+    /// The clock hours the part spans, from the start of its reading day's date (night runs to 27, 3am next day).
+    var span: (from: Int, to: Int) {
+        switch self {
+        case .morning: (3, 12)
+        case .afternoon: (12, 17)
+        case .evening: (17, 21)
+        case .night: (21, 27)
+        }
+    }
+
+    /// The part's stretch of time on the reading day `day` (any instant inside that day).
+    func range(on day: Date, calendar c: Calendar) -> ClosedRange<Date> {
+        let date = ReadingDay.day(of: day, calendar: c)
+        let a = c.date(byAdding: .hour, value: span.from, to: date) ?? date
+        let b = c.date(byAdding: .hour, value: span.to, to: date) ?? date
+        return a...b
+    }
+
     /// A day's visits by part, in day order; parts with no reading are left out.
     static func split(_ visits: [TodayTimeline.Visit], calendar c: Calendar) -> [(part: DayPart, visits: [TodayTimeline.Visit])] {
         let groups = Dictionary(grouping: visits) { of($0.start, calendar: c) }

@@ -267,30 +267,35 @@ struct DayDetail: View {
     let title: String
     @Environment(\.dismiss) private var dismiss
 
+    /// The list of every sitting under the parts. Written, hidden for now; flip to bring it back.
+    static var showSittings: Bool { false }
+
     var body: some View {
         let day = calendar.date(byAdding: .day, value: -daysBack, to: .now) ?? .now
         let visits = TodayTimeline.visits(sessions, day: day, calendar: calendar)
-        let parts = DayPart.split(visits, calendar: calendar)
         let books = visits.reduce(into: [String]()) { a, v in for b in v.books where !a.contains(b) { a.append(b) } }
         // Usually one book a day: name it once, and only in the rows when the day had more than one.
         let oneBook = books.count <= 1
-        let biggest = parts.map { $0.visits.reduce(0) { $0 + $1.seconds } }.max() ?? 0
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    if visits.isEmpty {
-                        Text(TodayTimeline.summary(visits, today: daysBack == 0))
-                            .font(.callout).foregroundStyle(.secondary)
-                    } else {
-                        VStack(alignment: .leading, spacing: 18) {
-                            if oneBook, let b = books.first {
-                                Text(b).font(.system(.title3, design: .serif)).italic()
+                VStack(alignment: .leading, spacing: 28) {
+                    if oneBook, let b = books.first {
+                        Text(b).font(.system(.title3, design: .serif)).italic()
+                    }
+                    Text(TodayTimeline.summary(visits, today: daysBack == 0))
+                        .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    if !visits.isEmpty {
+                        // The whole day as one map of fragments, always.
+                        FragmentMap(seconds: visits.map(\.seconds))
+                        // Then the four parts of the day, each a bar that fills in where you read.
+                        VStack(alignment: .leading, spacing: 16) {
+                            ForEach(DayPart.allCases, id: \.self) { p in
+                                PartBar(part: p, range: p.range(on: day, calendar: calendar),
+                                        visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p })
                             }
-                            // The whole day on one still track; the parts below list every sitting.
-                            TodayTrack(sessions: sessions, calendar: calendar, daysBack: daysBack, interactive: false)
                         }
-                        ForEach(parts, id: \.part) { p in
-                            PartSection(part: p.part, visits: p.visits, reference: biggest, showBooks: !oneBook, calendar: calendar)
+                        if Self.showSittings {
+                            SittingList(visits: visits, showBooks: !oneBook, calendar: calendar)
                         }
                     }
                 }
@@ -307,44 +312,14 @@ struct DayDetail: View {
     }
 }
 
-/// One part of the day: its name and hours, its sittings as square blocks (area is minutes, on one scale for
-/// the whole day, so a short part is a low box), then each sitting on its own line.
-private struct PartSection: View {
-    let part: DayPart
-    let visits: [TodayTimeline.Visit]
-    /// Seconds that fill the full box: the day's biggest part.
-    let reference: Double
-    let showBooks: Bool
-    let calendar: Calendar
+/// A day's sittings as one square-cornered map: each block's area is its minutes, in the order read. No labels.
+private struct FragmentMap: View {
+    let seconds: [Double]
     @State private var width: CGFloat = 0
 
     var body: some View {
-        let total = visits.reduce(0) { $0 + $1.seconds }
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(part.name).font(.system(.title3, design: .serif).weight(.semibold))
-                Text(part.hours).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(visits.count) · \(TodayTimeline.minutesShort(total))")
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-            }
-            blocks(total: total)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
-                    if i > 0 { Divider() }
-                    Text(row(v)).font(.callout).monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 9)
-                }
-            }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-
-    @ViewBuilder private func blocks(total: Double) -> some View {
-        let full = CGSize(width: width, height: min(160, max(60, width * 0.45)))
-        let box = Treemap.dayBox(total: total, reference: max(reference, total, 1), full: full)
-        let rects = Treemap.layout(visits.map { max(12, $0.seconds) }, in: CGRect(origin: .zero, size: box))
+        let size = CGSize(width: width, height: min(320, max(120, width * 0.75)))
+        let rects = Treemap.layout(seconds.map { max(12, $0) }, in: CGRect(origin: .zero, size: size))
         ZStack(alignment: .topLeading) {
             ForEach(Array(rects.enumerated()), id: \.offset) { _, r in
                 let b = r.insetBy(dx: 1, dy: 1)
@@ -353,11 +328,63 @@ private struct PartSection: View {
                     .offset(x: b.minX, y: b.minY)
             }
         }
-        .frame(width: box.width, height: box.height, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: size.height, alignment: .topLeading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityHidden(true)
     }
+}
 
-    /// "6:19–6:26 · 6 min · 8 pages", with the book only on a day of several. Which device doesn't matter.
+/// One part of the day as a bar across its hours, filled where you read. Square corners; nothing to tap.
+private struct PartBar: View {
+    let part: DayPart
+    let range: ClosedRange<Date>
+    let visits: [TodayTimeline.Visit]
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let total = visits.reduce(0) { $0 + $1.seconds }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(part.name).font(.system(.subheadline, design: .serif).weight(.semibold))
+                Text(part.hours).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Text(visits.isEmpty ? "—" : TodayTimeline.minutesShort(total))
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.primary.opacity(0.07))
+                ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
+                    let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
+                    Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
+                }
+            }
+            .frame(height: 22)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(part.name): " + (visits.isEmpty ? "no reading" : TodayTimeline.minutes(total)))
+    }
+}
+
+/// Every sitting of the day on its own line: "6:19–6:26 · 6 min · 8 pages", with the book only on a day of
+/// several. Which device doesn't matter.
+private struct SittingList: View {
+    let visits: [TodayTimeline.Visit]
+    let showBooks: Bool
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(visits.enumerated()), id: \.offset) { i, v in
+                if i > 0 { Divider() }
+                Text(row(v)).font(.callout).monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 9)
+            }
+        }
+    }
+
     private func row(_ v: TodayTimeline.Visit) -> String {
         let f = DateFormatter(); f.calendar = calendar; f.timeZone = calendar.timeZone; f.dateFormat = "h:mm"
         var parts = ["\(f.string(from: v.start))–\(v.live ? "now" : f.string(from: v.end))"]
