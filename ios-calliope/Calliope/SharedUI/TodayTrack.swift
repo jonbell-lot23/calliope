@@ -227,7 +227,7 @@ struct RecentDays: View {
             withAnimation(.easeOut(duration: 0.2)) { back = v.translation.width > 0 ? back + Self.days : max(0, back - Self.days) }
         })
         .sheet(item: $opened) { o in
-            DayDetail(sessions: sessions, calendar: calendar, daysBack: o.back, title: name(o.back))
+            DayDetail(sessions: sessions, calendar: calendar, daysBack: o.back, name: name)
         }
         // A day asked for from outside (the fragments widget).
         .onChange(of: DayLink.shared.requested, initial: true) { _, key in
@@ -264,11 +264,54 @@ struct DayDetail: View {
     let sessions: [ReadingSession]
     var calendar: Calendar = .current
     let daysBack: Int
-    let title: String
+    /// "Today", "Yesterday", "Mon 22" for a number of days back.
+    let name: (Int) -> String
     @Environment(\.dismiss) private var dismiss
+    @State private var current: Int?
 
     /// The list of every sitting under the parts. Written, hidden for now; flip to bring it back.
     static var showSittings: Bool { false }
+
+    var body: some View {
+        // Swipe between days: right for the day before, left for the day after; from the first day you read
+        // to today.
+        let first = sessions.map(\.start).min() ?? .now
+        let oldest = max(daysBack, min(730, calendar.dateComponents([.day], from: ReadingDay.day(of: first, calendar: calendar),
+                                                                          to: ReadingDay.day(of: .now, calendar: calendar)).day ?? 0))
+        NavigationStack {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach((0...oldest).reversed(), id: \.self) { n in
+                        DayPage(sessions: sessions, calendar: calendar, daysBack: n, title: name(n))
+                            .containerRelativeFrame(.horizontal)
+                            .id(n)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .scrollPosition(id: $current)
+            .background(Theme.paper)
+            // Each page carries its own day name, so the name moves with the swipe.
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .onAppear { if current == nil { current = daysBack } }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 560)
+        #endif
+    }
+}
+
+/// One day in the details: the book, the day's count, its map of fragments, then the four parts.
+private struct DayPage: View {
+    let sessions: [ReadingSession]
+    let calendar: Calendar
+    let daysBack: Int
+    let title: String
 
     var body: some View {
         let day = calendar.date(byAdding: .day, value: -daysBack, to: .now) ?? .now
@@ -276,39 +319,35 @@ struct DayDetail: View {
         let books = visits.reduce(into: [String]()) { a, v in for b in v.books where !a.contains(b) { a.append(b) } }
         // Usually one book a day: name it once, and only in the rows when the day had more than one.
         let oneBook = books.count <= 1
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.system(.largeTitle, design: .serif).weight(.semibold))
                     if oneBook, let b = books.first {
-                        Text(b).font(.system(.title3, design: .serif)).italic()
-                    }
-                    Text(TodayTimeline.summary(visits, today: daysBack == 0))
-                        .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    if !visits.isEmpty {
-                        // The whole day as one map of fragments, always.
-                        FragmentMap(seconds: visits.map(\.seconds))
-                        // Then the four parts of the day, each a bar that fills in where you read.
-                        VStack(alignment: .leading, spacing: 16) {
-                            ForEach(DayPart.allCases, id: \.self) { p in
-                                PartBar(part: p, visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p },
-                                        calendar: calendar)
-                            }
-                        }
-                        if Self.showSittings {
-                            SittingList(visits: visits, showBooks: !oneBook, calendar: calendar)
-                        }
+                        Text(b).font(.system(.title3, design: .serif)).italic().foregroundStyle(.secondary)
                     }
                 }
-                .padding(20)
-                .frame(maxWidth: 640, alignment: .leading)
+                Text(TodayTimeline.summary(visits, today: daysBack == 0))
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                if !visits.isEmpty {
+                    // The whole day as one map of fragments, always.
+                    FragmentMap(seconds: visits.map(\.seconds))
+                    // Then the four parts of the day, each a bar from your first sitting in it to your last.
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(DayPart.allCases, id: \.self) { p in
+                            PartBar(part: p, visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p },
+                                    calendar: calendar)
+                        }
+                    }
+                    if DayDetail.showSittings {
+                        SittingList(visits: visits, showBooks: !oneBook, calendar: calendar)
+                    }
+                }
             }
-            .background(Theme.paper)
-            .navigationTitle(title)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .padding(20)
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 560)
-        #endif
     }
 }
 
