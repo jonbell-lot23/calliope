@@ -45,10 +45,9 @@ struct FragmentsWidget: Widget {
         StaticConfiguration(kind: "calliope.fragments.today", provider: FragmentProvider()) { e in
             FragmentsView(entry: e)
                 .containerBackground(for: .widget) { Palette.paper }
-                .widgetURL(URL(string: "calliope://day/\(e.day?.key ?? "today")"))
         }
         .configurationDisplayName("Today's fragments")
-        .description("Each sitting today as a block, sized by its minutes. Tap for the day's details.")
+        .description("Each sitting today as a block, sized by its minutes.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
