@@ -278,7 +278,13 @@ struct DayDetail: View {
         let first = sessions.map(\.start).min() ?? .now
         let oldest = max(daysBack, min(730, calendar.dateComponents([.day], from: ReadingDay.day(of: first, calendar: calendar),
                                                                           to: ReadingDay.day(of: .now, calendar: calendar)).day ?? 0))
-        NavigationStack {
+        VStack(spacing: 0) {
+            // Done sits in its own row, so a page scrolling up never runs under it.
+            HStack {
+                Spacer()
+                DoneButton { dismiss() }
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach((0...oldest).reversed(), id: \.self) { n in
@@ -292,13 +298,8 @@ struct DayDetail: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollPosition(id: $current)
-            .background(Theme.paper)
-            // Each page carries its own day name, so the name moves with the swipe.
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .background(Theme.paper)
         .onAppear { if current == nil { current = daysBack } }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 560)
@@ -332,11 +333,11 @@ private struct DayPage: View {
                 if !visits.isEmpty {
                     // The whole day as one map of fragments, always.
                     FragmentMap(seconds: visits.map(\.seconds))
-                    // Then the four parts of the day, each a bar from your first sitting in it to your last.
+                    // Then the four parts of the day, each a bar across its hours that fills in where you read.
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(DayPart.allCases, id: \.self) { p in
-                            PartBar(part: p, visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p },
-                                    calendar: calendar)
+                            PartBar(part: p, range: p.range(on: day, calendar: calendar),
+                                    visits: visits.filter { DayPart.of($0.start, calendar: calendar) == p })
                         }
                     }
                     if DayDetail.showSittings {
@@ -374,66 +375,53 @@ private struct FragmentMap: View {
     }
 }
 
-/// One part of the day as a bar from when you started reading in it to when you stopped, with those times at
-/// its ends, filled where you read and a thin divider at each hour inside. Square corners; nothing to tap.
+/// One part of the day as a bar across its fixed hours (morning 3am–noon and so on), a thin divider at each
+/// hour, filled where you read. Square corners; nothing to tap.
 private struct PartBar: View {
     let part: DayPart
+    let range: ClosedRange<Date>
     let visits: [TodayTimeline.Visit]
-    let calendar: Calendar
     @State private var width: CGFloat = 0
 
     var body: some View {
         let total = visits.reduce(0) { $0 + $1.seconds }
+        let hours = part.span.to - part.span.from
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(part.name).font(.system(.subheadline, design: .serif).weight(.semibold))
+                Text(part.hours).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text(visits.isEmpty ? "—" : TodayTimeline.minutesShort(total))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
-            if let first = visits.map(\.start).min(), let last = visits.map(\.end).max() {
-                let range = first...max(last, first.addingTimeInterval(60))
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(Color.primary.opacity(0.07))
-                    ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
-                        let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
-                        Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
-                    }
-                    // A thin divider at each hour that falls inside the stretch.
-                    ForEach(Array(Self.hours(in: range, calendar: calendar).enumerated()), id: \.offset) { _, h in
-                        Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)
-                            .offset(x: TodayTimeline.x(h, in: range, width: width) - 0.5)
-                    }
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.primary.opacity(0.07))
+                ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
+                    let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
+                    Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
                 }
-                .frame(height: 22)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                HStack {
-                    Text(Self.time(range.lowerBound, calendar))
-                    Spacer()
-                    Text(visits.contains(where: \.live) ? "now" : Self.time(last, calendar))
+                ForEach(1..<max(hours, 2), id: \.self) { h in
+                    Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)
+                        .offset(x: width * CGFloat(h) / CGFloat(hours) - 0.5)
                 }
-                .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
-            } else {
-                Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 2)
             }
+            .frame(height: 22)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(part.name): " + (visits.isEmpty ? "no reading" : TodayTimeline.minutes(total)))
     }
+}
 
-    /// Whole hours strictly inside the range.
-    static func hours(in r: ClosedRange<Date>, calendar c: Calendar) -> [Date] {
-        guard var h = c.dateInterval(of: .hour, for: r.lowerBound)?.end else { return [] }
-        var out: [Date] = []
-        while h < r.upperBound { out.append(h); h = h.addingTimeInterval(3600) }
-        return out
-    }
-
-    /// "6:19am"
-    static func time(_ d: Date, _ c: Calendar) -> String {
-        let f = DateFormatter(); f.calendar = c; f.timeZone = c.timeZone; f.dateFormat = "h:mma"
-        f.amSymbol = "am"; f.pmSymbol = "pm"
-        return f.string(from: d)
+/// Done, in glass where the system has it.
+private struct DoneButton: View {
+    let action: () -> Void
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            Button("Done", action: action).buttonStyle(.glass)
+        } else {
+            Button("Done", action: action).buttonStyle(.bordered)
+        }
     }
 }
 
