@@ -29,6 +29,29 @@ final class ReaderSessionTests: XCTestCase {
         return (s, store)
     }
 
+    /// Read to the middle of the book, then Listen: the audio starts at the sentence being read, not where
+    /// the narrator last stopped.
+    func testListenStartsAtTheReadingPlace() async throws {
+        let (s, _) = try await openSample()
+        defer { s.close() }
+        guard let text = s.text, let map = s.map else { return XCTFail("the sample is aligned") }
+        let mid = text.words.count / 2
+        s.send(.userScrolled(text.anchor(for: mid)))
+        s.send(.selectMode(.listen))
+        let start = text.sentenceStart(atOrBefore: mid)
+        let heard = s.word(atTime: s.state.narratorTime) ?? -1
+        XCTAssertLessThanOrEqual(abs(heard - start), 1, "Listen must start at the sentence being read")
+        XCTAssertLessThanOrEqual(abs(s.state.narratorTime - map.time(forWord: start)), 0.5)
+
+        // Back to Read, scroll further on, then Play: again from the reading place.
+        s.send(.selectMode(.read))
+        let later = min(text.words.count - 1, mid + 40)
+        s.send(.userScrolled(text.anchor(for: later)))
+        s.send(.play)
+        let start2 = text.sentenceStart(atOrBefore: later)
+        XCTAssertLessThanOrEqual(abs((s.word(atTime: s.state.narratorTime) ?? -1) - start2), 1)
+    }
+
     func testPlayAfterALapsedSleepTimerStillPlays() async throws {
         let (s, _) = try await openSample()
         defer { s.close() }

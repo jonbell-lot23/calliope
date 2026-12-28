@@ -162,8 +162,21 @@ final class ReaderSession: Identifiable {
         if action == .selectMode(.read), let n = narratorWord, let text {
             state.catchUpReading(toNarrator: text.anchor(for: n), narratorWord: n, readingWord: text.resolve(state.reading))
         }
+        if state.startsAudioFromReading(action) { startAudioAtReading() }
         let fx = state.reduce(action)
         for e in fx { apply(e) }
+    }
+
+    /// Listen picks up where you were reading: the start of the sentence at the top of the page, not
+    /// wherever the narrator last stopped.
+    private func startAudioAtReading() {
+        guard let text, !text.isEmpty else { return }
+        let w = text.sentenceStart(atOrBefore: text.resolve(state.reading))
+        if let n = narratorWord, abs(n - w) < 3 { return } // already there
+        guard let t = time(forWord: w) else { return }
+        state.narratorTime = t
+        if player.isLoaded { player.seek(to: t, thenPlay: false) }
+        updateNarratorWord(at: t)
     }
 
     private func apply(_ e: ReaderEffect) {

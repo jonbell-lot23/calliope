@@ -76,6 +76,19 @@ struct BookText: Sendable {
     /// the same words are looked for nearby, then anywhere; only then its page's start.
     func resolve(_ a: TextAnchor) -> Int { resolveWithSource(a).word }
 
+    /// The first word of the sentence word `i` is in (looking back at most 60 words).
+    func sentenceStart(atOrBefore i: Int) -> Int {
+        guard !words.isEmpty else { return 0 }
+        let i = min(max(0, i), words.count - 1)
+        var j = i
+        while j > 0, i - j < 60 {
+            let prev = text(of: j - 1).trimmingCharacters(in: CharacterSet(charactersIn: "\"'’”)]»"))
+            if let c = prev.last, ".!?…".contains(c) { return j }
+            j -= 1
+        }
+        return j == 0 ? 0 : i
+    }
+
     enum ResolveSource: String, Sendable { case exact, quoteNearby, quoteAnywhere, page, start }
 
     func resolveWithSource(_ a: TextAnchor) -> (word: Int, source: ResolveSource) {

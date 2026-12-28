@@ -65,6 +65,19 @@ extension SessionState {
         reading = anchor
     }
 
+    /// Starting the audio from reading (choosing Listen or Both, or pressing Play while reading, or after
+    /// scrolling away from the narrator) starts it at the reading place.
+    func startsAudioFromReading(_ action: ReaderAction) -> Bool {
+        guard hasAudio, hasText else { return false }
+        let reading = mode == .read || (mode == .both && !follow)
+        switch action {
+        case .selectMode(let m): return reading && m != .read && m != mode
+        case .play: return reading
+        case .togglePlay: return reading && !wantsPlay
+        default: return false
+        }
+    }
+
     @discardableResult
     mutating func reduce(_ action: ReaderAction) -> [ReaderEffect] {
         switch action {
