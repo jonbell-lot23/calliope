@@ -52,6 +52,27 @@ final class ReaderSessionTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs((s.word(atTime: s.state.narratorTime) ?? -1) - start2), 1)
     }
 
+    /// Read on in text (here or elsewhere) while the book was left in Listen: opening it again puts the
+    /// narrator at the reading place, not back where the audio last stopped.
+    func testOpeningInListenAfterReadingOnStartsAtTheReadingPlace() async throws {
+        let (s0, store) = try await openSample()
+        guard let text = s0.text else { return XCTFail("the sample has text") }
+        let book = s0.book
+        s0.close()
+        let mid = text.words.count / 2
+        var st = store.state(for: book.id)
+        st.mode = .listen
+        st.narratorTime = 0
+        st.reading = text.anchor(for: mid)
+        store.setState(st, immediately: true)
+        let s = ReaderSession(book: book, store: store, player: PlaybackController())
+        s.load { true }
+        for _ in 0..<200 where s.isLoading { try await Task.sleep(for: .milliseconds(50)) }
+        defer { s.close() }
+        let start = text.sentenceStart(atOrBefore: mid)
+        XCTAssertLessThanOrEqual(abs((s.word(atTime: s.state.narratorTime) ?? -1) - start), 1)
+    }
+
     func testPlayAfterALapsedSleepTimerStillPlays() async throws {
         let (s, _) = try await openSample()
         defer { s.close() }

@@ -54,6 +54,9 @@ final class CloudSync {
             self.publishNow()
             self.pull()
             self.watch()
+            // Another look once iCloud has had a moment to bring down the other device's newest place.
+            try? await Task.sleep(for: .seconds(6))
+            self.pull()
         }
     }
 

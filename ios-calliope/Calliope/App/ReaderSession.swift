@@ -115,6 +115,13 @@ final class ReaderSession: Identifiable {
         if !hasText, state.mode != .listen, book.hasAudio { state.mode = .listen }
         isLoading = false
         guard r.error == nil else { return }
+        // Read on (here or on the other device) since the audio last played: Listen opens at the reading
+        // place, not back where the narrator stopped.
+        if state.mode != .read, let text, !text.isEmpty, let map {
+            let r = text.resolve(state.reading)
+            let n = map.word(forTime: correction.source(fromPlayback: state.narratorTime)) ?? 0
+            if r > n + 30, let t = time(forWord: text.sentenceStart(atOrBefore: r)) { state.narratorTime = t }
+        }
         if book.hasAudio {
             let urls = book.audio.map { store.paths.url(for: $0, in: book.id) }
             player.load(urls: urls, durations: book.audio.map { $0.duration ?? 0 }, at: state.narratorTime,
