@@ -6,7 +6,7 @@ import SwiftUI
 enum Theme {
     private struct Resolved {
         let paperNS, accentNS, narratorParagraph, previewParagraph, spokenWord: NSColor
-        let paper, card, accent: Color
+        let paper, card, accent, listen: Color
         init(_ c: ColourTheme.Colours) {
             func ns(_ p: ColourTheme.Pair, _ light: Double = 1, _ dark: Double = 1) -> NSColor {
                 NSColor(name: nil) { a in
@@ -19,6 +19,7 @@ enum Theme {
             paper = Color(nsColor: paperNS)
             card = Color(nsColor: ns(c.card))
             accent = Color(nsColor: accentNS)
+            listen = Color(nsColor: ns(c.listen))
             narratorParagraph = ns(c.narrator, 0.26, 0.16)
             previewParagraph = ns(c.preview, 0.18, 0.18)
             spokenWord = ns(c.narrator, 0.45, 0.3)
@@ -30,6 +31,7 @@ enum Theme {
     static var paper: Color { now.paper }
     static var card: Color { now.card }
     static var accent: Color { now.accent }
+    static var listen: Color { now.listen }
     static var paperNS: NSColor { now.paperNS }
     static var accentNS: NSColor { now.accentNS }
     static var narratorParagraph: NSColor { now.narratorParagraph }

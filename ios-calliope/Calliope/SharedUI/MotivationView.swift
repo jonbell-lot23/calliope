@@ -299,7 +299,7 @@ private struct PagesChart: View {
     }
 }
 
-private struct Swatch: View {
+struct Swatch: View {
     let color: Color
     let text: String
     var body: some View {

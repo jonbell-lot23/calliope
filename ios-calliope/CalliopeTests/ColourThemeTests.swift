@@ -23,6 +23,17 @@ final class ColourThemeTests: XCTestCase {
         }
     }
 
+    /// Listening blocks stand out from the paper, and their white minutes can be read in light mode.
+    func testListeningColourStandsOut() {
+        for t in ColourTheme.allCases {
+            let c = t.colours
+            XCTAssertNotEqual(c.listen, c.accent)
+            XCTAssertGreaterThanOrEqual(contrast(c.listen.light, c.paper.light), 3, "\(t)")
+            XCTAssertGreaterThanOrEqual(contrast(c.listen.dark, c.paper.dark), 3, "\(t)")
+            XCTAssertGreaterThanOrEqual(contrast(c.listen.light, .init(1, 1, 1)), 3.5, "\(t)")
+        }
+    }
+
     private func contrast(_ a: ColourTheme.RGB, _ b: ColourTheme.RGB) -> Double {
         func lum(_ c: ColourTheme.RGB) -> Double {
             func f(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }

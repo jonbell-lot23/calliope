@@ -13,6 +13,11 @@ enum TodayTimeline {
         var devices: [ActivityDevice]
         /// Still going (ended moments ago); it grows with the clock.
         var live = false
+        /// The part of `seconds` spent listening, and when.
+        var listenSeconds: Double = 0
+        var listened: [ClosedRange<Date>] = []
+
+        var listenShare: Double { seconds > 0 ? min(1, listenSeconds / seconds) : 0 }
     }
 
     static let joinGap = SittingSnapshot.joinGap
@@ -33,15 +38,19 @@ enum TodayTimeline {
         for s in today {
             let start = s.start, end = min(s.end, dayEnd)
             let title = s.bookTitle.map { [$0] } ?? []
+            let listen = s.mode == .listen, heard = listen && end > start ? [start...end] : []
             if var last = out.last, start.timeIntervalSince(last.end) < joinGap {
                 last.end = max(last.end, end)
                 last.seconds += s.activeSeconds
                 last.pages += s.pagesAdvanced
+                if listen { last.listenSeconds += s.activeSeconds }
+                last.listened += heard
                 for t in title where !last.books.contains(t) { last.books.append(t) }
                 if !last.devices.contains(s.device) { last.devices.append(s.device) }
                 out[out.count - 1] = last
             } else {
-                out.append(Visit(start: start, end: end, seconds: s.activeSeconds, pages: s.pagesAdvanced, books: title, devices: [s.device]))
+                out.append(Visit(start: start, end: end, seconds: s.activeSeconds, pages: s.pagesAdvanced, books: title, devices: [s.device],
+                                 listenSeconds: listen ? s.activeSeconds : 0, listened: heard))
             }
         }
         out = out.filter { $0.seconds >= minimumSeconds }
@@ -62,6 +71,17 @@ enum TodayTimeline {
         let span = r.upperBound.timeIntervalSince(r.lowerBound)
         guard span > 0 else { return 0 }
         return min(width, max(0, t.timeIntervalSince(r.lowerBound) / span * width))
+    }
+
+    /// Where the listening in a visit sits on the track, kept inside the visit's own frame.
+    static func listenFrames(_ v: Visit, in r: ClosedRange<Date>, width: Double, minWidth: Double = 6) -> [(x: Double, width: Double)] {
+        let f = frame(v, in: r, width: width, minWidth: minWidth)
+        if v.listenShare >= 1 { return [f] }
+        return v.listened.map { l in
+            let a = min(max(f.x, x(l.lowerBound, in: r, width: width)), f.x + f.width)
+            let b = min(max(a, x(l.upperBound, in: r, width: width)), f.x + f.width)
+            return (a, b - a)
+        }
     }
 
     /// A visit's place and width on the track; short visits keep `minWidth` so they stay visible.

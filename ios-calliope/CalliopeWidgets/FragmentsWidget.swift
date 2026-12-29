@@ -35,7 +35,8 @@ struct FragmentProvider: TimelineProvider {
     static func sample(now: Date = Date()) -> FragmentEntry {
         let mins: [Double] = [3, 12, 2, 7, 18, 4]
         return FragmentEntry(date: now, day: FragmentDay(key: "", start: now.addingTimeInterval(-36000),
-                                                         end: now.addingTimeInterval(36000), seconds: mins.map { $0 * 60 }),
+                                                         end: now.addingTimeInterval(36000), seconds: mins.map { $0 * 60 },
+                                                         listenSeconds: [0, 720, 0, 0, 0, 240]),
                              best: 60)
     }
 }
@@ -77,11 +78,11 @@ struct FragmentsView: View {
                     let box = Treemap.dayBox(total: total, reference: max(entry.best, total, 1), full: g.size)
                     let rects = Treemap.layout(minutes, in: CGRect(origin: .zero, size: box))
                     ZStack(alignment: .topLeading) {
-                        ForEach(Array(rects.enumerated()), id: \.offset) { _, r in
+                        ForEach(Array(rects.enumerated()), id: \.offset) { i, r in
                             let b = r.insetBy(dx: 1, dy: 1)
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(Palette.accent)
+                            FragmentFill(listening: entry.day?.listenShare(i) ?? 0, read: Palette.accent, listen: Palette.listen)
                                 .frame(width: max(0, b.width), height: max(0, b.height))
+                                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                                 .offset(x: b.minX, y: b.minY)
                         }
                     }

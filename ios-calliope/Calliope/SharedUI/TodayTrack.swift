@@ -165,8 +165,9 @@ private struct SittingBlock: View {
     let opacity: Double
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 3, style: .continuous)
-            .fill(Theme.accent.opacity(opacity))
+        FragmentFill(listening: visit.listenShare, read: Theme.accent, listen: Theme.listen)
+            .opacity(opacity)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
             .overlay(alignment: .topLeading) {
                 if rect.width >= 34, rect.height >= 22 {
                     Text(TodayTimeline.minutesShort(visit.seconds)).font(.caption.weight(.semibold)).monospacedDigit()
@@ -198,10 +199,10 @@ struct RecentDays: View {
 
     var body: some View {
         let offsets = (0..<Self.days).map { back + Self.days - 1 - $0 }   // oldest left, today right
-        let totals = offsets.map { n -> Double in
-            let d = calendar.date(byAdding: .day, value: -n, to: .now) ?? .now
-            return TodayTimeline.visits(sessions, day: d, calendar: calendar).reduce(0) { $0 + $1.seconds } / 60
+        let shown = offsets.map { n in
+            TodayTimeline.visits(sessions, day: calendar.date(byAdding: .day, value: -n, to: .now) ?? .now, calendar: calendar)
         }
+        let totals = shown.map { $0.reduce(0) { $0 + $1.seconds } / 60 }
         let scale = max(totals.max() ?? 0, 1)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
@@ -220,6 +221,7 @@ struct RecentDays: View {
                               onOpen: { opened = OpenedDay(back: n) }).id("d\(n)")
                 }
             }
+            ReadListenKey(visits: shown.flatMap { $0 })
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { v in
@@ -332,7 +334,8 @@ private struct DayPage: View {
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 if !visits.isEmpty {
                     // The whole day as one map of fragments, always.
-                    FragmentMap(seconds: visits.map(\.seconds), starts: visits.map(\.start), calendar: calendar)
+                    FragmentMap(seconds: visits.map(\.seconds), listening: visits.map(\.listenShare), starts: visits.map(\.start), calendar: calendar)
+                    ReadListenKey(visits: visits)
                     // Then the four parts of the day, each a bar across its hours that fills in where you read.
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(DayPart.allCases, id: \.self) { p in
@@ -356,6 +359,8 @@ private struct DayPage: View {
 /// minutes on blocks big enough to hold them.
 private struct FragmentMap: View {
     let seconds: [Double]
+    /// The share of each spent listening.
+    let listening: [Double]
     var starts: [Date] = []
     var calendar: Calendar = .current
     @State private var width: CGFloat = 0
@@ -366,7 +371,7 @@ private struct FragmentMap: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(rects.enumerated()), id: \.offset) { i, r in
                 let b = r.insetBy(dx: 1, dy: 1)
-                Rectangle().fill(Theme.accent)
+                FragmentFill(listening: listening[i], read: Theme.accent, listen: Theme.listen)
                     .overlay(alignment: .topLeading) {
                         // The minutes read, on blocks big enough to hold them.
                         if b.width >= 34, b.height >= 22 {
@@ -389,6 +394,24 @@ private struct FragmentMap: View {
         .frame(height: size.height, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityHidden(true)
+    }
+}
+
+/// Which colour is which, with the minutes of each. Only where there was listening: a day of reading alone
+/// needs no key.
+struct ReadListenKey: View {
+    let visits: [TodayTimeline.Visit]
+
+    var body: some View {
+        let heard = visits.reduce(0) { $0 + $1.listenSeconds }
+        let read = max(0, visits.reduce(0) { $0 + $1.seconds } - heard)
+        if heard > 0 {
+            HStack(spacing: 18) {
+                if read > 0 { Swatch(color: Theme.accent, text: "Reading \(TodayTimeline.minutesShort(read))") }
+                Swatch(color: Theme.listen, text: "Listening \(TodayTimeline.minutesShort(heard))")
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -416,6 +439,9 @@ private struct PartBar: View {
                 ForEach(Array(visits.enumerated()), id: \.offset) { _, v in
                     let f = TodayTimeline.frame(v, in: range, width: width, minWidth: 3)
                     Rectangle().fill(Theme.accent).frame(width: f.width).offset(x: f.x)
+                    ForEach(Array(TodayTimeline.listenFrames(v, in: range, width: width, minWidth: 3).enumerated()), id: \.offset) { _, l in
+                        Rectangle().fill(Theme.listen).frame(width: l.width).offset(x: l.x)
+                    }
                 }
                 ForEach(1..<max(hours, 2), id: \.self) { h in
                     Rectangle().fill(Theme.paper.opacity(0.9)).frame(width: 1)

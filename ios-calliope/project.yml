@@ -65,6 +65,7 @@ targets:
       - path: Calliope/Core/Sittings.swift
       - path: Calliope/Core/Treemap.swift
       - path: Calliope/Core/ColourTheme.swift
+      - path: Calliope/SharedUI/FragmentFill.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.widgets
@@ -90,6 +91,7 @@ targets:
       - path: Calliope/Core/Sittings.swift
       - path: Calliope/Core/Treemap.swift
       - path: Calliope/Core/ColourTheme.swift
+      - path: Calliope/SharedUI/FragmentFill.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lot23.calliope.mac.widgets

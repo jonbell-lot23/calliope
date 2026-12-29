@@ -95,6 +95,32 @@ final class FragmentDayTests: XCTestCase {
         XCTAssertEqual(snap.days?.first?.seconds, [1800])
         XCTAssertEqual(snap.bestDayMinutes, 30)
     }
+
+    /// Reading that runs on into listening is one fragment that knows how much of it was heard, and when.
+    func testFragmentsKeepListeningApart() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let t = TodayTimeline.bounds(now, calendar: cal).lowerBound.addingTimeInterval(1800)
+        func session(_ from: Double, _ minutes: Double, _ mode: ActivityMode) -> ReadingSession {
+            let start = t.addingTimeInterval(from * 60)
+            var s = ReadingSession(id: UUID(), bookID: UUID(), bookTitle: "B", device: .iphone, mode: mode, start: start,
+                                   end: start.addingTimeInterval(minutes * 60), timeZone: "UTC")
+            s.activeSeconds = minutes * 60
+            return s
+        }
+        let sessions = [session(0, 30, .read), session(30, 10, .listen), session(60, 5, .listen), session(90, 5, .read)]
+        let visits = TodayTimeline.visits(sessions, day: now, now: now, calendar: cal)
+        XCTAssertEqual(visits.map(\.listenShare), [0.25, 1, 0])
+        XCTAssertEqual(visits[0].listened, [t.addingTimeInterval(1800)...t.addingTimeInterval(2400)])
+        let l = TodayTimeline.listenFrames(visits[0], in: t...t.addingTimeInterval(4000), width: 400)
+        XCTAssertEqual(l.map(\.x), [180]); XCTAssertEqual(l.map(\.width), [60])
+        let day = try XCTUnwrap(SittingSnapshot(updated: now, sittings: []).withFragments(sessions, now: now, calendar: cal).fragments(at: now))
+        XCTAssertEqual((0..<3).map(day.listenShare), [0.25, 1, 0])
+        // A snapshot from before listening was kept still loads, as reading.
+        let old = FragmentDay(key: "", start: now, end: now, seconds: [60])
+        XCTAssertEqual(try JSONDecoder().decode(FragmentDay.self, from: JSONEncoder().encode(old)).listenShare(0), 0)
+    }
 }
 
 final class DayPartTests: XCTestCase {

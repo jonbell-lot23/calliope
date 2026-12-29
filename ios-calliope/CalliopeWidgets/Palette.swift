@@ -21,6 +21,7 @@ enum Palette {
     /// The theme chosen in the app, read afresh each time the widgets redraw.
     static var paper: Color { dynamic(ColourTheme.loadShared().colours.paper) }
     static var accent: Color { dynamic(ColourTheme.loadShared().colours.accent) }
+    static var listen: Color { dynamic(ColourTheme.loadShared().colours.listen) }
     static let rule = Color.primary.opacity(0.12)
     static let faint = Color.primary.opacity(0.18)
 }

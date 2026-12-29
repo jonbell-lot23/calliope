@@ -4,7 +4,7 @@ import UIKit
 /// The chosen colour theme's colours. Reading one in a view's body ties that view to the choice.
 enum Theme {
     private struct Resolved {
-        let paper, card, accent: Color
+        let paper, card, accent, listen: Color
         let paperUI, narratorHighlight, previewHighlight, narratorParagraph, previewParagraph: UIColor
         init(_ c: ColourTheme.Colours) {
             func ui(_ p: ColourTheme.Pair, _ light: Double = 1, _ dark: Double = 1) -> UIColor {
@@ -19,6 +19,7 @@ enum Theme {
             accent = Color(uiColor: ui(c.accent))
             narratorHighlight = ui(c.narrator, 0.55, 0.45)
             previewHighlight = ui(c.preview, 0.40, 0.45)
+            listen = Color(uiColor: ui(c.listen))
             narratorParagraph = ui(c.narrator, 0.26, 0.16)
             previewParagraph = ui(c.preview, 0.18, 0.18)
         }
@@ -29,6 +30,7 @@ enum Theme {
     static var paper: Color { now.paper }
     static var card: Color { now.card }
     static var accent: Color { now.accent }
+    static var listen: Color { now.listen }
     static var paperUI: UIColor { now.paperUI }
     static var narratorHighlight: UIColor { now.narratorHighlight }
     static var previewHighlight: UIColor { now.previewHighlight }

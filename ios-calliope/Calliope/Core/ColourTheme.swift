@@ -23,6 +23,8 @@ enum ColourTheme: String, CaseIterable, Identifiable, Sendable {
 
     struct Colours: Sendable {
         var paper, card, accent: Pair
+        /// Listening, where it is drawn beside reading (which takes the accent).
+        var listen: Pair
         /// The wash behind what the narrator is reading, and behind a preview; solid here, thinned where used.
         var narrator, preview: Pair
     }
@@ -33,18 +35,21 @@ enum ColourTheme: String, CaseIterable, Identifiable, Sendable {
             Colours(paper: Pair(light: RGB(0.965, 0.945, 0.905), dark: RGB(0.11, 0.10, 0.09)),
                     card: Pair(light: RGB(0.988, 0.976, 0.95), dark: RGB(0.16, 0.15, 0.135)),
                     accent: Pair(light: RGB(0.62, 0.29, 0.18), dark: RGB(0.87, 0.56, 0.42)),
+                    listen: Pair(light: RGB(0.20, 0.42, 0.64), dark: RGB(0.47, 0.69, 0.92)),
                     narrator: Pair(light: RGB(0.98, 0.78, 0.36), dark: RGB(0.95, 0.70, 0.35)),
                     preview: Pair(light: RGB(0.45, 0.65, 0.95), dark: RGB(0.45, 0.65, 0.95)))
         case .pink:
             Colours(paper: Pair(light: RGB(0.995, 0.925, 0.95), dark: RGB(0.125, 0.08, 0.10)),
                     card: Pair(light: RGB(1.0, 0.97, 0.98), dark: RGB(0.185, 0.125, 0.15)),
                     accent: Pair(light: RGB(0.82, 0.11, 0.43), dark: RGB(0.98, 0.42, 0.65)),
+                    listen: Pair(light: RGB(0.37, 0.29, 0.80), dark: RGB(0.63, 0.60, 1.0)),
                     narrator: Pair(light: RGB(0.98, 0.45, 0.66), dark: RGB(0.98, 0.45, 0.66)),
                     preview: Pair(light: RGB(0.45, 0.65, 0.95), dark: RGB(0.45, 0.65, 0.95)))
         case .blue:
             Colours(paper: Pair(light: RGB(0.915, 0.953, 1.0), dark: RGB(0.065, 0.085, 0.13)),
                     card: Pair(light: RGB(0.97, 0.985, 1.0), dark: RGB(0.105, 0.135, 0.195)),
                     accent: Pair(light: RGB(0.0, 0.36, 0.92), dark: RGB(0.33, 0.62, 1.0)),
+                    listen: Pair(light: RGB(0.84, 0.36, 0.04), dark: RGB(1.0, 0.62, 0.30)),
                     narrator: Pair(light: RGB(0.25, 0.65, 1.0), dark: RGB(0.30, 0.65, 1.0)),
                     // The narrator is blue here, so a preview takes the amber.
                     preview: Pair(light: RGB(0.98, 0.72, 0.30), dark: RGB(0.95, 0.70, 0.35)))

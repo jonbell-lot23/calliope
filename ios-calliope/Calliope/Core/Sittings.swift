@@ -43,8 +43,16 @@ struct FragmentDay: Codable, Equatable, Sendable {
     var start: Date
     var end: Date
     var seconds: [Double]
+    /// How much of each was listening. Missing in snapshots written before it was kept.
+    var listenSeconds: [Double]?
 
     var total: Double { seconds.reduce(0, +) }
+
+    /// The share of fragment `i` spent listening, 0 to 1.
+    func listenShare(_ i: Int) -> Double {
+        guard let l = listenSeconds, l.indices.contains(i), seconds.indices.contains(i), seconds[i] > 0 else { return 0 }
+        return min(1, l[i] / seconds[i])
+    }
 }
 
 extension SittingSnapshot {

@@ -47,7 +47,7 @@ extension SittingSnapshot {
             let b = TodayTimeline.bounds(d, calendar: calendar)
             let v = TodayTimeline.visits(sessions, day: d, now: now, calendar: calendar)
             let f = FragmentDay(key: ReadingDay.key(d, calendar: calendar), start: b.lowerBound, end: b.upperBound,
-                                seconds: v.map(\.seconds))
+                                seconds: v.map(\.seconds), listenSeconds: v.map(\.listenSeconds))
             return (f, f.total / 60)
         }
         s.days = [day(1).0, day(0).0]
