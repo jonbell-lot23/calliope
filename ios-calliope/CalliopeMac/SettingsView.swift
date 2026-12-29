@@ -16,6 +16,7 @@ struct SettingsView: View {
                 ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
+            ThemePicker()
             Picker("Day ends at", selection: $dayEnds) {
                 ForEach(ReadingDay.choices, id: \.self) { Text(ReadingDay.label($0)).tag($0) }
             }

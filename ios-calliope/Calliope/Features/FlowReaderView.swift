@@ -32,6 +32,7 @@ struct FlowReaderView: UIViewRepresentable {
         c.fill(sizeCategory: sizeCategory, scale: CGFloat(textScale))
         let narrator = session.state.mode != .read ? session.narratorWord.flatMap { session.flow?.paragraph(forWord: $0) } : nil
         let preview = session.state.preview.flatMap { session.text?.resolve($0) }.flatMap { session.flow?.paragraph(forWord: $0) }
+        c.wear(ThemeChoice.shared.theme)
         c.paint(narrator: narrator, preview: preview)
         let follow = session.state.follow && session.state.mode == .both
         if let r = session.scrollRequest, r.id != c.lastRequest {
@@ -132,6 +133,16 @@ struct FlowReaderView: UIViewRepresentable {
             let r = flow.paragraphs[p].range
             if let color { tv.textStorage.addAttribute(.backgroundColor, value: color, range: r) }
             else { tv.textStorage.removeAttribute(.backgroundColor, range: r) }
+        }
+
+        private var worn = ThemeChoice.shared.theme
+        /// A new colour theme: the paper changes, and `paint` draws the washes again in its colours.
+        func wear(_ t: ColourTheme) {
+            guard t != worn else { return }
+            worn = t
+            tv?.backgroundColor = Theme.paperUI
+            setBackground(painted.0, nil); setBackground(painted.1, nil)
+            painted = (nil, nil)
         }
 
         func paint(narrator: Int?, preview: Int?) {

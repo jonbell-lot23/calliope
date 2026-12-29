@@ -14,7 +14,7 @@ struct CalliopeApp: App {
                 .modifier(PhoneAppearance())
                 .environment(model)
                 .environment(activity)
-                .tint(Theme.accent)
+                .modifier(ThemeTint())
                 .onAppear {
                     if tracker == nil { tracker = PhoneActivityTracker(store: activity) }
                     tracker?.start(model: model)
@@ -51,7 +51,7 @@ struct PhoneAppearance: ViewModifier {
     }
 }
 
-/// Settings on the phone, from the Library: appearance and the reading toggles.
+/// Settings on the phone, from the Library: appearance, colours and the reading toggles.
 struct PhoneSettings: View {
     @AppStorage(AppAppearance.key) private var appearance = AppAppearance.system.rawValue
     @AppStorage("sessionRing") private var sessionRing = true
@@ -65,6 +65,7 @@ struct PhoneSettings: View {
                     ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+                ThemePicker()
                 Section {
                     Picker("Day ends at", selection: $dayEnds) {
                         ForEach(ReadingDay.choices, id: \.self) { Text(ReadingDay.label($0)).tag($0) }

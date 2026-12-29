@@ -55,6 +55,7 @@ struct FlowReaderView: NSViewRepresentable {
         let following = karaoke || (s.state.mode == .both && s.state.follow)
         c.narrator = narrator
         c.following = following
+        c.wear(ThemeChoice.shared.theme)
         c.setKaraoke(karaoke)
         c.paint(preview: preview)
         c.highlight(word: karaoke ? s.narratorWord : nil)
@@ -177,6 +178,22 @@ struct FlowReaderView: NSViewRepresentable {
         private func readingParagraph() -> Int? {
             if following, let narrator { return narrator }
             return bandParagraph()
+        }
+
+        private var worn = ThemeChoice.shared.theme
+        /// A new colour theme: the paper changes, and the washes are cleared to be drawn again in its colours.
+        func wear(_ t: ColourTheme) {
+            guard t != worn else { return }
+            worn = t
+            sv?.backgroundColor = Theme.paperNS
+            guard let storage = tv?.textStorage, storage.length > 0 else { return }
+            storage.beginEditing()
+            setBackground(painted.narrator, nil); setBackground(painted.preview, nil)
+            if let w = litWord, NSMaxRange(w) <= storage.length { storage.removeAttribute(.backgroundColor, range: w) }
+            storage.endEditing()
+            litWord = nil
+            // In Listen the narrator's paragraph is marked with ink, which no theme changes.
+            painted = (karaoke ? painted.narrator : nil, nil)
         }
 
         func paint(preview: Int?) { repaint(preview: preview) }

@@ -1,31 +1,44 @@
 import AppKit
 import SwiftUI
 
-/// The iPhone app's paper and ink, as dynamic AppKit colours.
+/// The chosen colour theme's colours, as dynamic AppKit colours. Reading one in a view's body ties that view
+/// to the choice.
 enum Theme {
-    private static func dynamic(light: NSColor, dark: NSColor) -> NSColor {
-        NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light }
+    private struct Resolved {
+        let paperNS, accentNS, narratorParagraph, previewParagraph, spokenWord: NSColor
+        let paper, card, accent: Color
+        init(_ c: ColourTheme.Colours) {
+            func ns(_ p: ColourTheme.Pair, _ light: Double = 1, _ dark: Double = 1) -> NSColor {
+                NSColor(name: nil) { a in
+                    let d = a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua, c = d ? p.dark : p.light
+                    return NSColor(red: c.r, green: c.g, blue: c.b, alpha: d ? dark : light)
+                }
+            }
+            paperNS = ns(c.paper)
+            accentNS = ns(c.accent)
+            paper = Color(nsColor: paperNS)
+            card = Color(nsColor: ns(c.card))
+            accent = Color(nsColor: accentNS)
+            narratorParagraph = ns(c.narrator, 0.26, 0.16)
+            previewParagraph = ns(c.preview, 0.18, 0.18)
+            spokenWord = ns(c.narrator, 0.45, 0.3)
+        }
     }
-    static let paperNS = dynamic(light: NSColor(red: 0.965, green: 0.945, blue: 0.905, alpha: 1),
-                                 dark: NSColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1))
-    static let cardNS = dynamic(light: NSColor(red: 0.988, green: 0.976, blue: 0.95, alpha: 1),
-                                dark: NSColor(red: 0.16, green: 0.15, blue: 0.135, alpha: 1))
-    static let accentNS = dynamic(light: NSColor(red: 0.62, green: 0.29, blue: 0.18, alpha: 1),
-                                  dark: NSColor(red: 0.87, green: 0.56, blue: 0.42, alpha: 1))
-    static let paper = Color(nsColor: paperNS)
-    static let card = Color(nsColor: cardNS)
-    static let accent = Color(nsColor: accentNS)
+    private static let all = Dictionary(uniqueKeysWithValues: ColourTheme.allCases.map { ($0, Resolved($0.colours)) })
+    private static var now: Resolved { all[ThemeChoice.shared.theme]! }
 
-    static let narratorParagraph = dynamic(light: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.26),
-                                           dark: NSColor(red: 0.95, green: 0.70, blue: 0.35, alpha: 0.16))
-    static let previewParagraph = dynamic(light: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18),
-                                          dark: NSColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18))
+    static var paper: Color { now.paper }
+    static var card: Color { now.card }
+    static var accent: Color { now.accent }
+    static var paperNS: NSColor { now.paperNS }
+    static var accentNS: NSColor { now.accentNS }
+    static var narratorParagraph: NSColor { now.narratorParagraph }
+    static var previewParagraph: NSColor { now.previewParagraph }
+    /// Listen mode: the word being spoken, text already spoken, and text still to come.
+    static var spokenWord: NSColor { now.spokenWord }
     static let ink = NSColor.labelColor
-    /// Listen mode: text already spoken, text still to come, and the word being spoken.
     static let inkSpoken = NSColor.labelColor.withAlphaComponent(0.5)
     static let inkUpcoming = NSColor.labelColor.withAlphaComponent(0.32)
-    static let spokenWord = dynamic(light: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.45),
-                                    dark: NSColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.3))
 }
 
 /// A simple typographic cover when there's no PDF to draw one from.

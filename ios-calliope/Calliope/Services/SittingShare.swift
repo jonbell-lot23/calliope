@@ -62,6 +62,12 @@ enum SittingShare {
 
     private static let testing = NSClassFromString("XCTestCase") != nil
 
+    /// Hands the widgets the colour theme, and has them redraw in it.
+    static func share(_ theme: ColourTheme) {
+        guard !testing, AppPaths.sandboxRoot == nil else { return }
+        if theme.share() { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
     static func schedule(_ sessions: @escaping @MainActor () -> [ReadingSession]) {
         guard !testing else { return }
         pending?.cancel()

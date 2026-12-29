@@ -1,36 +1,39 @@
 import SwiftUI
 import UIKit
 
+/// The chosen colour theme's colours. Reading one in a view's body ties that view to the choice.
 enum Theme {
-    static let paper = Color(uiColor: UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1)
-                                      : UIColor(red: 0.965, green: 0.945, blue: 0.905, alpha: 1)
-    })
-    static let card = Color(uiColor: UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.16, green: 0.15, blue: 0.135, alpha: 1)
-                                      : UIColor(red: 0.988, green: 0.976, blue: 0.95, alpha: 1)
-    })
-    static let accent = Color(uiColor: UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.87, green: 0.56, blue: 0.42, alpha: 1)
-                                      : UIColor(red: 0.62, green: 0.29, blue: 0.18, alpha: 1)
-    })
-    static let narratorHighlight = UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.95, green: 0.70, blue: 0.35, alpha: 0.45)
-                                      : UIColor(red: 1.0, green: 0.80, blue: 0.35, alpha: 0.55)
+    private struct Resolved {
+        let paper, card, accent: Color
+        let paperUI, narratorHighlight, previewHighlight, narratorParagraph, previewParagraph: UIColor
+        init(_ c: ColourTheme.Colours) {
+            func ui(_ p: ColourTheme.Pair, _ light: Double = 1, _ dark: Double = 1) -> UIColor {
+                UIColor { t in
+                    let d = t.userInterfaceStyle == .dark, c = d ? p.dark : p.light
+                    return UIColor(red: c.r, green: c.g, blue: c.b, alpha: d ? dark : light)
+                }
+            }
+            paperUI = ui(c.paper)
+            paper = Color(uiColor: paperUI)
+            card = Color(uiColor: ui(c.card))
+            accent = Color(uiColor: ui(c.accent))
+            narratorHighlight = ui(c.narrator, 0.55, 0.45)
+            previewHighlight = ui(c.preview, 0.40, 0.45)
+            narratorParagraph = ui(c.narrator, 0.26, 0.16)
+            previewParagraph = ui(c.preview, 0.18, 0.18)
+        }
     }
-    static let previewHighlight = UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.45)
-                                      : UIColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.40)
-    }
-    static let narratorParagraph = UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.95, green: 0.70, blue: 0.35, alpha: 0.16)
-                                      : UIColor(red: 0.98, green: 0.78, blue: 0.36, alpha: 0.26)
-    }
-    static let previewParagraph = UIColor { t in
-        t.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18)
-                                      : UIColor(red: 0.45, green: 0.65, blue: 0.95, alpha: 0.18)
-    }
-    static let paperUI = UIColor(Theme.paper)
+    private static let all = Dictionary(uniqueKeysWithValues: ColourTheme.allCases.map { ($0, Resolved($0.colours)) })
+    private static var now: Resolved { all[ThemeChoice.shared.theme]! }
+
+    static var paper: Color { now.paper }
+    static var card: Color { now.card }
+    static var accent: Color { now.accent }
+    static var paperUI: UIColor { now.paperUI }
+    static var narratorHighlight: UIColor { now.narratorHighlight }
+    static var previewHighlight: UIColor { now.previewHighlight }
+    static var narratorParagraph: UIColor { now.narratorParagraph }
+    static var previewParagraph: UIColor { now.previewParagraph }
 }
 
 /// A simple typographic cover when there's no PDF to draw one from.

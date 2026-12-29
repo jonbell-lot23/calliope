@@ -31,6 +31,7 @@ struct PDFReaderView: UIViewRepresentable {
         let narrator = session.narratorWord
         let preview = session.state.preview.flatMap { session.text?.resolve($0) }
         let follow = session.state.follow && session.state.mode == .both
+        c.wear(ThemeChoice.shared.theme)
         c.paint(narrator: showNarrator ? narrator : nil, preview: preview)
         if let r = session.scrollRequest, r.id != c.lastRequest {
             c.lastRequest = r.id
@@ -97,6 +98,17 @@ struct PDFReaderView: UIViewRepresentable {
         }
 
         private var marks: [PDFAnnotation] = []
+
+        private var worn = ThemeChoice.shared.theme
+        /// A new colour theme: the paper changes, and `paint` marks the words again in its colours.
+        func wear(_ t: ColourTheme) {
+            guard t != worn else { return }
+            worn = t
+            view?.backgroundColor = Theme.paperUI
+            for m in marks { m.page?.removeAnnotation(m) }
+            marks = []
+            painted = (nil, nil)
+        }
 
         func paint(narrator: Int?, preview: Int?) {
             guard painted != (narrator, preview), view != nil else { return }

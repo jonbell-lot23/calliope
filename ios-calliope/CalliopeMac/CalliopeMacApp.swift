@@ -48,7 +48,7 @@ struct CalliopeMacApp: App {
                 }
                 // The Read shelf goes to the phone through iCloud once iCloud is ready.
                 .onChange(of: model.cloud?.root) { _, r in if let r { Task { await ShelfExport.publish(root: r) } } }
-                .tint(Theme.accent)
+                .modifier(ThemeTint())
                 .frame(minWidth: 640, minHeight: 480)
                 .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in MacAppearance.apply() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
@@ -65,7 +65,7 @@ struct CalliopeMacApp: App {
         .onChange(of: phase) { _, p in model.sceneChanged(p) }
         .commands { CalliopeCommands(model: model, ui: ui, activity: activity) }
 
-        Settings { SettingsView().environment(activity) }
+        Settings { SettingsView().environment(activity).modifier(ThemeTint()) }
 
 
         .defaultSize(width: 640, height: 720)

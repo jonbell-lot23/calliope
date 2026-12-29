@@ -135,7 +135,10 @@ struct PDFPageView: NSViewRepresentable {
         v.document = doc
         return v
     }
-    func updateNSView(_ v: PDFView, context: Context) { if v.document !== doc { v.document = doc } }
+    func updateNSView(_ v: PDFView, context: Context) {
+        if v.document !== doc { v.document = doc }
+        v.backgroundColor = Theme.paperNS
+    }
 }
 
 /// Listen mode: the cover and the passage being spoken, large and quiet.
