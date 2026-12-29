@@ -71,6 +71,8 @@ struct PhoneSettings: View {
                         ForEach(ReadingDay.choices, id: \.self) { Text(ReadingDay.label($0)).tag($0) }
                     }
                     .onChange(of: dayEnds) { _, _ in activity.recountDays() }
+                    // A menu keeps the tint it was made with, so a new theme makes a new one.
+                    .id(ThemeChoice.shared.theme)
                 } footer: { Text("Reading after midnight counts toward the day before, until this time.") }
                 Toggle("Session ring while reading", isOn: $sessionRing)
                 Section("Recent opens") {
