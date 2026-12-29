@@ -10,7 +10,6 @@ struct ThemePicker: View {
                 ForEach(ColourTheme.allCases) { swatch($0) }
             }
         }
-        .accessibilityElement(children: .contain)
     }
 
     private func swatch(_ t: ColourTheme) -> some View {
@@ -28,9 +27,10 @@ struct ThemePicker: View {
                     .foregroundStyle(on ? Color.primary : .secondary).lineLimit(1).fixedSize()
             }
             .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(t.title)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(t.title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
