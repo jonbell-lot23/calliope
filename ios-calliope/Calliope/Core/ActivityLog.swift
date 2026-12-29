@@ -141,7 +141,7 @@ final class ActivityStore {
             try? Data(stamp.utf8).write(to: migratedMarker, options: .atomic)
         }
         if let d = try? Data(contentsOf: cacheURL), let c = try? JSONDecoder.iso.decode(Cache.self, from: d),
-           c.fingerprint == journal.fingerprint() + "@\(ReadingDay.endsAtHour)" {
+           c.fingerprint == cacheKey {
             summary = c.summary
         } else {
             rebuild()
@@ -166,7 +166,7 @@ final class ActivityStore {
     }
 
     private func merged() -> [UUID: ReadingSession] {
-        loaded().merging(remote) { mine, _ in mine }
+        ActivitySeed.withoutRepeats(loaded().merging(remote) { mine, _ in mine })
     }
 
     /// When the book was last read or listened to on this device.
@@ -186,12 +186,14 @@ final class ActivityStore {
         if s.finishedBook { onFinishedSession?() }
     }
 
+    /// The journal, the day boundary (changing it rebuilds every day total), and the counting rules' version.
+    private var cacheKey: String { journal.fingerprint() + "@\(ReadingDay.endsAtHour)#2" }
+
     /// Writes the summary cache if it changed.
     func save() {
         guard cacheDirty else { return }
         cacheDirty = false
-        // The day boundary is part of the cache key: changing it rebuilds every day total.
-        let c = Cache(fingerprint: journal.fingerprint() + "@\(ReadingDay.endsAtHour)", summary: summary)
+        let c = Cache(fingerprint: cacheKey, summary: summary)
         if let d = try? JSONEncoder.iso.encode(c) { try? d.write(to: cacheURL, options: .atomic) }
     }
 
@@ -212,6 +214,8 @@ final class ActivityStore {
             for s in ActivitySeed.fromOtherDevice(lib, source: source, books: books, timeZone: timeZone) {
                 if s.days.keys.contains(where: { measured.contains("\(s.bookID?.uuidString ?? "")|\($0)") }) { continue }
                 if let old = all[s.id], old.activeSeconds + 1 >= s.activeSeconds { continue }
+                // Already here under another day's name, because this device's time zone has changed since.
+                if all.values.contains(where: { ActivitySeed.isRepeat($0, s) && $0.activeSeconds + 1 >= s.activeSeconds }) { continue }
                 record(s)
                 n += 1
             }

@@ -539,4 +539,32 @@ final class ActivityJournalTests: XCTestCase {
         XCTAssertEqual(store.lastRead(mac.id), real.end)
         XCTAssertEqual(try Data(contentsOf: file), before, "the other device's copy is never written")
     }
+
+    /// Seeding again after a flight files the same stretch under another day; it must still count once.
+    @MainActor
+    func testEstimatesCountOnceAfterChangingTimeZone() throws {
+        let (f, _, mac) = phoneLibrary()
+        let nz = TimeZone(identifier: "Pacific/Auckland")!, ak = TimeZone(identifier: "America/Anchorage")!
+        let other = root.appendingPathComponent("Other Devices")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try JSONEncoder.iso.encode(f).write(to: other.appendingPathComponent("iPhone.json"))
+        let store = ActivityStore(paths: AppPaths(root: root), device: .mac, timeZone: nz)
+        XCTAssertGreaterThan(store.seed(fromOtherDevices: other, books: [mac], timeZone: nz), 0)
+        let before = store.sessions, total = store.summary.overall.seconds
+        store.seed(fromOtherDevices: other, books: [mac], timeZone: ak)
+        XCTAssertEqual(store.sessions.map(\.id), before.map(\.id))
+        XCTAssertEqual(store.summary.overall.seconds, total, accuracy: 0.001)
+
+        // A repeat already in the log, or synced from another device, is left out too.
+        var twin = before[0]
+        twin.id = UUID(); twin.timeZone = ak.identifier
+        store.record(twin)
+        XCTAssertEqual(store.sessions.count, before.count)
+        XCTAssertEqual(store.summary.overall.seconds, total, accuracy: 0.001)
+        // Measured sessions are never treated as repeats.
+        var real = before[0]
+        real.id = UUID(); real.estimated = false; real.source = nil
+        store.record(real)
+        XCTAssertEqual(store.sessions.count, before.count + 1)
+    }
 }

@@ -475,6 +475,33 @@ enum ActivitySeed {
     /// Most one day of reconstructed history may claim.
     static let maxEstimatedPerDay: Double = 4 * 3600
 
+    /// Whether two estimates describe the same stretch: one device's places for one book, mostly the same time.
+    /// Their ids differ when the day they were filed under did, as after a flight to another time zone.
+    static func isRepeat(_ a: ReadingSession, _ b: ReadingSession) -> Bool {
+        guard a.estimated, b.estimated, let source = a.source, source == b.source, source != "activity.json",
+              a.bookID == b.bookID else { return false }
+        let shared = min(a.end, b.end).timeIntervalSince(max(a.start, b.start))
+        let shorter = min(a.end.timeIntervalSince(a.start), b.end.timeIntervalSince(b.start))
+        return shared > 0 && shared > shorter / 2
+    }
+
+    /// Each reconstructed stretch once: the longest estimate stands for its repeats (the later day on a tie).
+    /// The journal keeps every line; repeats are only left out of what is counted.
+    static func withoutRepeats(_ all: [UUID: ReadingSession]) -> [UUID: ReadingSession] {
+        let estimates = all.values.filter { $0.estimated && $0.source != nil && $0.source != "activity.json" }
+        guard estimates.count > 1 else { return all }
+        let ranked = estimates.sorted {
+            if $0.activeSeconds != $1.activeSeconds { return $0.activeSeconds > $1.activeSeconds }
+            let a = $0.days.keys.max() ?? "", b = $1.days.keys.max() ?? ""
+            return a != b ? a > b : $0.id.uuidString < $1.id.uuidString
+        }
+        var kept: [ReadingSession] = [], out = all
+        for s in ranked {
+            if kept.contains(where: { isRepeat($0, s) }) { out[s.id] = nil } else { kept.append(s) }
+        }
+        return out
+    }
+
     /// Estimated daily sessions from another device's library.json. Each saved place (the recent places and
     /// the current place, with their times) shows where the narrator and the reading place were at a moment.
     /// Only forward movement between two places saved on the same local day is credited, and only as much as
