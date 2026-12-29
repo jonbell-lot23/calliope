@@ -2,7 +2,8 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The two choices every sitting widget offers: what a good sitting is, and whether listening counts.
+/// What every sitting widget lets you choose: what a good sitting is. Listening to the audiobook always counts
+/// as reading time.
 struct SittingOptions: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Sittings"
     static let description = IntentDescription("How long each sitting lasts.")
@@ -10,11 +11,9 @@ struct SittingOptions: WidgetConfigurationIntent {
     @Parameter(title: "Goal (minutes)", default: 15, inclusiveRange: (1, 180))
     var goal: Int
 
-    @Parameter(title: "Count listening", default: false)
-    var listening: Bool
 
     init() {}
-    init(goal: Int, listening: Bool) { self.goal = goal; self.listening = listening }
+    init(goal: Int) { self.goal = goal }
 }
 
 struct SittingEntry: TimelineEntry {
@@ -44,7 +43,7 @@ struct SittingProvider: AppIntentTimelineProvider {
 
     private func entry(_ o: SittingOptions, at date: Date) -> SittingEntry {
         let snap = SittingFile.load() ?? SittingSnapshot(updated: .distantPast, sittings: [])
-        return SittingEntry(date: date, stats: SittingStats(snap, includeListening: o.listening, now: date),
+        return SittingEntry(date: date, stats: SittingStats(snap, includeListening: true, now: date),
                             goal: Double(o.goal))
     }
 
@@ -58,6 +57,6 @@ struct SittingProvider: AppIntentTimelineProvider {
             return Sitting(start: t, end: t + m * 60, seconds: m * 60, listening: false, book: "Middlemarch")
         }
         let snap = SittingSnapshot(updated: now, sittings: sittings)
-        return SittingEntry(date: now, stats: SittingStats(snap, includeListening: false, now: now), goal: goal, sample: true)
+        return SittingEntry(date: now, stats: SittingStats(snap, includeListening: true, now: now), goal: goal, sample: true)
     }
 }
