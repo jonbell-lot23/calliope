@@ -195,6 +195,8 @@ private struct WeekChart: View {
     struct Bar: Identifiable { var id: String { "\(week)\(day)" }; var day: String; var week: String; var minutes: Double }
 
     var body: some View {
+        // Read here, not in the chart: a Chart's contents don't redraw on their own when the theme changes.
+        let accent = Theme.accent
         let bars = r.weekdayLabels.indices.flatMap { i in
             [Bar(day: r.weekdayLabels[i], week: "Last week", minutes: r.lastWeek[i]),
              Bar(day: r.weekdayLabels[i], week: "This week", minutes: r.thisWeek[i])]
@@ -204,13 +206,13 @@ private struct WeekChart: View {
             Heading("This week", detail: this > last && last > 0 ? "Already ahead of last week." :
                         last > 0 ? "\(Minutes.short(last - this)) to catch last week." : nil)
             HStack(spacing: 18) {
-                Swatch(color: Theme.accent, text: "This week \(Minutes.short(this))")
+                Swatch(color: accent, text: "This week \(Minutes.short(this))")
                 Swatch(color: Color.secondary.opacity(0.35), text: "Last week \(Minutes.short(last))")
             }
             Chart(bars) { b in
                 BarMark(x: .value("Day", b.day), y: .value("Minutes", b.minutes), width: .ratio(0.8))
                     .position(by: .value("Week", b.week), axis: .horizontal, span: .ratio(0.9))
-                    .foregroundStyle(b.week == "This week" ? Theme.accent : Color.secondary.opacity(0.35))
+                    .foregroundStyle(b.week == "This week" ? accent : Color.secondary.opacity(0.35))
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                     .annotation(position: .top, spacing: 2) {
                         if picked == b.day, b.minutes > 0 {
@@ -238,6 +240,8 @@ private struct PagesChart: View {
     let r: ReadingRecords
 
     var body: some View {
+        // Read here, not in the chart: a Chart's contents don't redraw on their own when the theme changes.
+        let accent = Theme.accent
         let soFar = r.pagesThisYear.last?.value ?? 0
         let pace = r.lastYearPages > 0 ? r.lastYearPages * Double(r.dayOfYear) / Double(r.daysInYear) : nil
         let projected = r.dayOfYear > 0 ? soFar * Double(r.daysInYear) / Double(r.dayOfYear) : 0
@@ -246,14 +250,14 @@ private struct PagesChart: View {
             Chart {
                 ForEach(r.pagesThisYear, id: \.day) { p in
                     AreaMark(x: .value("Day", p.day), y: .value("Pages", p.value))
-                        .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.18), Theme.accent.opacity(0.02)],
+                        .foregroundStyle(LinearGradient(colors: [accent.opacity(0.18), accent.opacity(0.02)],
                                                         startPoint: .top, endPoint: .bottom))
                     LineMark(x: .value("Day", p.day), y: .value("Pages", p.value))
-                        .foregroundStyle(Theme.accent).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
                 if let last = r.pagesThisYear.last, last.value > 0 {
                     PointMark(x: .value("Day", last.day), y: .value("Pages", last.value))
-                        .foregroundStyle(Theme.accent).symbolSize(50)
+                        .foregroundStyle(accent).symbolSize(50)
                         .annotation(position: .topLeading, spacing: 4) {
                             Text("\(Int(last.value)) so far").font(.caption).monospacedDigit().foregroundStyle(.primary)
                         }
@@ -314,6 +318,8 @@ private struct SessionChart: View {
     struct Week: Identifiable { var id: Int; var minutes: Double; var current: Bool }
 
     var body: some View {
+        // Read here, not in the chart: a Chart's contents don't redraw on their own when the theme changes.
+        let accent = Theme.accent
         let weekly = stats.weekly(12)
         let weeks = weekly.enumerated().map { Week(id: $0.offset, minutes: $0.element ?? 0, current: $0.offset == weekly.count - 1) }
         let overall = SittingStats.mean(stats.all)
@@ -329,7 +335,7 @@ private struct SessionChart: View {
                 Chart {
                     ForEach(weeks) { w in
                         BarMark(x: .value("Week", w.id), y: .value("Minutes", w.minutes), width: .ratio(0.7))
-                            .foregroundStyle(w.current ? Theme.accent : Theme.accent.opacity(0.35))
+                            .foregroundStyle(w.current ? accent : accent.opacity(0.35))
                             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                     }
                     if let overall {
@@ -389,6 +395,8 @@ private struct SixHourSessionChart: View {
     let calendar: Calendar
 
     var body: some View {
+        // Read here, not in the chart: a Chart's contents don't redraw on their own when the theme changes.
+        let accent = Theme.accent
         let blocks = SixHourBlocks.build(sittings, calendar: calendar)
         let overall = SixHourBlocks.average(sittings, calendar: calendar)
         VStack(alignment: .leading, spacing: 14) {
@@ -402,7 +410,7 @@ private struct SixHourSessionChart: View {
                     ForEach(blocks, id: \.start) { b in
                         BarMark(xStart: .value("From", b.start), xEnd: .value("To", b.start.addingTimeInterval(6 * 3600 - 900)),
                                 y: .value("Minutes", b.minutes))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(accent)
                             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3))
                     }
                     if let overall {
