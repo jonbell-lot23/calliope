@@ -41,9 +41,11 @@ final class TasteChat {
     var prefill: String?
 
     /// A question asked from outside the chat: sent now if the model can answer, else waiting in the box.
-    func ask(_ question: String) {
-        if case .unavailable = engine { prefill = question } else { send(question) }
-    }
+    func ask(_ question: String) { send(question) }
+
+    /// Something said while no model could answer: kept on screen and in the history, and answered as soon as
+    /// one can.
+    private(set) var waiting: String?
     /// What it remembers from earlier conversations, and anything said in this one.
     private(set) var memory = TasteMemory()
     @ObservationIgnored private var memoryURL: URL?
@@ -88,6 +90,8 @@ final class TasteChat {
             messages = history.entries.map {
                 Message(id: $0.id, role: $0.role == .me ? .me : .calliope, text: $0.text, at: $0.at, earlier: true)
             }
+            // The last thing said never got an answer: it's still waiting for one.
+            if let last = history.entries.last, last.role == .me { waiting = last.text }
         }
         var p = profile
         p.notes = memory.current.map(\.text)
@@ -95,6 +99,7 @@ final class TasteChat {
         loaded = true
         engine = Self.bestEngine()
         session = nil
+        if case .unavailable = engine {} else { answerWaiting() }
     }
 
     #if DEBUG
@@ -139,6 +144,17 @@ final class TasteChat {
     func send(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
+        if case .unavailable = engine {
+            // No model yet: say it anyway. It's kept, remembered if it's about their taste, and answered later.
+            let m = Message(role: .me, text: text)
+            messages.append(m)
+            waiting = [waiting, text].compactMap { $0 }.joined(separator: "\n\n")
+            history.append([.init(id: m.id, role: .me, text: text, at: m.at)])
+            saveHistory()
+            if !TasteChat.starters.contains(text), TasteMemory.worthKeeping(text) { remember(text) }
+            return
+        }
+        waiting = nil
         messages.append(Message(role: .me, text: text))
         messages.append(Message(role: .calliope, text: ""))
         busy = true
@@ -176,12 +192,30 @@ final class TasteChat {
 
     // MARK: talking to the model
 
-    static let downloading = "Apple Intelligence is still downloading on this device. Taste can answer once it's finished (Settings › Apple Intelligence & Siri shows the progress)."
+    static let downloading = "Apple Intelligence isn't ready on this device yet (Settings › Apple Intelligence & Siri)."
 
     /// Looks again when nothing could answer, e.g. once Apple Intelligence has finished downloading.
     func recheck() {
         guard case .unavailable = engine, !busy else { return }
         engine = Self.bestEngine()
+        if case .unavailable = engine { return }
+        answerWaiting()
+    }
+
+    /// Answers what was said while no model could, now that one can.
+    private func answerWaiting() {
+        guard let text = waiting, !busy else { return }
+        waiting = nil
+        messages.append(Message(role: .calliope, text: ""))
+        busy = true
+        savedThisTurn = 0
+        task = Task {
+            await answer(text)
+            if let i = messages.indices.last, !messages[i].failed, !messages[i].text.isEmpty {
+                history.append([.init(id: messages[i].id, role: .calliope, text: messages[i].text, at: .now)])
+                saveHistory()
+            }
+        }
     }
 
     private static func bestEngine() -> Engine {
@@ -439,7 +473,9 @@ struct TasteChatView: View {
             }
             VStack(spacing: 8) {
                 if case .unavailable(let why) = chat.engine {
-                    Text(why).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text(chat.waiting == nil ? why + " You can still write; it will answer then."
+                         : "It will answer when Apple Intelligence is ready on this device.")
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 composer
             }
@@ -487,16 +523,11 @@ struct TasteChatView: View {
                             .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
-                    .disabled(!usable)
                 }
             }
         }
     }
 
-    private var usable: Bool {
-        if case .unavailable = chat.engine { return false }
-        return true
-    }
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -507,7 +538,6 @@ struct TasteChatView: View {
                 .focused($focused)
                 .onSubmit(send)
                 .padding(.vertical, 6)
-                .disabled(!usable)
             Button(action: send) {
                 Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold))
                     .frame(width: 32, height: 32)
@@ -533,7 +563,7 @@ struct TasteChatView: View {
         .onChange(of: chat.prefill) { _, _ in takePrefill() }
     }
 
-    private var canSend: Bool { usable && !chat.busy && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool { !chat.busy && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func takePrefill() {
         if let p = chat.prefill { draft = p; chat.prefill = nil; focused = true }

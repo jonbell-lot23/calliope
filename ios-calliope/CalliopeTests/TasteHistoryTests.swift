@@ -31,3 +31,15 @@ final class TasteHistoryTests: XCTestCase {
         XCTAssertEqual(BookLookup.describe(books), "- Sea of Tranquility by Emily St. John Mandel (2022); rated 3.9 by 120 readers; Time travel, Fiction, science fiction, general, Pandemics")
     }
 }
+
+@MainActor final class TasteWaitingTests: XCTestCase {
+    func testWritingWhileNoModelIsKeptAndWaits() {
+        let chat = TasteChat()
+        chat.showForPreview([], engine: .unavailable("not ready"))
+        chat.send("I love books where the narrator is funny and a bit unreliable")
+        XCTAssertEqual(chat.messages.map(\.text), ["I love books where the narrator is funny and a bit unreliable"])
+        XCTAssertEqual(chat.waiting, "I love books where the narrator is funny and a bit unreliable")
+        XCTAssertFalse(chat.busy)
+        XCTAssertEqual(chat.memory.current.map(\.text), ["I love books where the narrator is funny and a bit unreliable"])
+    }
+}
